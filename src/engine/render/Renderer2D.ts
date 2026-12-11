@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import type { VideoSample } from 'mediabunny';
 
 type Drawable = HTMLCanvasElement | OffscreenCanvas;
 
@@ -25,6 +26,12 @@ export class Renderer2D {
   clear(): void {
     this.ctx.fillStyle = '#000';
     this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+  }
+
+  /** Dibuja un cuadro decodificado (respeta la rotación de los videos de celular). */
+  drawSample(sample: VideoSample): void {
+    this.clear();
+    sample.drawWithFit(this.ctx, { fit: 'contain' });
   }
 
   drawFrame(frame: Drawable): void {

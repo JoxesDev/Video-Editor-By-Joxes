@@ -10,6 +10,13 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
+## [0.7.2] - 2026-12-11
+
+### Corregido
+
+- Los videos de 60 fps (por ejemplo, uno exportado a 60 fps y vuelto a importar) se reproducían en cámara lenta en el celular: el reproductor mostraba todos los cuadros aunque fueran atrasados, y la imagen se quedaba cada vez más atrás del audio. Ahora descarta los cuadros atrasados y la imagen sigue al reloj. En una prueba con el procesador limitado a ¼, el atraso pasó de crecer hasta 2,9 s a quedarse en menos de 0,1 s.
+- La reproducción usa los cuadros decodificados directamente (sin convertirlos a imagen), lo que alivia al procesador. Se respeta la rotación de los videos grabados con el celular.
+
 ## [0.7.1] - 2026-12-11
 
 ### Corregido
@@ -148,7 +155,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 - Esqueleto del proyecto: Vite + React + TypeScript, arquitectura por funcionalidad y atomic design.
 - Importar un video y reproducirlo en el canvas con Mediabunny + WebCodecs.
 
-[Sin publicar]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.7.1...HEAD
+[Sin publicar]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.7.2...HEAD
+[0.7.2]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.7.1...v0.7.2
 [0.7.1]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.6.2...v0.7.0
 [0.6.2]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.6.1...v0.6.2

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import type { WrappedCanvas } from 'mediabunny';
+import type { VideoSample } from 'mediabunny';
 import type { VideoSource } from '../decode/VideoSource';
 import type { Renderer2D } from '../render/Renderer2D';
 
@@ -47,9 +47,9 @@ export class TimelinePlayer {
   private timeStart = 0;
   private rafId = 0;
 
-  private iterator: AsyncGenerator<WrappedCanvas, void, unknown> | null = null;
+  private iterator: AsyncGenerator<VideoSample, void, unknown> | null = null;
   private iteratorClip: CompositionClip | null = null;
-  private nextFrame: WrappedCanvas | null = null;
+  private nextFrame: VideoSample | null = null;
   private fetching = false;
   private generation = 0; // invalida dibujos viejos tras un seek
   private seeking = false;
@@ -319,7 +319,8 @@ export class TimelinePlayer {
       if (this.iteratorClip?.id !== hit.clip.id) this.openIterator(hit.clip, hit.sourceTime);
 
       if (this.nextFrame && this.nextFrame.timestamp <= hit.sourceTime) {
-        this.renderer.drawFrame(this.nextFrame.canvas);
+        this.renderer.drawSample(this.nextFrame);
+        this.nextFrame.close();
         this.nextFrame = null;
       }
       if (!this.nextFrame) this.fetchNext();
@@ -334,24 +335,52 @@ export class TimelinePlayer {
     const source = this.resolve(clip.sourceId);
     if (!source) return;
     this.iteratorClip = clip;
-    this.iterator = source.sink.canvases(from, clip.out);
+    this.iterator = source.samples.samples(from, clip.out);
   }
 
+  /**
+   * Pide el siguiente cuadro. Si el decodificador va atrasado (video de 60 fps, celular lento,
+   * pantalla a 30 Hz), descarta los cuadros cuyo momento ya pasó en vez de mostrarlos todos:
+   * así el video sigue al reloj (y al audio) en lugar de quedarse en cámara lenta.
+   */
   private fetchNext(): void {
     const it = this.iterator;
-    if (this.fetching || !it) return;
+    const clip = this.iteratorClip;
+    if (this.fetching || !it || !clip) return;
     this.fetching = true;
-    void it.next().then((result) => {
-      if (it !== this.iterator) return; // el iterador cambió (otro clip o seek)
+    void (async () => {
+      let dropped = 0;
+      for (;;) {
+        const result = await it.next();
+        if (it !== this.iterator) {
+          if (!result.done) result.value.close(); // el iterador cambió (otro clip o seek)
+          return;
+        }
+        if (result.done) {
+          this.nextFrame = null;
+          break;
+        }
+        const sample = result.value;
+        const now = clip.in + (this.clockTime() - clip.start); // tiempo actual en el archivo
+        // Atrasado: se descarta sin dibujarlo. Si el equipo ni siquiera alcanza a decodificar a
+        // velocidad real, cada tanto se muestra uno igual para que la imagen no se congele.
+        if (this.playing && sample.timestamp + sample.duration <= now && dropped < 12) {
+          sample.close();
+          dropped++;
+          continue;
+        }
+        this.nextFrame = sample;
+        break;
+      }
       this.fetching = false;
-      this.nextFrame = result.done ? null : result.value;
-    });
+    })();
   }
 
   private closeIterator(): void {
     const it = this.iterator;
     this.iterator = null;
     this.iteratorClip = null;
+    this.nextFrame?.close();
     this.nextFrame = null;
     this.fetching = false;
     void it?.return();

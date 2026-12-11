@@ -5,6 +5,7 @@ import {
   BlobSource,
   CanvasSink,
   Input,
+  VideoSampleSink,
   type InputAudioTrack,
   type InputVideoTrack,
 } from 'mediabunny';
@@ -37,6 +38,11 @@ export class VideoSource {
     private readonly track: InputVideoTrack,
     readonly info: VideoInfo,
     readonly sink: CanvasSink,
+    /**
+     * Cuadros decodificados sin convertir a imagen, para la reproducción: así se pueden
+     * descartar los atrasados sin el costo de convertirlos.
+     */
+    readonly samples: VideoSampleSink,
     /** Audio decodificado del archivo (null si no tiene o no se puede decodificar). */
     readonly audio: AudioBufferSink | null,
   ) {}
@@ -80,7 +86,7 @@ export class VideoSource {
       fit: 'fill',
     });
     const audio = audioTrack ? new AudioBufferSink(audioTrack) : null;
-    return new VideoSource(input, track, info, sink, audio);
+    return new VideoSource(input, track, info, sink, new VideoSampleSink(track), audio);
   }
 
   /** Sink nuevo a otra resolución (por ejemplo, para exportar en 1080p). */
