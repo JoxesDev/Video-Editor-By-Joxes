@@ -7,38 +7,49 @@ import {
   Film,
   Layers,
   Library,
-  Mic,
   Pause,
+  Pencil,
   Play,
   Plus,
   Scissors,
   Share,
   Trash2,
+  Type,
   Volume2,
   VolumeX,
 } from 'lucide-react';
 import { IconButton, RadialMenu } from '@/shared/ui';
 import { useFilePicker } from '@/shared/hooks/useFilePicker';
 import { toast } from '@/shared/lib/toast';
-import { MAX_VOLUME, findSplitTarget, layoutClips, useProjectStore } from '@/features/project';
+import { MAX_VOLUME, findSplitTarget, layoutClips, overlayLabel, useProjectStore } from '@/features/project';
 import { usePlaybackStore } from '@/features/preview';
 import { useImportMedia } from '@/features/media-library';
 
 interface ActionPanelProps {
   onOpenLibrary: () => void;
   onOpenExport: () => void;
+  /** Abrir la edición de una capa (texto/imagen). */
+  onEditOverlay: (id: string) => void;
 }
 
 /**
  * Panel derecho. Sin selección: menú circular para agregar cosas al proyecto.
- * Con un clip seleccionado: herramientas de ese clip.
+ * Con un clip o una capa seleccionados: sus herramientas.
  */
-export function ActionPanel({ onOpenLibrary, onOpenExport }: ActionPanelProps) {
+export function ActionPanel({ onOpenLibrary, onOpenExport, onEditOverlay }: ActionPanelProps) {
   const selectedId = useProjectStore((s) => s.selectedClipId);
+  const selectedOverlayId = useProjectStore((s) => s.selectedOverlayId);
   const player = usePlaybackStore((s) => s.player);
   const playing = usePlaybackStore((s) => s.playing);
-  const isEmpty = useProjectStore((s) => s.clips.length === 0);
-  const openPicker = useFilePicker(useImportMedia());
+  const isEmpty = useProjectStore((s) => s.clips.length === 0 && s.overlays.length === 0);
+  const importMedia = useImportMedia();
+  const openPicker = useFilePicker(importMedia);
+  const openImagePicker = useFilePicker(importMedia, 'image/*');
+
+  const addText = () => {
+    const id = useProjectStore.getState().addTextOverlay(usePlaybackStore.getState().currentTime);
+    onEditOverlay(id);
+  };
 
   const soon = (what: string) => () => toast(`${what}: próximamente`);
 
@@ -54,14 +65,16 @@ export function ActionPanel({ onOpenLibrary, onOpenExport }: ActionPanelProps) {
       />
 
       <div className="action-panel__body">
-        {selectedId ? (
+        {selectedOverlayId ? (
+          <OverlayTools overlayId={selectedOverlayId} onEdit={() => onEditOverlay(selectedOverlayId)} />
+        ) : selectedId ? (
           <ClipTools clipId={selectedId} />
         ) : (
           <RadialMenu
             top={{ label: 'Medios', icon: <Film size={30} />, onClick: onOpenLibrary }}
-            left={{ label: 'Capa', icon: <Layers size={30} />, soon: true, onClick: soon('Capas') }}
-            right={{ label: 'Audio', icon: <AudioLines size={30} />, soon: true, onClick: soon('Audio') }}
-            bottom={{ label: 'Grabar', icon: <Mic size={30} />, soon: true, onClick: soon('Grabar voz') }}
+            left={{ label: 'Capa', icon: <Layers size={30} />, onClick: openImagePicker }}
+            right={{ label: 'Audio', icon: <AudioLines size={30} />, soon: true, onClick: soon('Música y sonidos') }}
+            bottom={{ label: 'Texto', icon: <Type size={30} />, onClick: addText }}
             center={{ label: 'Agregar video', icon: <Plus size={44} strokeWidth={2.5} />, onClick: openPicker }}
           />
         )}
@@ -83,6 +96,36 @@ export function ActionPanel({ onOpenLibrary, onOpenExport }: ActionPanelProps) {
         disabled={!player || isEmpty}
         onClick={() => player?.toggle()}
       />
+    </div>
+  );
+}
+
+/** Herramientas de la capa seleccionada (texto o imagen). */
+function OverlayTools({ overlayId, onEdit }: { overlayId: string; onEdit: () => void }) {
+  const overlay = useProjectStore((s) => s.overlays.find((o) => o.id === overlayId));
+  const { duplicateOverlay, deleteOverlay } = useProjectStore.getState();
+  if (!overlay) return null;
+
+  return (
+    <div className="clip-tools">
+      <p className="clip-tools__title">
+        {overlay.kind === 'text' ? 'Texto' : 'Imagen'} · <span className="muted">{overlayLabel(overlay)}</span>
+      </p>
+      <div className="clip-tools__grid">
+        <button className="tool" onClick={onEdit}>
+          <Pencil size={26} />
+          <span>{overlay.kind === 'text' ? 'Editar' : 'Ajustar'}</span>
+        </button>
+        <button className="tool" onClick={() => duplicateOverlay(overlayId)}>
+          <Copy size={26} />
+          <span>Duplicar</span>
+        </button>
+        <button className="tool tool--danger" onClick={() => deleteOverlay(overlayId)}>
+          <Trash2 size={26} />
+          <span>Eliminar</span>
+        </button>
+      </div>
+      <p className="clip-tools__hint">Arrástralo en la vista previa para moverlo</p>
     </div>
   );
 }

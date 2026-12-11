@@ -1,45 +1,87 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import type { VideoSample } from 'mediabunny';
+import { drawOverlay, type CompositionOverlay, type ImageResolver } from './overlays';
 
 type Drawable = HTMLCanvasElement | OffscreenCanvas;
 
 /**
- * Renderizador mínimo con Canvas 2D: dibuja un frame centrado y ajustado (letterbox).
- * Más adelante se reemplaza por composición WebGL (PixiJS) con varias capas.
+ * Compositor con Canvas 2D.
+ * El cuadro de video se dibuja en un lienzo base (sin capas) y `present()` combina la base con
+ * las capas de texto/imagen en el canvas visible. Así, mover o editar una capa solo redibuja
+ * la composición, sin volver a decodificar el video.
  */
 export class Renderer2D {
   private readonly ctx: CanvasRenderingContext2D;
+  private readonly base: HTMLCanvasElement;
+  private readonly baseCtx: CanvasRenderingContext2D;
+  private overlays: CompositionOverlay[] = [];
 
-  constructor(private readonly canvas: HTMLCanvasElement) {
+  constructor(
+    private readonly canvas: HTMLCanvasElement,
+    private readonly getImage?: ImageResolver,
+  ) {
     const ctx = canvas.getContext('2d');
-    if (!ctx) throw new Error('Canvas 2D no disponible.');
+    this.base = document.createElement('canvas');
+    const baseCtx = this.base.getContext('2d');
+    if (!ctx || !baseCtx) throw new Error('Canvas 2D no disponible.');
     this.ctx = ctx;
+    this.baseCtx = baseCtx;
   }
 
-  /** Ajusta la resolución interna del canvas a la del proyecto. */
+  get width(): number {
+    return this.canvas.width;
+  }
+
+  get height(): number {
+    return this.canvas.height;
+  }
+
+  /** Ajusta la resolución interna del lienzo a la del proyecto (o de la exportación). */
   setResolution(width: number, height: number): void {
-    this.canvas.width = width;
-    this.canvas.height = height;
+    this.canvas.width = this.base.width = width;
+    this.canvas.height = this.base.height = height;
     this.clear();
   }
 
+  /** Base en negro (por ejemplo, donde no hay video) y presenta. */
   clear(): void {
-    this.ctx.fillStyle = '#000';
-    this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+    this.baseCtx.fillStyle = '#000';
+    this.baseCtx.fillRect(0, 0, this.base.width, this.base.height);
+    this.present();
   }
 
   /** Dibuja un cuadro decodificado (respeta la rotación de los videos de celular). */
   drawSample(sample: VideoSample): void {
-    this.clear();
-    sample.drawWithFit(this.ctx, { fit: 'contain' });
+    this.baseCtx.fillStyle = '#000';
+    this.baseCtx.fillRect(0, 0, this.base.width, this.base.height);
+    sample.drawWithFit(this.baseCtx, { fit: 'contain' });
+    this.present();
   }
 
+  /** Dibuja un cuadro ya convertido a canvas, centrado y ajustado (letterbox). */
   drawFrame(frame: Drawable): void {
-    const { width: cw, height: ch } = this.canvas;
+    const { width: cw, height: ch } = this.base;
     const scale = Math.min(cw / frame.width, ch / frame.height);
     const w = frame.width * scale;
     const h = frame.height * scale;
-    this.clear();
-    this.ctx.drawImage(frame, (cw - w) / 2, (ch - h) / 2, w, h);
+    this.baseCtx.fillStyle = '#000';
+    this.baseCtx.fillRect(0, 0, cw, ch);
+    this.baseCtx.drawImage(frame, (cw - w) / 2, (ch - h) / 2, w, h);
+    this.present();
+  }
+
+  /** Cambia las capas visibles y redibuja la composición (sin tocar el video). */
+  setOverlays(overlays: CompositionOverlay[]): void {
+    const same =
+      overlays.length === this.overlays.length && overlays.every((o, i) => o === this.overlays[i]);
+    this.overlays = overlays;
+    if (!same) this.present();
+  }
+
+  /** Combina la base con las capas en el lienzo visible. */
+  present(): void {
+    const { width: W, height: H } = this.canvas;
+    this.ctx.drawImage(this.base, 0, 0);
+    for (const o of this.overlays) drawOverlay(this.ctx, o, W, H, this.getImage);
   }
 }

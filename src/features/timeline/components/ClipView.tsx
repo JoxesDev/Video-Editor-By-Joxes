@@ -27,7 +27,8 @@ export function ClipView({ clip, media, pxPerSecond, selected, dragOffset }: Cli
   return (
     <div
       className={classes}
-      data-clip-id={clip.id}
+      data-drag-type="clip"
+      data-drag-id={clip.id}
       style={{
         left: clip.start * pxPerSecond,
         width: (clip.end - clip.start) * pxPerSecond,

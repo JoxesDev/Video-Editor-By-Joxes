@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 export { useProjectStore, type MediaItem } from './store';
-export { ensureWaveform, sourcePool } from './sources';
+export { ensureWaveform, getImage, imagePool, loadImage, sourcePool } from './sources';
 export {
   MIN_CLIP,
   MAX_VOLUME,
@@ -9,7 +9,19 @@ export {
   clipAtTime,
   findSplitTarget,
   layoutClips,
+  projectDuration,
   totalDuration,
   type Clip,
   type PlacedClip,
 } from './timeline';
+export {
+  DEFAULT_OVERLAY_DURATION,
+  MIN_OVERLAY,
+  TEXT_COLORS,
+  overlayEnd,
+  overlayLabel,
+  overlayLanes,
+  type ImageOverlay,
+  type Overlay,
+  type TextOverlay,
+} from './overlays';

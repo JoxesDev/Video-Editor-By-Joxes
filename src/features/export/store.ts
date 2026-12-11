@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { create } from 'zustand';
 import { ExportCancelledError, exportComposition } from '@/engine';
-import { buildComposition, sourcePool, useProjectStore } from '@/features/project';
+import { buildComposition, getImage, sourcePool, useProjectStore } from '@/features/project';
 import { usePlaybackStore } from '@/features/preview';
 
 export const RESOLUTIONS = {
@@ -64,7 +64,8 @@ export const useExportStore = create<ExportState>((set, get) => ({
     if (get().status === 'exporting') return;
     get().reset();
     const { resolution, fps } = get();
-    const comp = buildComposition(useProjectStore.getState().clips);
+    const { clips, overlays } = useProjectStore.getState();
+    const comp = buildComposition(clips, overlays);
     usePlaybackStore.getState().player?.pause();
 
     controller = new AbortController();
@@ -76,6 +77,7 @@ export const useExportStore = create<ExportState>((set, get) => ({
       const out = await exportComposition(comp, (id) => sourcePool.get(id), {
         ...RESOLUTIONS[resolution],
         fps,
+        getImage,
         signal: controller.signal,
         onProgress: (progress) => set({ progress }),
       });

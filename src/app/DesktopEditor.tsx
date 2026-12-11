@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Settings, Share } from 'lucide-react';
 import { Button, ChannelBadge, DesktopLayout, IconButton, MenuBar, type MenuDef } from '@/shared/ui';
 import { useFilePicker } from '@/shared/hooks/useFilePicker';
@@ -18,20 +18,40 @@ interface DesktopEditorProps {
 
 /** Página de escritorio: barra de menús, medios, vista previa, propiedades y línea de tiempo ancha. */
 export function DesktopEditor({ onOpenExport, onOpenSettings }: DesktopEditorProps) {
-  const openPicker = useFilePicker(useImportMedia());
+  const importMedia = useImportMedia();
+  const openPicker = useFilePicker(importMedia, 'video/*,image/*');
+  const openImagePicker = useFilePicker(importMedia, 'image/*');
+  const [focusKey, setFocusKey] = useState(0);
+  const selectedOverlayId = useProjectStore((s) => s.selectedOverlayId);
+  // Agregar un texto en el cursor y enfocar su edición en el panel de propiedades.
+  const addText = () => {
+    useProjectStore.getState().addTextOverlay(usePlaybackStore.getState().currentTime);
+    setFocusKey((k) => k + 1);
+  };
+  const editOverlay = (id: string) => {
+    useProjectStore.getState().selectOverlay(id);
+    setFocusKey((k) => k + 1);
+  };
   const clips = useProjectStore((s) => s.clips);
   const selectedId = useProjectStore((s) => s.selectedClipId);
   const canUndo = useProjectStore((s) => s.past.length > 0);
   const canRedo = useProjectStore((s) => s.future.length > 0);
   const currentTime = usePlaybackStore((s) => s.currentTime);
   const project = useProjectStore.getState();
-  const isEmpty = clips.length === 0;
+  const hasOverlays = useProjectStore((s) => s.overlays.length > 0);
+  const isEmpty = clips.length === 0 && !hasOverlays;
 
   const exportVideo = () => (isEmpty ? toast('Agrega un video antes de exportar') : onOpenExport());
 
   // Atajos de archivo: Ctrl+I importar, Ctrl+E exportar.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
+      if (!typing && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === 't') {
+        e.preventDefault();
+        addText();
+        return;
+      }
       if (!(e.ctrlKey || e.metaKey)) return;
       const key = e.key.toLowerCase();
       if (key === 'i') {
@@ -39,7 +59,7 @@ export function DesktopEditor({ onOpenExport, onOpenSettings }: DesktopEditorPro
         openPicker();
       } else if (key === 'e') {
         e.preventDefault();
-        if (useProjectStore.getState().clips.length === 0) toast('Agrega un video antes de exportar');
+        if (useProjectStore.getState().clips.length === 0 && useProjectStore.getState().overlays.length === 0) toast('Agrega un video antes de exportar');
         else onOpenExport();
       }
     };
@@ -51,7 +71,7 @@ export function DesktopEditor({ onOpenExport, onOpenSettings }: DesktopEditorPro
     {
       label: 'Archivo',
       items: [
-        { label: 'Importar video…', shortcut: 'Ctrl+I', onSelect: openPicker },
+        { label: 'Importar video o imagen…', shortcut: 'Ctrl+I', onSelect: openPicker },
         { label: 'Exportar video…', shortcut: 'Ctrl+E', onSelect: exportVideo, disabled: isEmpty, separatorBefore: true },
         { label: 'Ajustes', onSelect: onOpenSettings, separatorBefore: true },
       ],
@@ -69,23 +89,36 @@ export function DesktopEditor({ onOpenExport, onOpenSettings }: DesktopEditorPro
           separatorBefore: true,
         },
         {
-          label: 'Duplicar clip',
+          label: 'Duplicar',
           shortcut: 'Ctrl+D',
-          onSelect: () => selectedId && project.duplicateClip(selectedId),
-          disabled: !selectedId,
+          onSelect: () =>
+            selectedOverlayId ? project.duplicateOverlay(selectedOverlayId) : selectedId && project.duplicateClip(selectedId),
+          disabled: !selectedId && !selectedOverlayId,
         },
         {
-          label: 'Eliminar clip',
+          label: 'Eliminar',
           shortcut: 'Supr',
-          onSelect: () => selectedId && project.deleteClip(selectedId),
-          disabled: !selectedId,
+          onSelect: () =>
+            selectedOverlayId ? project.deleteOverlay(selectedOverlayId) : selectedId && project.deleteClip(selectedId),
+          disabled: !selectedId && !selectedOverlayId,
         },
         {
           label: 'Quitar selección',
           shortcut: 'Esc',
-          onSelect: () => project.selectClip(null),
-          disabled: !selectedId,
+          onSelect: () => {
+            project.selectClip(null);
+            project.selectOverlay(null);
+          },
+          disabled: !selectedId && !selectedOverlayId,
         },
+      ],
+    },
+    {
+      label: 'Insertar',
+      items: [
+        { label: 'Texto', shortcut: 'T', onSelect: addText },
+        { label: 'Imagen o sticker…', onSelect: openImagePicker },
+        { label: 'Video…', onSelect: openPicker, separatorBefore: true },
       ],
     },
   ];
@@ -113,12 +146,12 @@ export function DesktopEditor({ onOpenExport, onOpenSettings }: DesktopEditorPro
       }
       center={
         <div className="desk-preview">
-          <Preview />
+          <Preview onEditOverlay={editOverlay} />
           <PlaybackControls />
         </div>
       }
-      right={<Inspector />}
-      timeline={<Timeline variant="desktop" />}
+      right={<Inspector focusKey={focusKey} />}
+      timeline={<Timeline variant="desktop" onAddText={addText} onAddImage={openImagePicker} />}
     />
   );
 }

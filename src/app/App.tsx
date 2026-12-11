@@ -11,10 +11,12 @@ import { Timeline } from '@/features/timeline';
 import { ActionPanel } from '@/features/toolbox';
 import { UpdateBanner, VersionBadge } from '@/features/app-update';
 import { ExportPanel, useExportStore } from '@/features/export';
+import { OverlayForm } from '@/features/overlays';
+import { overlayLabel, useProjectStore } from '@/features/project';
 import { EditorRail } from './EditorRail';
 import { DesktopEditor } from './DesktopEditor';
 
-type OpenSheet = 'library' | 'settings' | 'export' | null;
+type OpenSheet = 'library' | 'settings' | 'export' | 'overlay' | null;
 
 /** "Página" del atomic design: ensambla las features sobre el template. */
 export function App() {
@@ -24,6 +26,16 @@ export function App() {
   const fullscreen = useFullscreen();
   const [sheet, setSheet] = useState<OpenSheet>(null);
   const exporting = useExportStore((s) => s.status === 'exporting');
+  const [editingOverlay, setEditingOverlay] = useState<{ id: string; fresh: boolean } | null>(null);
+  const editedOverlay = useProjectStore((s) => s.overlays.find((o) => o.id === editingOverlay?.id));
+  // Celular: la edición de textos/imágenes se abre en una hoja lateral.
+  const editOverlay = (id: string) => {
+    const project = useProjectStore.getState();
+    const isNew = project.past.length > 0 && !project.past.at(-1)!.overlays.some((o) => o.id === id);
+    project.selectOverlay(id);
+    setEditingOverlay({ id, fresh: isNew });
+    setSheet('overlay');
+  };
   const close = () => setSheet(null);
 
   return (
@@ -34,14 +46,25 @@ export function App() {
       ) : (
         <EditorLayout
           rail={<EditorRail onOpenSettings={() => setSheet('settings')} />}
-          preview={<Preview />}
+          preview={<Preview onEditOverlay={editOverlay} />}
           panel={
-            <ActionPanel onOpenLibrary={() => setSheet('library')} onOpenExport={() => setSheet('export')} />
+            <ActionPanel
+              onOpenLibrary={() => setSheet('library')}
+              onOpenExport={() => setSheet('export')}
+              onEditOverlay={editOverlay}
+            />
           }
           timeline={<Timeline />}
         />
       )}
 
+      <Sheet
+        title={editedOverlay?.kind === 'image' ? 'Imagen' : `Texto${editedOverlay ? ` · ${overlayLabel(editedOverlay)}` : ''}`}
+        open={sheet === 'overlay' && !!editedOverlay}
+        onClose={close}
+      >
+        {editingOverlay && <OverlayForm overlayId={editingOverlay.id} autoFocus={editingOverlay.fresh} />}
+      </Sheet>
       <Sheet title="Medios" open={sheet === 'library'} onClose={close}>
         <MediaLibrary />
       </Sheet>

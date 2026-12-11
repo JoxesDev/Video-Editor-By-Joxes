@@ -15,6 +15,7 @@ import {
   type WrappedCanvas,
 } from 'mediabunny';
 import { Renderer2D } from '../render/Renderer2D';
+import { overlaysAt, type ImageResolver } from '../render/overlays';
 import type { Composition, CompositionClip, SourceResolver } from '../playback/TimelinePlayer';
 
 export interface ExportOptions {
@@ -24,6 +25,8 @@ export interface ExportOptions {
   /** Progreso de 0 a 1. */
   onProgress?: (progress: number) => void;
   signal?: AbortSignal;
+  /** Imágenes de las capas de imagen. */
+  getImage?: ImageResolver;
 }
 
 export interface ExportResult {
@@ -122,12 +125,12 @@ export async function exportComposition(
   options: ExportOptions,
 ): Promise<ExportResult> {
   const { width, height, fps, onProgress, signal } = options;
-  if (comp.clips.length === 0 || comp.duration <= 0) throw new Error('No hay clips para exportar.');
+  if (comp.duration <= 0) throw new Error('No hay nada que exportar.');
 
   const { codec, format, mimeType, extension } = await pickFormat(width, height);
 
   const canvas = document.createElement('canvas');
-  const renderer = new Renderer2D(canvas);
+  const renderer = new Renderer2D(canvas, options.getImage);
   renderer.setResolution(width, height);
 
   const output = new Output({ format, target: new BufferTarget() });
@@ -196,21 +199,26 @@ export async function exportComposition(
         if (t < c.start + (c.out - c.in)) break;
         index++;
       }
-      const clip = comp.clips[index];
-      if (index !== clipIndex) {
-        clipIndex = index;
-        await openClip(clip);
-      }
+      const clip = comp.clips[index] as CompositionClip | undefined;
+      renderer.setOverlays(overlaysAt(comp.overlays, t));
 
-      // Avanza en el archivo hasta el cuadro que se ve en este instante.
-      const sourceTime = clip.in + (t - clip.start);
-      while (next && next.timestamp <= sourceTime + 1e-6) {
-        current = next;
-        next = (await iterator!.next()).value ?? null;
+      if (!clip || t >= clip.start + (clip.out - clip.in)) {
+        // Después del último clip (quedan capas de texto/imagen): fondo negro.
+        renderer.clear();
+      } else {
+        if (index !== clipIndex) {
+          clipIndex = index;
+          await openClip(clip);
+        }
+        // Avanza en el archivo hasta el cuadro que se ve en este instante.
+        const sourceTime = clip.in + (t - clip.start);
+        while (next && next.timestamp <= sourceTime + 1e-6) {
+          current = next;
+          next = (await iterator!.next()).value ?? null;
+        }
+        if (current) renderer.drawFrame(current.canvas);
+        else renderer.clear();
       }
-
-      if (current) renderer.drawFrame(current.canvas);
-      else renderer.clear();
 
       await videoSource.add(t, 1 / fps);
       onProgress?.((i + 1) / totalFrames);

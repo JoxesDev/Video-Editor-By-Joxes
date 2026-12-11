@@ -1,18 +1,36 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useCallback } from 'react';
 import { UnsupportedMediaError } from '@/engine';
-import { sourcePool, useProjectStore } from '@/features/project';
+import { loadImage, sourcePool, useProjectStore } from '@/features/project';
+import { usePlaybackStore } from '@/features/preview';
 
-/** Importa archivos: los abre con el camino rápido (WebCodecs) y los agrega a la línea de tiempo. */
+/**
+ * Importa archivos.
+ * - Videos: se abren con el camino rápido (WebCodecs) y se agregan al final de la pista principal.
+ * - Imágenes: se agregan como capa en el instante donde está el cursor.
+ */
 export function useImportMedia() {
   const addMedia = useProjectStore((s) => s.addMedia);
   const updateMedia = useProjectStore((s) => s.updateMedia);
   const addClip = useProjectStore((s) => s.addClip);
+  const addImageOverlay = useProjectStore((s) => s.addImageOverlay);
 
   return useCallback(
     async (files: File[]) => {
       for (const file of files) {
-        const id = addMedia(file);
+        if (file.type.startsWith('image/')) {
+          const id = addMedia(file, 'image');
+          try {
+            const { width, height, thumbnail } = await loadImage(id, file);
+            updateMedia(id, { status: 'ready', image: { width, height }, thumbnail });
+            addImageOverlay(id, usePlaybackStore.getState().currentTime);
+          } catch {
+            updateMedia(id, { status: 'unsupported', error: 'No se pudo leer la imagen.' });
+          }
+          continue;
+        }
+
+        const id = addMedia(file, 'video');
         try {
           const source = await sourcePool.load(id, file);
           const thumbnail = (await source.thumbnail()) ?? undefined;
@@ -26,6 +44,6 @@ export function useImportMedia() {
         }
       }
     },
-    [addMedia, updateMedia, addClip],
+    [addMedia, updateMedia, addClip, addImageOverlay],
   );
 }

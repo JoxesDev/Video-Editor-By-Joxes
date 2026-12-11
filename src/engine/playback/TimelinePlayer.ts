@@ -2,6 +2,7 @@
 import type { VideoSample } from 'mediabunny';
 import type { VideoSource } from '../decode/VideoSource';
 import type { Renderer2D } from '../render/Renderer2D';
+import { overlaysAt, type CompositionOverlay } from '../render/overlays';
 
 /** Un clip ya ubicado en la línea de tiempo. Todos los tiempos en segundos. */
 export interface CompositionClip {
@@ -15,6 +16,7 @@ export interface CompositionClip {
 
 export interface Composition {
   clips: CompositionClip[]; // ordenados por `start`
+  overlays: CompositionOverlay[]; // capas de texto/imagen (las últimas se dibujan encima)
   duration: number;
 }
 
@@ -40,7 +42,8 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
  * el reloj normal). No depende de React.
  */
 export class TimelinePlayer {
-  private comp: Composition = { clips: [], duration: 0 };
+  private comp: Composition = { clips: [], overlays: [], duration: 0 };
+  private showingClip = false; // si el lienzo base tiene un cuadro de video
   private playing = false;
   private time = 0;
   private wallStart = 0;
@@ -87,6 +90,15 @@ export class TimelinePlayer {
   }
 
   /** Cambia los clips (al editar). Mantiene la posición y redibuja; si estaba reproduciendo, sigue. */
+  /**
+   * Cambia solo las capas (texto/imagen): redibuja la composición sin volver a decodificar el
+   * video. Se usa mientras se mueve o edita una capa.
+   */
+  setOverlays(overlays: CompositionOverlay[], duration: number): void {
+    this.comp = { ...this.comp, overlays, duration };
+    this.renderer.setOverlays(overlaysAt(overlays, this.time));
+  }
+
   setComposition(comp: Composition): void {
     this.comp = comp;
     void this.seek(Math.min(this.time, comp.duration));
@@ -97,7 +109,7 @@ export class TimelinePlayer {
    * permiten activar el audio en respuesta a una acción del usuario.
    */
   async play(): Promise<void> {
-    if (this.playing || this.comp.clips.length === 0) return;
+    if (this.playing || this.comp.duration <= 0) return;
     const ctx = this.ensureAudio();
     if (ctx && ctx.state !== 'running') {
       await Promise.race([ctx.resume().catch(() => {}), sleep(300)]);
@@ -182,8 +194,10 @@ export class TimelinePlayer {
   }
 
   private async drawAt(t: number, gen: number): Promise<void> {
+    this.renderer.setOverlays(overlaysAt(this.comp.overlays, t));
     const hit = this.clipAt(t);
     if (!hit) {
+      this.showingClip = false;
       this.renderer.clear();
       return;
     }
@@ -192,6 +206,7 @@ export class TimelinePlayer {
     const frame = await source.sink.getCanvas(hit.sourceTime);
     if (gen !== this.generation) return; // llegó otro seek mientras tanto
     if (frame) this.renderer.drawFrame(frame.canvas);
+    this.showingClip = true;
   }
 
   private ensureAudio(): AudioContext | null {
@@ -312,14 +327,21 @@ export class TimelinePlayer {
       return;
     }
     this.time = t;
+    this.renderer.setOverlays(overlaysAt(this.comp.overlays, t));
 
     const hit = this.clipAt(t);
+    if (!hit && this.showingClip) {
+      // Pasado el último clip (quedan capas): fondo negro.
+      this.showingClip = false;
+      this.renderer.clear();
+    }
     if (hit) {
       // Al entrar a otro clip, se abre un iterador nuevo desde el punto correspondiente.
       if (this.iteratorClip?.id !== hit.clip.id) this.openIterator(hit.clip, hit.sourceTime);
 
       if (this.nextFrame && this.nextFrame.timestamp <= hit.sourceTime) {
         this.renderer.drawSample(this.nextFrame);
+        this.showingClip = true;
         this.nextFrame.close();
         this.nextFrame = null;
       }

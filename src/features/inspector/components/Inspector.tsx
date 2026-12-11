@@ -2,16 +2,51 @@
 import { Copy, MousePointerClick, Scissors, Trash2, Volume2, VolumeX } from 'lucide-react';
 import { Button } from '@/shared/ui';
 import { formatTime } from '@/shared/lib/time';
-import { MAX_VOLUME, findSplitTarget, layoutClips, useProjectStore } from '@/features/project';
+import { MAX_VOLUME, findSplitTarget, layoutClips, overlayLabel, useProjectStore } from '@/features/project';
+import { OverlayForm } from '@/features/overlays';
 import { usePlaybackStore } from '@/features/preview';
 
-/** Panel de propiedades (escritorio): el clip seleccionado o, si no hay, el proyecto. */
-export function Inspector() {
+interface InspectorProps {
+  /** Cambia cuando hay que enfocar el texto de la capa (texto recién creado o doble clic). */
+  focusKey?: number;
+}
+
+/** Panel de propiedades (escritorio): la capa o el clip seleccionado o, si no hay, el proyecto. */
+export function Inspector({ focusKey = 0 }: InspectorProps) {
   const selectedId = useProjectStore((s) => s.selectedClipId);
+  const selectedOverlayId = useProjectStore((s) => s.selectedOverlayId);
   return (
     <div className="inspector">
       <h2 className="panel-title">Propiedades</h2>
-      {selectedId ? <ClipProperties clipId={selectedId} /> : <ProjectProperties />}
+      {selectedOverlayId ? (
+        <OverlayProperties key={`${selectedOverlayId}-${focusKey}`} overlayId={selectedOverlayId} autoFocus={focusKey > 0} />
+      ) : selectedId ? (
+        <ClipProperties clipId={selectedId} />
+      ) : (
+        <ProjectProperties />
+      )}
+    </div>
+  );
+}
+
+function OverlayProperties({ overlayId, autoFocus }: { overlayId: string; autoFocus: boolean }) {
+  const overlay = useProjectStore((s) => s.overlays.find((o) => o.id === overlayId));
+  const { duplicateOverlay, deleteOverlay } = useProjectStore.getState();
+  if (!overlay) return null;
+  return (
+    <div className="inspector__body">
+      <p className="inspector__name">
+        {overlay.kind === 'text' ? 'Texto' : 'Imagen'} · <span className="muted">{overlayLabel(overlay)}</span>
+      </p>
+      <div className="inspector__actions">
+        <Button onClick={() => duplicateOverlay(overlayId)} title="Ctrl+D">
+          <Copy size={16} /> Duplicar
+        </Button>
+        <Button className="btn--danger" onClick={() => deleteOverlay(overlayId)} title="Supr">
+          <Trash2 size={16} /> Eliminar
+        </Button>
+      </div>
+      <OverlayForm overlayId={overlayId} autoFocus={autoFocus} />
     </div>
   );
 }
@@ -36,6 +71,7 @@ function ProjectProperties() {
       <h3 className="inspector__section">Proyecto</h3>
       <Row label="Duración" value={formatTime(duration)} />
       <Row label="Clips" value={String(clips.length)} />
+      <Row label="Capas" value={String(useProjectStore.getState().overlays.length)} />
       <Row label="Medios" value={String(media.length)} />
       <Row label="Lienzo" value="1280 × 720 · 16:9" />
       <p className="inspector__hint">

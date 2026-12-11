@@ -13,10 +13,16 @@ interface Point {
   y: number;
 }
 
+/** Lo que se puede arrastrar: un clip de la pista principal o una capa (texto/imagen). */
+export interface DragTarget {
+  type: 'clip' | 'overlay';
+  id: string;
+}
+
 type Gesture =
-  | { kind: 'press'; pointerId: number; start: Point; startScroll: number; clipId: string | null; mouse: boolean }
+  | { kind: 'press'; pointerId: number; start: Point; startScroll: number; target: DragTarget | null; mouse: boolean }
   | { kind: 'pan'; pointerId: number; startX: number; startScroll: number; samples: { x: number; t: number }[] }
-  | { kind: 'drag'; pointerId: number; clipId: string; startX: number; startScroll: number; lastX: number }
+  | { kind: 'drag'; pointerId: number; target: DragTarget; startX: number; startScroll: number; lastX: number }
   | { kind: 'pinch'; startDistance: number; startPps: number };
 
 interface Options {
@@ -26,8 +32,8 @@ interface Options {
   clampZoom: (pps: number) => number;
   /** Se llama al empezar cualquier gesto (para pausar la reproducción). */
   onGestureStart: () => void;
-  /** Suelta un clip arrastrado en la posición X de la pantalla. */
-  onDrop: (clipId: string, clientX: number) => void;
+  /** Suelta lo arrastrado: posición X final y desplazamiento total en px (incluye el avance de la pista). */
+  onDrop: (target: DragTarget, clientX: number, offsetPx: number) => void;
 }
 
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y) || 1;
@@ -37,8 +43,8 @@ const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y) || 1;
  * navegador no compita con ellos:
  * - 1 dedo: desliza la pista, con inercia al soltar.
  * - 2 dedos: zoom (pellizcar).
- * - Mantener presionado un clip: lo levanta y se puede arrastrar para cambiarlo de lugar.
- *   Con mouse basta con arrastrarlo.
+ * - Mantener presionado un clip o una capa: lo levanta y se puede arrastrar para moverlo.
+ *   Con mouse basta con arrastrarlo. Los elementos arrastrables llevan data-drag-type y data-drag-id.
  */
 export function useTimelineGestures(options: Options) {
   const { scrollerRef } = options;
@@ -54,7 +60,7 @@ export function useTimelineGestures(options: Options) {
   const edgeVelocity = useRef(0);
   const suppressClick = useRef(false);
 
-  const [drag, setDrag] = useState<{ clipId: string; offset: number } | null>(null);
+  const [drag, setDrag] = useState<(DragTarget & { offset: number }) | null>(null);
 
   const stopInertia = () => cancelAnimationFrame(inertiaFrame.current);
   const clearLongPress = () => window.clearTimeout(longPressTimer.current);
@@ -63,7 +69,7 @@ export function useTimelineGestures(options: Options) {
     const g = gesture.current;
     const el = scrollerRef.current;
     if (g?.kind !== 'drag' || !el) return;
-    setDrag({ clipId: g.clipId, offset: g.lastX - g.startX + (el.scrollLeft - g.startScroll) });
+    setDrag({ ...g.target, offset: g.lastX - g.startX + (el.scrollLeft - g.startScroll) });
   }, [scrollerRef]);
 
   // Mientras se arrastra un clip cerca del borde, la pista avanza sola.
@@ -77,11 +83,11 @@ export function useTimelineGestures(options: Options) {
 
   const startDrag = useCallback(
     (g: Extract<Gesture, { kind: 'press' }>, x: number) => {
-      if (!g.clipId) return;
+      if (!g.target) return;
       gesture.current = {
         kind: 'drag',
         pointerId: g.pointerId,
-        clipId: g.clipId,
+        target: g.target,
         startX: g.start.x,
         startScroll: g.startScroll,
         lastX: x,
@@ -116,8 +122,8 @@ export function useTimelineGestures(options: Options) {
         const dy = e.clientY - g.start.y;
         if (Math.hypot(dx, dy) < (g.mouse ? MOUSE_DRAG_PX : TOUCH_SLOP_PX)) return;
         clearLongPress();
-        if (g.mouse && g.clipId) {
-          startDrag(g, e.clientX); // con mouse, arrastrar un clip lo mueve directamente
+        if (g.mouse && g.target) {
+          startDrag(g, e.clientX); // con mouse, arrastrar un clip o capa lo mueve directamente
         } else {
           suppressClick.current = true;
           gesture.current = {
@@ -168,7 +174,9 @@ export function useTimelineGestures(options: Options) {
       if (g?.kind === 'drag' && g.pointerId === e.pointerId) {
         edgeVelocity.current = 0;
         cancelAnimationFrame(edgeFrame.current);
-        if (e.type !== 'pointercancel') opts.current.onDrop(g.clipId, e.clientX);
+        if (e.type !== 'pointercancel' && el) {
+          opts.current.onDrop(g.target, e.clientX, e.clientX - g.startX + (el.scrollLeft - g.startScroll));
+        }
         setDrag(null);
         gesture.current = null;
       } else if (g?.kind === 'pan' && g.pointerId === e.pointerId && el) {
@@ -221,18 +229,20 @@ export function useTimelineGestures(options: Options) {
     }
     if (pointers.current.size > 2) return;
 
-    const clipEl = (e.target as HTMLElement).closest<HTMLElement>('[data-clip-id]');
+    const dragEl = (e.target as HTMLElement).closest<HTMLElement>('[data-drag-id]');
     const press: Extract<Gesture, { kind: 'press' }> = {
       kind: 'press',
       pointerId: e.pointerId,
       start: { x: e.clientX, y: e.clientY },
       startScroll: el.scrollLeft,
-      clipId: clipEl?.dataset.clipId ?? null,
+      target: dragEl
+        ? { type: dragEl.dataset.dragType as DragTarget['type'], id: dragEl.dataset.dragId! }
+        : null,
       mouse: e.pointerType === 'mouse',
     };
     gesture.current = press;
 
-    if (press.clipId && !press.mouse) {
+    if (press.target && !press.mouse) {
       longPressTimer.current = window.setTimeout(() => {
         if (gesture.current === press) startDrag(press, pointers.current.get(press.pointerId)?.x ?? press.start.x);
       }, LONG_PRESS_MS);

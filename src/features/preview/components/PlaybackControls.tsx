@@ -11,7 +11,7 @@ export function PlaybackControls() {
   const playing = usePlaybackStore((s) => s.playing);
   const currentTime = usePlaybackStore((s) => s.currentTime);
   const duration = usePlaybackStore((s) => s.duration);
-  const isEmpty = useProjectStore((s) => s.clips.length === 0);
+  const isEmpty = useProjectStore((s) => s.clips.length === 0 && s.overlays.length === 0);
 
   return (
     <div className="transport">

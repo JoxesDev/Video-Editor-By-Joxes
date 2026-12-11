@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { Copy, Redo2, Scissors, Trash2, Undo2, ZoomIn, ZoomOut } from 'lucide-react';
+import { Copy, ImagePlus, Redo2, Scissors, Trash2, Type, Undo2, ZoomIn, ZoomOut } from 'lucide-react';
 import { IconButton } from '@/shared/ui';
 import { findSplitTarget, layoutClips, useProjectStore } from '@/features/project';
 import { usePlaybackStore } from '@/features/preview';
@@ -8,15 +8,19 @@ interface TimelineToolbarProps {
   pxPerSecond: number;
   zoomRange: { min: number; max: number };
   onZoom: (pps: number) => void;
+  onAddText?: () => void;
+  onAddImage?: () => void;
 }
 
 /** Barra de herramientas de la línea de tiempo (escritorio). */
-export function TimelineToolbar({ pxPerSecond, zoomRange, onZoom }: TimelineToolbarProps) {
+export function TimelineToolbar({ pxPerSecond, zoomRange, onZoom, onAddText, onAddImage }: TimelineToolbarProps) {
   const clips = useProjectStore((s) => s.clips);
   const selectedId = useProjectStore((s) => s.selectedClipId);
+  const selectedOverlayId = useProjectStore((s) => s.selectedOverlayId);
   const canUndo = useProjectStore((s) => s.past.length > 0);
   const canRedo = useProjectStore((s) => s.future.length > 0);
-  const { splitAt, deleteClip, duplicateClip, undo, redo } = useProjectStore.getState();
+  const { splitAt, deleteClip, duplicateClip, deleteOverlay, duplicateOverlay, undo, redo } = useProjectStore.getState();
+  const hasSelection = !!selectedId || !!selectedOverlayId;
   const currentTime = usePlaybackStore((s) => s.currentTime);
   const canSplit = !!findSplitTarget(layoutClips(clips), selectedId, currentTime);
 
@@ -27,8 +31,21 @@ export function TimelineToolbar({ pxPerSecond, zoomRange, onZoom }: TimelineTool
   return (
     <div className="tl-toolbar" role="toolbar" aria-label="Herramientas de edición">
       <IconButton label="Dividir (Ctrl+B)" icon={<Scissors size={18} />} disabled={!canSplit} onClick={() => splitAt(currentTime)} />
-      <IconButton label="Duplicar (Ctrl+D)" icon={<Copy size={18} />} disabled={!selectedId} onClick={() => selectedId && duplicateClip(selectedId)} />
-      <IconButton label="Eliminar (Supr)" icon={<Trash2 size={18} />} disabled={!selectedId} onClick={() => selectedId && deleteClip(selectedId)} />
+      <IconButton
+        label="Duplicar (Ctrl+D)"
+        icon={<Copy size={18} />}
+        disabled={!hasSelection}
+        onClick={() => (selectedOverlayId ? duplicateOverlay(selectedOverlayId) : selectedId && duplicateClip(selectedId))}
+      />
+      <IconButton
+        label="Eliminar (Supr)"
+        icon={<Trash2 size={18} />}
+        disabled={!hasSelection}
+        onClick={() => (selectedOverlayId ? deleteOverlay(selectedOverlayId) : selectedId && deleteClip(selectedId))}
+      />
+      <span className="tl-toolbar__sep" />
+      <IconButton label="Agregar texto (T)" icon={<Type size={18} />} onClick={onAddText} />
+      <IconButton label="Agregar imagen" icon={<ImagePlus size={18} />} onClick={onAddImage} />
       <span className="tl-toolbar__sep" />
       <IconButton label="Deshacer (Ctrl+Z)" icon={<Undo2 size={18} />} disabled={!canUndo} onClick={undo} />
       <IconButton label="Rehacer (Ctrl+Shift+Z)" icon={<Redo2 size={18} />} disabled={!canRedo} onClick={redo} />

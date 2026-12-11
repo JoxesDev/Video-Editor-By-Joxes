@@ -11,102 +11,135 @@ import {
   trimClip,
   type Clip,
 } from './timeline';
+import { MIN_OVERLAY, newImageOverlay, newTextOverlay, type Overlay } from './overlays';
 
 export interface MediaItem {
   id: string;
   name: string;
   file: File;
+  kind: 'video' | 'image';
   status: 'loading' | 'ready' | 'unsupported';
-  info?: VideoInfo;
+  info?: VideoInfo; // videos
+  image?: { width: number; height: number }; // imágenes
   thumbnail?: string;
-  /** Picos de audio (WAVEFORM_RATE por segundo); se calcula después de importar. */
+  /** Picos de audio (WAVEFORM_RATE por segundo); se calcula cuando se necesita mostrarla. */
   waveform?: Float32Array;
   error?: string;
+}
+
+/** Lo que guarda el historial para deshacer/rehacer. */
+interface Snapshot {
+  clips: Clip[];
+  overlays: Overlay[];
 }
 
 const HISTORY_LIMIT = 100;
 
 /**
- * Modelo central del proyecto: medios importados, clips de la pista principal e historial.
- * Cada cambio en los clips guarda el estado anterior para deshacer/rehacer.
+ * Modelo central del proyecto: medios importados, clips de la pista principal, capas
+ * (texto/imagen) e historial. Cada cambio guarda el estado anterior para deshacer/rehacer.
  */
 interface ProjectState {
   media: MediaItem[];
   clips: Clip[];
+  overlays: Overlay[];
+  /** Se selecciona un clip o una capa, nunca los dos a la vez. */
   selectedClipId: string | null;
-  past: Clip[][];
-  future: Clip[][];
+  selectedOverlayId: string | null;
+  past: Snapshot[];
+  future: Snapshot[];
 
-  addMedia: (file: File) => string;
+  addMedia: (file: File, kind: MediaItem['kind']) => string;
   updateMedia: (id: string, patch: Partial<MediaItem>) => void;
 
+  // Clips
   addClip: (mediaId: string) => void;
   selectClip: (id: string | null) => void;
   splitAt: (time: number) => void;
   deleteClip: (id: string) => void;
   duplicateClip: (id: string) => void;
   moveClip: (id: string, toIndex: number) => void;
-
-  /** Guarda un punto de deshacer antes de una edición continua (por ejemplo, arrastrar para recortar). */
-  beginEdit: () => void;
-  /** Recorte en vivo mientras se arrastra (no agrega historial por cada movimiento). */
   trimClipLive: (id: string, range: { in: number; out: number }) => void;
-  /** Cambia el volumen en vivo (llamar a beginEdit al empezar a mover el control). */
   setClipVolumeLive: (id: string, volume: number) => void;
 
+  // Capas
+  addTextOverlay: (start: number) => string;
+  addImageOverlay: (mediaId: string, start: number) => string | null;
+  selectOverlay: (id: string | null) => void;
+  /** Cambio en vivo (arrastrar, escribir): sin historial; llamar antes a beginEdit. */
+  updateOverlayLive: (id: string, patch: Partial<Overlay>) => void;
+  updateOverlay: (id: string, patch: Partial<Overlay>) => void;
+  deleteOverlay: (id: string) => void;
+  duplicateOverlay: (id: string) => void;
+  moveOverlay: (id: string, start: number) => void;
+  trimOverlayLive: (id: string, range: { start: number; duration: number }) => void;
+
+  /** Guarda un punto de deshacer antes de una edición continua (arrastrar, escribir, deslizar). */
+  beginEdit: () => void;
   undo: () => void;
   redo: () => void;
 }
 
 export const useProjectStore = create<ProjectState>((set, get) => {
-  /** Aplica un cambio de clips guardando el estado anterior en el historial. */
-  const commit = (clips: Clip[], patch: Partial<ProjectState> = {}) =>
+  const snapshot = (s: ProjectState): Snapshot => ({ clips: s.clips, overlays: s.overlays });
+
+  /** Aplica un cambio guardando el estado anterior en el historial. */
+  const commit = (change: Partial<Snapshot>, patch: Partial<ProjectState> = {}) =>
     set((s) => ({
       ...patch,
-      clips,
-      past: [...s.past, s.clips].slice(-HISTORY_LIMIT),
+      ...change,
+      past: [...s.past, snapshot(s)].slice(-HISTORY_LIMIT),
       future: [],
     }));
 
-  const keepSelection = (clips: Clip[], id: string | null) =>
-    id && clips.some((c) => c.id === id) ? id : null;
+  const keep = (list: { id: string }[], id: string | null) => (id && list.some((x) => x.id === id) ? id : null);
+
+  const restore = (snap: Snapshot, s: ProjectState) => ({
+    clips: snap.clips,
+    overlays: snap.overlays,
+    selectedClipId: keep(snap.clips, s.selectedClipId),
+    selectedOverlayId: keep(snap.overlays, s.selectedOverlayId),
+  });
+
+  const mapOverlay = (id: string, fn: (o: Overlay) => Overlay) =>
+    get().overlays.map((o) => (o.id === id ? fn(o) : o));
 
   return {
     media: [],
     clips: [],
+    overlays: [],
     selectedClipId: null,
+    selectedOverlayId: null,
     past: [],
     future: [],
 
-    addMedia: (file) => {
+    addMedia: (file, kind) => {
       const id = createId();
-      set((s) => ({ media: [...s.media, { id, name: file.name, file, status: 'loading' }] }));
+      set((s) => ({ media: [...s.media, { id, name: file.name, file, kind, status: 'loading' }] }));
       return id;
     },
     updateMedia: (id, patch) =>
       set((s) => ({ media: s.media.map((m) => (m.id === id ? { ...m, ...patch } : m)) })),
 
+    // ── Clips ──────────────────────────────────────────────────────────────
     addClip: (mediaId) => {
       const media = get().media.find((m) => m.id === mediaId);
       if (!media?.info) return;
       const clip: Clip = { id: createId(), mediaId, in: 0, out: media.info.duration, volume: 1 };
-      commit([...get().clips, clip]);
+      commit({ clips: [...get().clips, clip] });
     },
 
-    selectClip: (id) => set({ selectedClipId: id }),
+    selectClip: (id) => set({ selectedClipId: id, selectedOverlayId: id ? null : get().selectedOverlayId }),
 
     splitAt: (time) => {
       const { clips, selectedClipId } = get();
       const target = findSplitTarget(layoutClips(clips), selectedClipId, time);
       if (!target) return;
       const result = splitClip(clips, target.id, time, createId());
-      if (result) commit(result.clips, { selectedClipId: result.rightId });
+      if (result) commit({ clips: result.clips }, { selectedClipId: result.rightId, selectedOverlayId: null });
     },
 
-    deleteClip: (id) => {
-      const clips = get().clips.filter((c) => c.id !== id);
-      commit(clips, { selectedClipId: null });
-    },
+    deleteClip: (id) => commit({ clips: get().clips.filter((c) => c.id !== id) }, { selectedClipId: null }),
 
     duplicateClip: (id) => {
       const { clips } = get();
@@ -115,17 +148,14 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       const copy: Clip = { ...clips[index], id: createId() };
       const next = [...clips];
       next.splice(index + 1, 0, copy);
-      commit(next, { selectedClipId: copy.id });
+      commit({ clips: next }, { selectedClipId: copy.id });
     },
 
     moveClip: (id, toIndex) => {
       const { clips } = get();
       const next = moveClip(clips, id, toIndex);
-      if (next.some((c, i) => c !== clips[i])) commit(next);
+      if (next.some((c, i) => c !== clips[i])) commit({ clips: next });
     },
-
-    beginEdit: () =>
-      set((s) => ({ past: [...s.past, s.clips].slice(-HISTORY_LIMIT), future: [] })),
 
     trimClipLive: (id, range) => {
       const { clips, media } = get();
@@ -137,33 +167,70 @@ export const useProjectStore = create<ProjectState>((set, get) => {
 
     setClipVolumeLive: (id, volume) =>
       set((s) => ({
-        clips: s.clips.map((c) =>
-          c.id === id ? { ...c, volume: Math.max(0, Math.min(MAX_VOLUME, volume)) } : c,
-        ),
+        clips: s.clips.map((c) => (c.id === id ? { ...c, volume: Math.max(0, Math.min(MAX_VOLUME, volume)) } : c)),
       })),
+
+    // ── Capas ──────────────────────────────────────────────────────────────
+    addTextOverlay: (start) => {
+      const overlay = newTextOverlay(createId(), Math.max(0, start));
+      commit({ overlays: [...get().overlays, overlay] }, { selectedOverlayId: overlay.id, selectedClipId: null });
+      return overlay.id;
+    },
+
+    addImageOverlay: (mediaId, start) => {
+      const media = get().media.find((m) => m.id === mediaId);
+      if (media?.kind !== 'image' || media.status !== 'ready') return null;
+      const overlay = newImageOverlay(createId(), mediaId, Math.max(0, start));
+      commit({ overlays: [...get().overlays, overlay] }, { selectedOverlayId: overlay.id, selectedClipId: null });
+      return overlay.id;
+    },
+
+    selectOverlay: (id) => set({ selectedOverlayId: id, selectedClipId: id ? null : get().selectedClipId }),
+
+    updateOverlayLive: (id, patch) => set({ overlays: mapOverlay(id, (o) => ({ ...o, ...patch }) as Overlay) }),
+
+    updateOverlay: (id, patch) => commit({ overlays: mapOverlay(id, (o) => ({ ...o, ...patch }) as Overlay) }),
+
+    deleteOverlay: (id) =>
+      commit({ overlays: get().overlays.filter((o) => o.id !== id) }, { selectedOverlayId: null }),
+
+    duplicateOverlay: (id) => {
+      const source = get().overlays.find((o) => o.id === id);
+      if (!source) return;
+      // La copia empieza justo cuando termina la original.
+      const copy: Overlay = {
+        ...source,
+        id: createId(),
+        start: source.start + source.duration,
+      };
+      commit({ overlays: [...get().overlays, copy] }, { selectedOverlayId: copy.id });
+    },
+
+    moveOverlay: (id, start) => commit({ overlays: mapOverlay(id, (o) => ({ ...o, start: Math.max(0, start) })) }),
+
+    trimOverlayLive: (id, range) =>
+      set({
+        overlays: mapOverlay(id, (o) => {
+          const start = Math.max(0, range.start);
+          return { ...o, start, duration: Math.max(MIN_OVERLAY, range.duration - (start - range.start)) };
+        }),
+      }),
+
+    // ── Historial ──────────────────────────────────────────────────────────
+    beginEdit: () => set((s) => ({ past: [...s.past, snapshot(s)].slice(-HISTORY_LIMIT), future: [] })),
 
     undo: () =>
       set((s) => {
         const previous = s.past.at(-1);
         if (!previous) return s;
-        return {
-          clips: previous,
-          past: s.past.slice(0, -1),
-          future: [s.clips, ...s.future],
-          selectedClipId: keepSelection(previous, s.selectedClipId),
-        };
+        return { ...restore(previous, s), past: s.past.slice(0, -1), future: [snapshot(s), ...s.future] };
       }),
 
     redo: () =>
       set((s) => {
         const [next, ...rest] = s.future;
         if (!next) return s;
-        return {
-          clips: next,
-          past: [...s.past, s.clips],
-          future: rest,
-          selectedClipId: keepSelection(next, s.selectedClipId),
-        };
+        return { ...restore(next, s), past: [...s.past, snapshot(s)], future: rest };
       }),
   };
 });

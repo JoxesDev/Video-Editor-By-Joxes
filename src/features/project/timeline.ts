@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Lógica pura de la pista principal (sin React ni estado): fácil de probar.
 import type { Composition } from '@/engine';
+import { overlayEnd, type Overlay } from './overlays';
 
 /** Duración mínima de un clip, en segundos. */
 export const MIN_CLIP = 0.1;
@@ -109,9 +110,11 @@ export function trimClip(
 }
 
 /** Convierte los clips del proyecto en la composición que entienden el reproductor y el exportador. */
-export function buildComposition(clips: Clip[]): Composition {
+export function buildComposition(clips: Clip[], overlays: Overlay[] = []): Composition {
   const placed = layoutClips(clips);
+  const videoEnd = placed.at(-1)?.end ?? 0;
   return {
+    overlays,
     clips: placed.map((c) => ({
       id: c.id,
       sourceId: c.mediaId,
@@ -120,6 +123,12 @@ export function buildComposition(clips: Clip[]): Composition {
       out: c.out,
       volume: c.volume,
     })),
-    duration: placed.at(-1)?.end ?? 0,
+    // Si una capa termina después del último clip, el video dura hasta ahí (con fondo negro).
+    duration: Math.max(videoEnd, ...overlays.map(overlayEnd)),
   };
+}
+
+/** Duración total del proyecto (clips y capas). */
+export function projectDuration(clips: Clip[], overlays: Overlay[]): number {
+  return Math.max(totalDuration(clips), ...overlays.map(overlayEnd), 0);
 }

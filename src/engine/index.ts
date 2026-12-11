@@ -16,3 +16,15 @@ export {
   type ExportOptions,
   type ExportResult,
 } from './export/exportComposition';
+export {
+  FONTS,
+  drawOverlay,
+  measureOverlay,
+  overlaysAt,
+  type CompositionOverlay,
+  type FontId,
+  type ImageOverlay,
+  type ImageResolver,
+  type OverlayBox,
+  type TextOverlay,
+} from './render/overlays';

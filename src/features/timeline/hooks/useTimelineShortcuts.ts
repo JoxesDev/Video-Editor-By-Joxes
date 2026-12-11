@@ -24,7 +24,8 @@ export function useTimelineShortcuts() {
         project.redo();
       } else if (mod && key === 'd') {
         e.preventDefault();
-        if (project.selectedClipId) project.duplicateClip(project.selectedClipId);
+        if (project.selectedOverlayId) project.duplicateOverlay(project.selectedOverlayId);
+        else if (project.selectedClipId) project.duplicateClip(project.selectedClipId);
       } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
         e.preventDefault();
         const { player, currentTime } = usePlaybackStore.getState();
@@ -37,11 +38,15 @@ export function useTimelineShortcuts() {
       } else if (mod && key === 'b') {
         e.preventDefault();
         project.splitAt(usePlaybackStore.getState().currentTime);
+      } else if ((e.key === 'Delete' || e.key === 'Backspace') && project.selectedOverlayId) {
+        e.preventDefault();
+        project.deleteOverlay(project.selectedOverlayId);
       } else if ((e.key === 'Delete' || e.key === 'Backspace') && project.selectedClipId) {
         e.preventDefault();
         project.deleteClip(project.selectedClipId);
       } else if (e.key === 'Escape') {
         project.selectClip(null);
+        project.selectOverlay(null);
       }
     };
     window.addEventListener('keydown', onKey);

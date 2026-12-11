@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Check, Music, Plus, SkipBack, SkipForward, Video, ZoomIn, ZoomOut } from 'lucide-react';
+import { Check, Layers, Music, Plus, SkipBack, SkipForward, Video, ZoomIn, ZoomOut } from 'lucide-react';
 import { IconButton } from '@/shared/ui';
 import { formatTimecode } from '@/shared/lib/time';
 import { useFilePicker } from '@/shared/hooks/useFilePicker';
 import { useImportMedia } from '@/features/media-library';
-import { ensureWaveform, layoutClips, useProjectStore } from '@/features/project';
+import { ensureWaveform, layoutClips, overlayLanes, projectDuration, useProjectStore } from '@/features/project';
 import { usePlaybackStore } from '@/features/preview';
 import { useTimelineShortcuts } from '../hooks/useTimelineShortcuts';
 import { useTimelineGestures } from '../hooks/useTimelineGestures';
@@ -13,6 +13,7 @@ import { ClipView } from './ClipView';
 import { TimeRuler } from './TimeRuler';
 import { TimelineToolbar } from './TimelineToolbar';
 import { Waveform } from './Waveform';
+import { LANE_HEIGHT, OverlayLanes } from './OverlayLanes';
 
 const ZOOM = { min: 8, max: 400, step: 1.5, initial: 60 };
 const clampZoom = (pps: number) => Math.min(ZOOM.max, Math.max(ZOOM.min, pps));
@@ -24,19 +25,23 @@ interface TimelineProps {
    * desktop: el cursor se mueve, la regla se arrastra, barra de herramientas y pista de audio.
    */
   variant?: 'mobile' | 'desktop';
+  onAddText?: () => void;
+  onAddImage?: () => void;
 }
 
 /**
  * Línea de tiempo. En ambas variantes: pellizcar o Ctrl+rueda cambia el zoom, mantener
  * presionado (o arrastrar con el mouse) un clip lo mueve, y las manijas recortan.
  */
-export function Timeline({ variant = 'mobile' }: TimelineProps) {
+export function Timeline({ variant = 'mobile', onAddText, onAddImage }: TimelineProps) {
   const desktop = variant === 'desktop';
   const clips = useProjectStore((s) => s.clips);
   const media = useProjectStore((s) => s.media);
   const selectedId = useProjectStore((s) => s.selectedClipId);
   const selectClip = useProjectStore((s) => s.selectClip);
   const moveClip = useProjectStore((s) => s.moveClip);
+  const overlays = useProjectStore((s) => s.overlays);
+  const selectedOverlayId = useProjectStore((s) => s.selectedOverlayId);
   const player = usePlaybackStore((s) => s.player);
   const currentTime = usePlaybackStore((s) => s.currentTime);
   const playing = usePlaybackStore((s) => s.playing);
@@ -49,7 +54,8 @@ export function Timeline({ variant = 'mobile' }: TimelineProps) {
   const openPicker = useFilePicker(importMedia);
 
   const placed = useMemo(() => layoutClips(clips), [clips]);
-  const duration = placed.at(-1)?.end ?? 0;
+  const duration = projectDuration(clips, overlays);
+  const laneCount = Math.max(overlayLanes(overlays).count, desktop ? 1 : 0);
   const mediaById = useMemo(() => new Map(media.map((m) => [m.id, m])), [media]);
 
   /** Convierte una posición X de la pantalla en tiempo de la línea de tiempo. */
@@ -117,12 +123,20 @@ export function Timeline({ variant = 'mobile' }: TimelineProps) {
     onGestureStart: () => {
       if (!desktop && usePlaybackStore.getState().playing) player?.pause();
     },
-    // Al soltar un clip: su nuevo lugar es tras los clips cuyo centro queda a la izquierda.
-    onDrop: (clipId, clientX) => {
+    onDrop: (target, clientX, offsetPx) => {
+      const project = useProjectStore.getState();
+      if (target.type === 'overlay') {
+        // Las capas se mueven libremente en el tiempo.
+        const overlay = project.overlays.find((o) => o.id === target.id);
+        if (overlay) project.moveOverlay(target.id, overlay.start + offsetPx / pxPerSecond);
+        project.selectOverlay(target.id);
+        return;
+      }
+      // Clip: su nuevo lugar es tras los clips cuyo centro queda a la izquierda.
       const t = timeFromClientX(clientX);
-      const target = placed.filter((p) => p.id !== clipId && (p.start + p.end) / 2 < t).length;
-      moveClip(clipId, target);
-      selectClip(clipId);
+      const index = placed.filter((p) => p.id !== target.id && (p.start + p.end) / 2 < t).length;
+      moveClip(target.id, index);
+      selectClip(target.id);
     },
   });
 
@@ -143,7 +157,7 @@ export function Timeline({ variant = 'mobile' }: TimelineProps) {
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault();
-        const files = Array.from(e.dataTransfer.files).filter((f) => f.type.startsWith('video/'));
+        const files = Array.from(e.dataTransfer.files).filter((f) => /^(video|image)\//.test(f.type));
         if (files.length) void importMedia(files);
       }}
     >
@@ -152,6 +166,8 @@ export function Timeline({ variant = 'mobile' }: TimelineProps) {
           pxPerSecond={pxPerSecond}
           zoomRange={ZOOM}
           onZoom={(pps) => setPxPerSecond(clampZoom(pps))}
+          onAddText={onAddText}
+          onAddImage={onAddImage}
         />
       ) : (
         <div className="timeline__side">
@@ -166,6 +182,9 @@ export function Timeline({ variant = 'mobile' }: TimelineProps) {
         {desktop && (
           <div className="timeline__heads" aria-hidden="true">
             <span className="timeline__head timeline__head--ruler" />
+            <span className="timeline__head timeline__head--lanes" style={{ height: laneCount * (LANE_HEIGHT + 3) }}>
+              <Layers size={16} /> Capas
+            </span>
             <span className="timeline__head timeline__head--video">
               <Video size={16} /> Video
             </span>
@@ -193,6 +212,7 @@ export function Timeline({ variant = 'mobile' }: TimelineProps) {
                     scrubbable={desktop}
                   />
                 )}
+                <OverlayLanes pxPerSecond={pxPerSecond} drag={gestures.drag} minLanes={desktop ? 1 : 0} />
                 <div className="timeline__track" onClick={(e) => e.target === e.currentTarget && selectClip(null)}>
                   {placed.map((clip) => (
                     <ClipView
@@ -201,7 +221,7 @@ export function Timeline({ variant = 'mobile' }: TimelineProps) {
                       media={mediaById.get(clip.mediaId)}
                       pxPerSecond={pxPerSecond}
                       selected={clip.id === selectedId}
-                      dragOffset={gestures.drag?.clipId === clip.id ? gestures.drag.offset : null}
+                      dragOffset={gestures.drag?.type === 'clip' && gestures.drag.id === clip.id ? gestures.drag.offset : null}
                     />
                   ))}
                 </div>
@@ -211,7 +231,7 @@ export function Timeline({ variant = 'mobile' }: TimelineProps) {
                     {audioClips.map((clip) => {
                       const m = mediaById.get(clip.mediaId);
                       const width = (clip.end - clip.start) * pxPerSecond;
-                      const dragging = gestures.drag?.clipId === clip.id;
+                      const dragging = gestures.drag?.type === 'clip' && gestures.drag.id === clip.id;
                       return (
                         <div
                           key={clip.id}
@@ -260,20 +280,23 @@ export function Timeline({ variant = 'mobile' }: TimelineProps) {
           )}
 
           {/* Sin clips: botón para agregar (en el celular, justo donde está el cursor) */}
-          {clips.length === 0 && (
+          {clips.length === 0 && overlays.length === 0 && (
             <button className="timeline__add" onClick={openPicker}>
               <Plus size={22} />
               {desktop ? 'Agregar video o arrastrar archivos aquí' : 'Agregar video'}
             </button>
           )}
 
-          {!desktop && selectedId && (
+          {!desktop && (selectedId || selectedOverlayId) && (
             <IconButton
               className="timeline__done"
               variant="solid"
               label="Listo"
               icon={<Check size={22} />}
-              onClick={() => selectClip(null)}
+              onClick={() => {
+                selectClip(null);
+                useProjectStore.getState().selectOverlay(null);
+              }}
             />
           )}
         </div>

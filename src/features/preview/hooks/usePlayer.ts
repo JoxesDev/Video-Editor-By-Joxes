@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useEffect, type RefObject } from 'react';
 import { Renderer2D, TimelinePlayer } from '@/engine';
-import { buildComposition, sourcePool, useProjectStore, type Clip } from '@/features/project';
+import { buildComposition, getImage, projectDuration, sourcePool, useProjectStore } from '@/features/project';
 import { usePlaybackStore } from '../store';
 
 /** Resolución del lienzo del proyecto (16:9). Los videos de otra proporción se ven con bandas. */
-const PROJECT_SIZE = { width: 1280, height: 720 };
+export const PROJECT_SIZE = { width: 1280, height: 720 };
 
 /**
  * Crea el reproductor del motor sobre el canvas y lo mantiene sincronizado con los clips del
@@ -16,22 +16,30 @@ export function useTimelinePlayer(canvasRef: RefObject<HTMLCanvasElement | null>
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    const renderer = new Renderer2D(canvas);
+    const renderer = new Renderer2D(canvas, getImage);
     renderer.setResolution(PROJECT_SIZE.width, PROJECT_SIZE.height);
     const player = new TimelinePlayer(renderer, (id) => sourcePool.get(id));
 
     const offPlayer = player.onChange(({ currentTime, playing }) =>
       usePlaybackStore.setState({ currentTime, playing }),
     );
-    const apply = (clips: Clip[]) => {
-      const comp = buildComposition(clips);
-      usePlaybackStore.setState({ duration: comp.duration });
-      player.setComposition(comp);
-    };
+    const { clips, overlays } = useProjectStore.getState();
+    const comp = buildComposition(clips, overlays);
+    usePlaybackStore.setState({ duration: comp.duration });
+    player.setComposition(comp);
 
-    apply(useProjectStore.getState().clips);
     const offStore = useProjectStore.subscribe((state, prev) => {
-      if (state.clips !== prev.clips) apply(state.clips);
+      if (state.clips !== prev.clips) {
+        // Cambiaron los clips: hay que volver a decodificar el cuadro.
+        const next = buildComposition(state.clips, state.overlays);
+        usePlaybackStore.setState({ duration: next.duration });
+        player.setComposition(next);
+      } else if (state.overlays !== prev.overlays) {
+        // Solo cambiaron las capas: se redibuja sin decodificar (rápido al arrastrar o escribir).
+        const duration = projectDuration(state.clips, state.overlays);
+        usePlaybackStore.setState({ duration });
+        player.setOverlays(state.overlays, duration);
+      }
     });
     usePlaybackStore.setState({ player });
 

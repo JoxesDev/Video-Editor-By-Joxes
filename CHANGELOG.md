@@ -10,6 +10,24 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
+## [0.8.0-alpha.1] - 2026-12-11
+
+### Agregado
+
+- **Textos** sobre el video: se agregan en el cursor (menú circular → Texto, o tecla T en el computador) y se editan con tipografía (5 estilos), color, negrita, contorno, fondo, alineación, tamaño y opacidad.
+- **Capas de imagen** (fotos, logos, stickers): menú circular → Capa, menú Insertar, o importándolas en Medios.
+- **Filas de capas** en la línea de tiempo, sobre el video: se reparten solas para no encimarse, se mueven libremente en el tiempo (mantener presionado o arrastrar con el mouse) y se recortan desde sus bordes.
+- **Edición directa en la vista previa**: tocar una capa la selecciona, arrastrarla la mueve (se ajusta al centro con guías) y la manija de la esquina cambia el tamaño. Doble toque sobre un texto abre su edición.
+- Herramientas de capa en el panel del celular (Editar, Duplicar, Eliminar) y en Propiedades del computador.
+- Menú **Insertar** en el computador y botones de texto e imagen en la barra de la línea de tiempo.
+- La exportación incluye textos e imágenes. Si una capa dura más que el video, el video se alarga con fondo negro.
+- Deshacer/rehacer cubre también las capas.
+
+### Cambiado
+
+- El menú circular ahora tiene **Texto** abajo (antes "Grabar", que vuelve más adelante) y **Capa** funciona.
+- Al mover o editar una capa solo se redibuja la composición, sin volver a decodificar el video.
+
 ## [0.7.3-alpha.1] - 2026-12-11
 
 ### Cambiado
@@ -163,7 +181,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 - Esqueleto del proyecto: Vite + React + TypeScript, arquitectura por funcionalidad y atomic design.
 - Importar un video y reproducirlo en el canvas con Mediabunny + WebCodecs.
 
-[Sin publicar]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.7.3-alpha.1...HEAD
+[Sin publicar]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.8.0-alpha.1...HEAD
+[0.8.0-alpha.1]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.7.3-alpha.1...v0.8.0-alpha.1
 [0.7.3-alpha.1]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.7.2...v0.7.3-alpha.1
 [0.7.2]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.7.1...v0.7.2
 [0.7.1]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.7.0...v0.7.1

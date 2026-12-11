@@ -2,7 +2,7 @@
 import { Download, Share } from 'lucide-react';
 import { Button } from '@/shared/ui';
 import { formatTime } from '@/shared/lib/time';
-import { totalDuration, useProjectStore } from '@/features/project';
+import { projectDuration, useProjectStore } from '@/features/project';
 import { FPS_OPTIONS, RESOLUTIONS, useExportStore, type Resolution } from '../store';
 
 const formatSize = (bytes: number) =>
@@ -11,7 +11,7 @@ const formatSize = (bytes: number) =>
 /** Contenido de la hoja Exportar: opciones, progreso y resultado. */
 export function ExportPanel() {
   const state = useExportStore();
-  const duration = useProjectStore((s) => totalDuration(s.clips));
+  const duration = useProjectStore((s) => projectDuration(s.clips, s.overlays));
 
   if (state.status === 'exporting') return <Progress />;
   if (state.status === 'done' && state.result) return <Done />;
