@@ -92,6 +92,23 @@ a { color: var(--accent); }
 .icon-btn--round:hover:not(:disabled) { background: #3a3a42; }
 .icon-btn--solid { border-radius: 14px; background: var(--surface-2); }
 
+/* Insignia de etapa (Alpha / Beta) */
+.channel-badge {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  vertical-align: middle;
+  color: #1a1200;
+  background: #fbbf24;
+}
+.channel-badge--beta { background: #a78bfa; color: #160a33; }
+.channel-badge--rc { background: #34d399; color: #04261a; }
+.rail__badge { font-size: 9px; padding: 1px 5px; }
+
 /* ── Molecules ──────────────────────────────────────────────────────────── */
 .file-picker {
   display: flex;

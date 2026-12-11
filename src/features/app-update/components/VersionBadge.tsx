@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { Button } from '@/shared/ui';
+import { Button, ChannelBadge } from '@/shared/ui';
 import { currentBuild, formatBuild } from '@/shared/lib/version';
 import { useUpdateStore } from '../store';
 
@@ -19,7 +19,9 @@ export function VersionBadge() {
   return (
     <div className="version-info">
       <div>
-        <div className="version-info__version">{formatBuild(currentBuild)}</div>
+        <div className="version-info__version">
+          {formatBuild(currentBuild)} <ChannelBadge />
+        </div>
         <div className="muted version-info__date">
           Compilado el {new Date(currentBuild.builtAt).toLocaleString()}
         </div>

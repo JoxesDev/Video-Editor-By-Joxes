@@ -1,6 +1,6 @@
 {
   "name": "editor-video",
-  "version": "0.7.2",
+  "version": "0.7.3-alpha.1",
   "description": "Editor de video online de código abierto, estilo CapCut",
   "scripts": {
     "dev": "vite",
@@ -10,7 +10,9 @@
     "release:patch": "npm version patch -m \"Versión %s\"",
     "release:minor": "npm version minor -m \"Versión %s\"",
     "release:major": "npm version major -m \"Versión %s\"",
-    "postversion": "git push --follow-tags"
+    "postversion": "git push --follow-tags",
+    "release:alpha": "npm version prerelease --preid alpha -m \"Versión %s\"",
+    "release:minor-alpha": "npm version preminor --preid alpha -m \"Versión %s\""
   },
   "license": "GPL-3.0-or-later",
   "dependencies": {

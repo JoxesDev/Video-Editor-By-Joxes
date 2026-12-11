@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { Maximize, Minimize, Redo2, Settings, Undo2 } from 'lucide-react';
-import { IconButton } from '@/shared/ui';
+import { ChannelBadge, IconButton } from '@/shared/ui';
 import { useFullscreen } from '@/shared/hooks/useFullscreen';
 import { useProjectStore } from '@/features/project';
 
@@ -17,6 +17,7 @@ export function EditorRail({ onOpenSettings }: EditorRailProps) {
 
   return (
     <nav className="rail" aria-label="Edición">
+      <ChannelBadge className="rail__badge" />
       <IconButton label="Deshacer" icon={<Undo2 size={26} />} disabled={!canUndo} onClick={undo} />
       <IconButton label="Rehacer" icon={<Redo2 size={26} />} disabled={!canRedo} onClick={redo} />
       {fullscreen.supported && (

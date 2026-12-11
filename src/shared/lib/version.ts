@@ -22,3 +22,14 @@ export function isDifferentBuild(a: BuildInfo, b: BuildInfo): boolean {
 export function formatBuild(info: BuildInfo): string {
   return `v${info.version} (${info.commit})`;
 }
+
+export type ReleaseChannel = 'alpha' | 'beta' | 'rc' | 'stable';
+
+/**
+ * Etapa de la versión según su sufijo semver: "0.7.3-alpha.1" → alpha, "1.0.0" → stable.
+ * Antes de la 1.0 todo es preliminar; el sufijo lo hace explícito en la app.
+ */
+export function releaseChannel(version: string): ReleaseChannel {
+  const pre = version.split('-')[1]?.split('.')[0];
+  return pre === 'alpha' || pre === 'beta' || pre === 'rc' ? pre : 'stable';
+}

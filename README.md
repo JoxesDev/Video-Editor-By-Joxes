@@ -2,7 +2,7 @@
 
 Editor de video online de código abierto, estilo CapCut. Todo el procesamiento ocurre en el navegador: los videos nunca se suben a un servidor.
 
-**Estado:** v0.7.2 — editar (dividir, recortar, mover, duplicar, deshacer), audio con volumen por clip y exportar a MP4. Interfaz estilo editor móvil en el celular y de escritorio en el computador. Ver el [CHANGELOG](CHANGELOG.md).
+**Estado:** alpha (v0.7.3-alpha.1) — editar (dividir, recortar, mover, duplicar, deshacer), audio con volumen por clip y exportar a MP4. Interfaz estilo editor móvil en el celular y de escritorio en el computador. Ver el [CHANGELOG](CHANGELOG.md).
 
 ## Empezar
 
@@ -52,16 +52,27 @@ src/
 
 El proyecto usa [versionado semántico](https://semver.org/lang/es/) y registra los cambios en el [CHANGELOG](CHANGELOG.md).
 
-Para publicar una versión:
+### Etapas
+
+| Etapa | Versiones | Qué significa |
+|---|---|---|
+| **Alpha** (actual) | `0.x.y-alpha.N` | Faltan funciones importantes; puede tener errores y cambiar mucho. |
+| **Beta** | `0.x.y-beta.N` | Funciones completas para un uso normal; se pulen detalles y errores. |
+| **Estable** | `1.0.0` en adelante | Lista para usar; los cambios que rompen algo suben el número mayor. |
+
+La app muestra una insignia **Alpha** o **Beta** junto a la versión mientras no sea estable.
+
+### Publicar una versión
 
 1. Mueve las notas de "Sin publicar" del CHANGELOG a una sección con el número nuevo y haz commit.
 2. Corre uno de estos comandos (sube el número en `package.json`, crea el commit y la etiqueta `vX.Y.Z`, y hace push):
 
 ```bash
-npm run release:patch   # 0.2.0 → 0.2.1  correcciones
-npm run release:minor   # 0.2.0 → 0.3.0  funcionalidades nuevas
-npm run release:major   # 0.2.0 → 1.0.0  cambios incompatibles
+npm run release:alpha         # 0.7.3-alpha.1 → 0.7.3-alpha.2   correcciones o cambios chicos
+npm run release:minor-alpha   # 0.7.3-alpha.2 → 0.8.0-alpha.0   funcionalidades nuevas
 ```
+
+Más adelante, para beta y estable: `npm version prerelease --preid beta`, `release:patch`, `release:minor`, `release:major`.
 
 Vercel despliega solo. Cada build publica `/version.json` (versión + commit) y la app lo revisa al abrirse, cada 5 minutos y al volver al frente. Si hay un build más nuevo, muestra un aviso para actualizar.
 

@@ -2,13 +2,21 @@
 
 Todos los cambios importantes de este proyecto se registran aquí.
 
-El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa [versionado semántico](https://semver.org/lang/es/):
+El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa [versionado semántico](https://semver.org/lang/es/). Mientras el proyecto está en alpha, las versiones llevan el sufijo `-alpha.N` (ver "Etapas" en el README):
 
 - **MAJOR** (1.0.0): cambios que rompen proyectos guardados o la forma de usar el editor.
 - **MINOR** (0.2.0): funcionalidades nuevas.
 - **PATCH** (0.2.1): correcciones de errores.
 
 ## [Sin publicar]
+
+## [0.7.3-alpha.1] - 2026-12-11
+
+### Cambiado
+
+- El proyecto se declara en etapa **alpha**: las versiones llevan el sufijo `-alpha.N` hasta pasar a beta y luego a la 1.0.
+- Insignia "Alpha" junto a la versión: en la columna izquierda del celular, junto al nombre en el computador y en Ajustes.
+- Nuevos comandos `release:alpha` y `release:minor-alpha` para publicar versiones alpha.
 
 ## [0.7.2] - 2026-12-11
 
@@ -155,7 +163,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 - Esqueleto del proyecto: Vite + React + TypeScript, arquitectura por funcionalidad y atomic design.
 - Importar un video y reproducirlo en el canvas con Mediabunny + WebCodecs.
 
-[Sin publicar]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.7.2...HEAD
+[Sin publicar]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.7.3-alpha.1...HEAD
+[0.7.3-alpha.1]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.7.2...v0.7.3-alpha.1
 [0.7.2]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.7.1...v0.7.2
 [0.7.1]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.6.2...v0.7.0

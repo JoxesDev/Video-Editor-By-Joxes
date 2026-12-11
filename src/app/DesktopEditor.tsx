@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useEffect } from 'react';
 import { Settings, Share } from 'lucide-react';
-import { Button, DesktopLayout, IconButton, MenuBar, type MenuDef } from '@/shared/ui';
+import { Button, ChannelBadge, DesktopLayout, IconButton, MenuBar, type MenuDef } from '@/shared/ui';
 import { useFilePicker } from '@/shared/hooks/useFilePicker';
 import { toast } from '@/shared/lib/toast';
 import { currentBuild } from '@/shared/lib/version';
@@ -95,7 +95,7 @@ export function DesktopEditor({ onOpenExport, onOpenSettings }: DesktopEditorPro
       topbar={
         <>
           <span className="desk__brand">
-            Video Editor <span className="muted">v{currentBuild.version}</span>
+            Video Editor <ChannelBadge /> <span className="muted">v{currentBuild.version}</span>
           </span>
           <MenuBar menus={menus} />
           <span className="desk__spacer" />
