@@ -1,53 +1,53 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { useEffect, useState, type RefObject } from 'react';
-import { Player, Renderer2D, VideoSource } from '@/engine';
+import { useEffect, type RefObject } from 'react';
+import { Renderer2D, TimelinePlayer, type Composition } from '@/engine';
+import { layoutClips, sourcePool, useProjectStore, type Clip } from '@/features/project';
+import { usePlaybackStore } from '../store';
 
-interface PlayerState {
-  player: Player | null;
-  currentTime: number;
-  playing: boolean;
-  error: string | null;
+/** Resolución del lienzo del proyecto (16:9). Los videos de otra proporción se ven con bandas. */
+const PROJECT_SIZE = { width: 1280, height: 720 };
+
+function toComposition(clips: Clip[]): Composition {
+  const placed = layoutClips(clips);
+  return {
+    clips: placed.map((c) => ({ id: c.id, sourceId: c.mediaId, start: c.start, in: c.in, out: c.out })),
+    duration: placed.at(-1)?.end ?? 0,
+  };
 }
 
-/** Crea un Player del motor para el archivo dado y expone su estado a React. */
-export function usePlayer(file: File | null, canvasRef: RefObject<HTMLCanvasElement | null>) {
-  const [state, setState] = useState<PlayerState>({
-    player: null,
-    currentTime: 0,
-    playing: false,
-    error: null,
-  });
-
+/**
+ * Crea el reproductor del motor sobre el canvas y lo mantiene sincronizado con los clips del
+ * proyecto. Publica el tiempo actual en usePlaybackStore para la línea de tiempo.
+ */
+export function useTimelinePlayer(canvasRef: RefObject<HTMLCanvasElement | null>) {
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!file || !canvas) return;
+    if (!canvas) return;
 
-    let cancelled = false;
-    let source: VideoSource | null = null;
-    let player: Player | null = null;
+    const renderer = new Renderer2D(canvas);
+    renderer.setResolution(PROJECT_SIZE.width, PROJECT_SIZE.height);
+    const player = new TimelinePlayer(renderer, (id) => sourcePool.get(id));
 
-    (async () => {
-      try {
-        source = await VideoSource.open(file);
-        if (cancelled) return source.dispose();
-        player = new Player(source, new Renderer2D(canvas));
-        player.onChange(({ currentTime, playing }) =>
-          setState((s) => ({ ...s, currentTime, playing })),
-        );
-        setState({ player, currentTime: 0, playing: false, error: null });
-        await player.seek(0); // muestra el primer frame
-      } catch (err) {
-        if (!cancelled) setState((s) => ({ ...s, error: String(err) }));
-      }
-    })();
+    const offPlayer = player.onChange(({ currentTime, playing }) =>
+      usePlaybackStore.setState({ currentTime, playing }),
+    );
+    const apply = (clips: Clip[]) => {
+      const comp = toComposition(clips);
+      usePlaybackStore.setState({ duration: comp.duration });
+      player.setComposition(comp);
+    };
+
+    apply(useProjectStore.getState().clips);
+    const offStore = useProjectStore.subscribe((state, prev) => {
+      if (state.clips !== prev.clips) apply(state.clips);
+    });
+    usePlaybackStore.setState({ player });
 
     return () => {
-      cancelled = true;
-      player?.dispose();
-      source?.dispose();
-      setState({ player: null, currentTime: 0, playing: false, error: null });
+      offStore();
+      offPlayer();
+      player.dispose();
+      usePlaybackStore.setState({ player: null, playing: false });
     };
-  }, [file, canvasRef]);
-
-  return state;
+  }, [canvasRef]);
 }

@@ -6,8 +6,7 @@ import { useImportMedia } from '../hooks/useImportMedia';
 
 export function MediaLibrary() {
   const media = useProjectStore((s) => s.media);
-  const activeId = useProjectStore((s) => s.activeMediaId);
-  const setActive = useProjectStore((s) => s.setActiveMedia);
+  const addClip = useProjectStore((s) => s.addClip);
   const importMedia = useImportMedia();
 
   return (
@@ -17,18 +16,25 @@ export function MediaLibrary() {
         {media.map((m) => (
           <li key={m.id}>
             <button
-              className={`media-item ${m.id === activeId ? 'is-active' : ''}`}
+              className="media-item"
               disabled={m.status !== 'ready'}
-              onClick={() => setActive(m.id)}
+              title="Agregar a la línea de tiempo"
+              onClick={() => addClip(m.id)}
             >
-              <span className="media-item__name">{m.name}</span>
-              <span className="media-item__meta">
-                {m.status === 'loading' && 'Leyendo…'}
-                {m.status === 'ready' &&
-                  m.info &&
-                  `${m.info.width}×${m.info.height} · ${formatTime(m.info.duration)} · ${m.info.codec}`}
-                {m.status === 'unsupported' && m.error}
+              {m.thumbnail ? (
+                <img className="media-item__thumb" src={m.thumbnail} alt="" />
+              ) : (
+                <span className="media-item__thumb" />
+              )}
+              <span className="media-item__text">
+                <span className="media-item__name">{m.name}</span>
+                <span className="media-item__meta">
+                  {m.status === 'loading' && 'Leyendo…'}
+                  {m.status === 'ready' && m.info && `${formatTime(m.info.duration)} · ${m.info.codec}`}
+                  {m.status === 'unsupported' && m.error}
+                </span>
               </span>
+              {m.status === 'ready' && <span className="media-item__add">+</span>}
             </button>
           </li>
         ))}

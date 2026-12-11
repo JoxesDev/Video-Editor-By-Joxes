@@ -11,6 +11,9 @@ export interface VideoInfo {
 /** Error que indica que el archivo necesita el camino de respaldo (FFmpeg.wasm). */
 export class UnsupportedMediaError extends Error {}
 
+/** Tamaño máximo de los frames de previsualización (los videos 4K se reducen). */
+const PREVIEW_MAX = { width: 1280, height: 720 };
+
 /**
  * Fuente de video basada en Mediabunny + WebCodecs (camino rápido).
  * Abre un archivo local y entrega frames ya dibujados en canvases.
@@ -18,7 +21,6 @@ export class UnsupportedMediaError extends Error {}
 export class VideoSource {
   private constructor(
     private readonly input: Input,
-    private readonly track: InputVideoTrack,
     readonly info: VideoInfo,
     readonly sink: CanvasSink,
   ) {}
@@ -43,13 +45,26 @@ export class VideoSource {
       height: track.displayHeight,
       codec: track.codec,
     };
-    // poolSize reutiliza canvases para no crear uno nuevo por cada frame.
-    const sink = new CanvasSink(track, { poolSize: 2 });
-    return new VideoSource(input, track, info, sink);
+
+    const scale = Math.min(1, PREVIEW_MAX.width / info.width, PREVIEW_MAX.height / info.height);
+    // Sin pool de canvases: el mismo sink lo usan la reproducción y los saltos (seek) a la vez.
+    const sink = new CanvasSink(track, {
+      width: Math.round((info.width * scale) / 2) * 2,
+      height: Math.round((info.height * scale) / 2) * 2,
+      fit: 'fill',
+    });
+    return new VideoSource(input, info, sink);
   }
 
-  get trackId(): number {
-    return this.track.id;
+  /** Miniatura JPEG (data URL) para la biblioteca y los clips de la línea de tiempo. */
+  async thumbnail(width = 160): Promise<string | null> {
+    const frame = await this.sink.getCanvas(Math.min(0.5, this.info.duration / 2));
+    if (!frame) return null;
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = Math.round((width * this.info.height) / this.info.width);
+    canvas.getContext('2d')?.drawImage(frame.canvas, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/jpeg', 0.7);
   }
 
   dispose(): void {

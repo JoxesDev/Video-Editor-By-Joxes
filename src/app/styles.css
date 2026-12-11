@@ -119,9 +119,10 @@ body {
 .media-item {
   width: 100%;
   text-align: left;
-  display: grid;
-  gap: 2px;
-  padding: 8px 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px;
   border-radius: 8px;
   border: 1px solid var(--border);
   background: var(--surface);
@@ -129,10 +130,20 @@ body {
   font: inherit;
   cursor: pointer;
 }
-.media-item.is-active { border-color: var(--accent); }
+.media-item:hover:not(:disabled) { border-color: var(--accent); }
 .media-item:disabled { cursor: default; }
+.media-item__thumb {
+  width: 56px;
+  height: 32px;
+  flex-shrink: 0;
+  border-radius: 4px;
+  object-fit: cover;
+  background: #000;
+}
+.media-item__text { display: grid; gap: 2px; min-width: 0; flex: 1; }
 .media-item__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .media-item__meta { color: var(--muted); font-size: 12px; }
+.media-item__add { color: var(--accent); font-size: 18px; font-weight: 700; padding: 0 4px; }
 
 /* Feature: preview */
 .preview { display: flex; flex-direction: column; height: 100%; }
@@ -163,6 +174,125 @@ body {
   border-top: 1px solid var(--border);
 }
 .preview__time { font-variant-numeric: tabular-nums; color: var(--muted); }
+
+/* Feature: timeline */
+.timeline { display: flex; flex-direction: column; height: 100%; }
+.timeline__toolbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  flex-shrink: 0;
+  overflow-x: auto;
+}
+.timeline__toolbar .btn { padding: 4px 10px; min-width: 34px; }
+.timeline__sep { width: 1px; align-self: stretch; background: var(--border); margin: 0 2px; }
+.timeline__spacer { flex: 1; }
+.timeline__scroller {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+}
+/* Margen derecho amplio para poder llevar el final de la pista al centro de la vista */
+.timeline__content { height: 100%; width: max-content; min-width: 100%; padding: 0 45vw 0 16px; }
+.timeline__inner { position: relative; height: 100%; display: flex; flex-direction: column; }
+.time-ruler {
+  position: relative;
+  height: 22px;
+  flex-shrink: 0;
+  touch-action: none;
+  cursor: pointer;
+  border-bottom: 1px solid var(--border);
+}
+.time-ruler__tick {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  padding-left: 4px;
+  border-left: 1px solid var(--border);
+  font-size: 10px;
+  line-height: 22px;
+  color: var(--muted);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.timeline__track { position: relative; flex: 1; min-height: 40px; margin: 8px 0; min-width: 100%; }
+.clip {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border: 2px solid #0e2a31;
+  border-radius: 6px;
+  overflow: hidden;
+  background-color: #24414a;
+  background-size: auto 100%;
+  background-repeat: repeat-x;
+  cursor: pointer;
+  touch-action: pan-x; /* sin seleccionar: deslizar mueve la pista */
+}
+.clip.is-selected { border-color: var(--accent); z-index: 2; cursor: grab; touch-action: none; }
+.clip.is-dragging { z-index: 3; opacity: 0.85; cursor: grabbing; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5); }
+.clip__label {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: 2px;
+  font-size: 11px;
+  color: #fff;
+  text-shadow: 0 1px 2px #000, 0 0 4px #000;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+.clip.is-selected .clip__label { left: 18px; right: 18px; }
+.clip__handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 14px;
+  display: grid;
+  place-items: center;
+  background: var(--accent);
+  cursor: ew-resize;
+  touch-action: none;
+}
+.clip__handle::after { content: ''; width: 2px; height: 40%; border-radius: 1px; background: #062830; }
+.clip__handle--left { left: 0; }
+.clip__handle--right { right: 0; }
+.timeline__playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -1px;
+  width: 2px;
+  background: #fff;
+  pointer-events: none;
+  z-index: 5;
+}
+.timeline__playhead::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -5px;
+  border: 6px solid transparent;
+  border-top-color: #fff;
+}
+.timeline__empty {
+  position: absolute;
+  inset: 22px 0 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+  pointer-events: none;
+}
 
 /* Feature: app-update */
 .sidebar-stack { display: flex; flex-direction: column; height: 100%; }
@@ -204,7 +334,7 @@ body {
   :root { font-size: 13px; }
   .editor-layout {
     grid-template-columns: minmax(170px, 26vw) 1fr;
-    grid-template-rows: 1fr 84px;
+    grid-template-rows: 1fr 126px;
   }
   .panel__header { padding: 6px 10px; font-size: 12px; }
   .panel__body { padding: 8px 10px; }
@@ -212,12 +342,19 @@ body {
   .file-picker__hint { display: none; }
   .file-picker .btn { width: 100%; }
   .media-list { margin-top: 8px; }
-  .media-item { padding: 6px 8px; }
+  .media-item { padding: 4px; }
+  .media-item__thumb { width: 44px; height: 26px; }
   .preview__stage { --stage-pad: 6px; min-height: 0; }
   .preview__controls { flex-shrink: 0; }
   .preview__controls { padding: 4px 10px; gap: 8px; }
   .preview__time { font-size: 12px; }
   .version-badge { padding: 5px 10px; }
+  .timeline__toolbar { padding: 3px 8px; gap: 4px; }
+  .timeline__toolbar .btn { min-height: 34px; padding: 2px 8px; }
+  .timeline__track { margin: 5px 0; min-height: 36px; }
+  .time-ruler { height: 18px; }
+  .time-ruler__tick { line-height: 18px; }
+  .clip__handle { width: 18px; }
   .update-banner { right: calc(8px + env(safe-area-inset-right)); bottom: calc(8px + env(safe-area-inset-bottom)); }
   /* Botones táctiles de al menos 40 px */
   .btn { min-height: 40px; min-width: 40px; padding: 6px 12px; }

@@ -3,13 +3,19 @@ import { useEffect, useRef } from 'react';
 import { Button, Slider } from '@/shared/ui';
 import { formatTime } from '@/shared/lib/time';
 import { useFullscreen } from '@/shared/hooks/useFullscreen';
-import { selectActiveMedia, useProjectStore } from '@/features/project';
-import { usePlayer } from '../hooks/usePlayer';
+import { useProjectStore } from '@/features/project';
+import { useTimelinePlayer } from '../hooks/usePlayer';
+import { usePlaybackStore } from '../store';
 
 export function Preview() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const active = useProjectStore(selectActiveMedia);
-  const { player, currentTime, playing, error } = usePlayer(active?.file ?? null, canvasRef);
+  useTimelinePlayer(canvasRef);
+
+  const player = usePlaybackStore((s) => s.player);
+  const currentTime = usePlaybackStore((s) => s.currentTime);
+  const duration = usePlaybackStore((s) => s.duration);
+  const playing = usePlaybackStore((s) => s.playing);
+  const isEmpty = useProjectStore((s) => s.clips.length === 0);
   const fullscreen = useFullscreen();
 
   // Atajo: barra espaciadora para reproducir/pausar.
@@ -24,24 +30,21 @@ export function Preview() {
     return () => window.removeEventListener('keydown', onKey);
   }, [player]);
 
-  const duration = player?.duration ?? 0;
-
   return (
     <div className="preview">
       <div className="preview__stage">
         <canvas ref={canvasRef} className="preview__canvas" />
-        {!active && <p className="preview__empty">Importa un video para empezar</p>}
-        {error && <p className="preview__error">{error}</p>}
+        {isEmpty && <p className="preview__empty">Importa un video para empezar</p>}
       </div>
       <div className="preview__controls">
-        <Button variant="primary" disabled={!player} onClick={() => player?.toggle()}>
+        <Button variant="primary" disabled={!player || isEmpty} onClick={() => player?.toggle()}>
           {playing ? '❚❚ Pausa' : '▶ Reproducir'}
         </Button>
         <Slider
           label="Posición"
           value={currentTime}
           max={duration || 1}
-          disabled={!player}
+          disabled={!player || isEmpty}
           onChange={(t) => void player?.seek(t)}
         />
         <span className="preview__time">

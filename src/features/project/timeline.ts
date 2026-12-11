@@ -1,0 +1,103 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Lógica pura de la pista principal (sin React ni estado): fácil de probar.
+
+/** Duración mínima de un clip, en segundos. */
+export const MIN_CLIP = 0.1;
+
+/** Un clip de la pista principal. `in`/`out` son tiempos dentro del archivo original. */
+export interface Clip {
+  id: string;
+  mediaId: string;
+  in: number;
+  out: number;
+}
+
+/** Clip con su posición calculada en la línea de tiempo. */
+export interface PlacedClip extends Clip {
+  start: number;
+  end: number;
+}
+
+export const clipDuration = (clip: Clip) => clip.out - clip.in;
+
+/**
+ * Pista "magnética" (como la principal de CapCut): los clips van uno tras otro, sin huecos.
+ * La posición de cada clip se deduce del orden y de la duración de los anteriores.
+ */
+export function layoutClips(clips: Clip[]): PlacedClip[] {
+  let t = 0;
+  return clips.map((clip) => {
+    const start = t;
+    t += clipDuration(clip);
+    return { ...clip, start, end: t };
+  });
+}
+
+export function totalDuration(clips: Clip[]): number {
+  return clips.reduce((sum, clip) => sum + clipDuration(clip), 0);
+}
+
+export function clipAtTime(placed: PlacedClip[], t: number): PlacedClip | undefined {
+  return placed.find((c) => t >= c.start && t < c.end);
+}
+
+/**
+ * Clip que se dividiría en `t`: el seleccionado si el cursor está dentro de él;
+ * si no, el que está bajo el cursor. Debe quedar al menos MIN_CLIP a cada lado.
+ */
+export function findSplitTarget(
+  placed: PlacedClip[],
+  selectedId: string | null,
+  t: number,
+): PlacedClip | undefined {
+  const fits = (c: PlacedClip) => t - c.start >= MIN_CLIP && c.end - t >= MIN_CLIP;
+  const selected = placed.find((c) => c.id === selectedId);
+  if (selected && fits(selected)) return selected;
+  const under = clipAtTime(placed, t);
+  return under && fits(under) ? under : undefined;
+}
+
+/** Divide el clip `id` en el tiempo `t` de la línea de tiempo. Devuelve null si no se puede. */
+export function splitClip(
+  clips: Clip[],
+  id: string,
+  t: number,
+  newId: string,
+): { clips: Clip[]; rightId: string } | null {
+  const placed = layoutClips(clips);
+  const index = placed.findIndex((c) => c.id === id);
+  const target = placed[index];
+  if (!target || t - target.start < MIN_CLIP || target.end - t < MIN_CLIP) return null;
+
+  const cut = target.in + (t - target.start);
+  const left: Clip = { id: target.id, mediaId: target.mediaId, in: target.in, out: cut };
+  const right: Clip = { id: newId, mediaId: target.mediaId, in: cut, out: target.out };
+  const next = [...clips];
+  next.splice(index, 1, left, right);
+  return { clips: next, rightId: newId };
+}
+
+/** Mueve un clip a otra posición de la pista. */
+export function moveClip(clips: Clip[], id: string, toIndex: number): Clip[] {
+  const from = clips.findIndex((c) => c.id === id);
+  if (from < 0) return clips;
+  const next = [...clips];
+  const [clip] = next.splice(from, 1);
+  next.splice(Math.max(0, Math.min(toIndex, next.length)), 0, clip);
+  return next;
+}
+
+/** Recorta un clip respetando los límites del archivo y la duración mínima. */
+export function trimClip(
+  clips: Clip[],
+  id: string,
+  range: { in: number; out: number },
+  mediaDuration: number,
+): Clip[] {
+  return clips.map((c) => {
+    if (c.id !== id) return c;
+    const newIn = Math.max(0, Math.min(range.in, range.out - MIN_CLIP));
+    const newOut = Math.min(mediaDuration, Math.max(range.out, newIn + MIN_CLIP));
+    return { ...c, in: newIn, out: newOut };
+  });
+}

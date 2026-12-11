@@ -1,2 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-export { useProjectStore, selectActiveMedia, type MediaItem } from './store';
+export { useProjectStore, type MediaItem } from './store';
+export { sourcePool } from './sources';
+export {
+  MIN_CLIP,
+  clipDuration,
+  clipAtTime,
+  findSplitTarget,
+  layoutClips,
+  totalDuration,
+  type Clip,
+  type PlacedClip,
+} from './timeline';

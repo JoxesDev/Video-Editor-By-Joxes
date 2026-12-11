@@ -1,23 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useCallback } from 'react';
-import { UnsupportedMediaError, VideoSource } from '@/engine';
-import { useProjectStore } from '@/features/project';
+import { UnsupportedMediaError } from '@/engine';
+import { sourcePool, useProjectStore } from '@/features/project';
 
-/** Importa archivos: lee sus metadatos con el camino rápido (WebCodecs). */
+/** Importa archivos: los abre con el camino rápido (WebCodecs) y los agrega a la línea de tiempo. */
 export function useImportMedia() {
   const addMedia = useProjectStore((s) => s.addMedia);
   const updateMedia = useProjectStore((s) => s.updateMedia);
-  const setActiveMedia = useProjectStore((s) => s.setActiveMedia);
+  const addClip = useProjectStore((s) => s.addClip);
 
   return useCallback(
     async (files: File[]) => {
       for (const file of files) {
         const id = addMedia(file);
         try {
-          const source = await VideoSource.open(file);
-          updateMedia(id, { status: 'ready', info: source.info });
-          source.dispose();
-          if (!useProjectStore.getState().activeMediaId) setActiveMedia(id);
+          const source = await sourcePool.load(id, file);
+          const thumbnail = (await source.thumbnail()) ?? undefined;
+          updateMedia(id, { status: 'ready', info: source.info, thumbnail });
+          addClip(id);
         } catch (err) {
           // TODO (paso futuro): convertir a proxy con FFmpeg.wasm en vez de rechazarlo.
           const message =
@@ -26,6 +26,6 @@ export function useImportMedia() {
         }
       }
     },
-    [addMedia, updateMedia, setActiveMedia],
+    [addMedia, updateMedia, addClip],
   );
 }
