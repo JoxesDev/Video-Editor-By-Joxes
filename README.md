@@ -2,7 +2,7 @@
 
 Editor de video online de código abierto, estilo CapCut. Todo el procesamiento ocurre en el navegador: los videos nunca se suben a un servidor.
 
-**Estado:** paso 1 — importar un video y reproducirlo en el canvas.
+**Estado:** v0.2.0 — importar y reproducir video; web app para celular en horizontal. Ver el [CHANGELOG](CHANGELOG.md).
 
 ## Empezar
 
@@ -47,6 +47,23 @@ src/
 4. [ ] Varias pistas, texto y superposiciones
 5. [ ] Transiciones, filtros y velocidad
 6. [ ] Subtítulos automáticos, quitar fondo, plantillas
+
+## Versiones
+
+El proyecto usa [versionado semántico](https://semver.org/lang/es/) y registra los cambios en el [CHANGELOG](CHANGELOG.md).
+
+Para publicar una versión:
+
+1. Mueve las notas de "Sin publicar" del CHANGELOG a una sección con el número nuevo y haz commit.
+2. Corre uno de estos comandos (sube el número en `package.json`, crea el commit y la etiqueta `vX.Y.Z`, y hace push):
+
+```bash
+npm run release:patch   # 0.2.0 → 0.2.1  correcciones
+npm run release:minor   # 0.2.0 → 0.3.0  funcionalidades nuevas
+npm run release:major   # 0.2.0 → 1.0.0  cambios incompatibles
+```
+
+Vercel despliega solo. Cada build publica `/version.json` (versión + commit) y la app lo revisa al abrirse, cada 5 minutos y al volver al frente. Si hay un build más nuevo, muestra un aviso para actualizar.
 
 ## Licencia
 

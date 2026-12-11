@@ -164,6 +164,40 @@ body {
 }
 .preview__time { font-variant-numeric: tabular-nums; color: var(--muted); }
 
+/* Feature: app-update */
+.sidebar-stack { display: flex; flex-direction: column; height: 100%; }
+.sidebar-stack > .panel { flex: 1; min-height: 0; height: auto; }
+.version-badge {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 8px 14px;
+  border: 0;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+.version-badge__status { color: var(--muted); font-size: 11px; }
+.update-banner {
+  position: fixed;
+  z-index: 50;
+  right: calc(12px + env(safe-area-inset-right));
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100vw - 24px);
+  padding: 8px 8px 8px 14px;
+  border: 1px solid var(--accent);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+
 /* Va al final para que pise los estilos de escritorio de arriba */
 /* Celular en horizontal: todo compacto para que quepa en ~360-430 px de alto */
 @media (orientation: landscape) and (max-height: 500px) {
@@ -183,6 +217,8 @@ body {
   .preview__controls { flex-shrink: 0; }
   .preview__controls { padding: 4px 10px; gap: 8px; }
   .preview__time { font-size: 12px; }
+  .version-badge { padding: 5px 10px; }
+  .update-banner { right: calc(8px + env(safe-area-inset-right)); bottom: calc(8px + env(safe-area-inset-bottom)); }
   /* Botones táctiles de al menos 40 px */
   .btn { min-height: 40px; min-width: 40px; padding: 6px 12px; }
 }

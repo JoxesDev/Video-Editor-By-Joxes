@@ -1,12 +1,16 @@
 {
   "name": "editor-video",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Editor de video online de código abierto, estilo CapCut",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "release:patch": "npm version patch -m \"Versión %s\"",
+    "release:minor": "npm version minor -m \"Versión %s\"",
+    "release:major": "npm version major -m \"Versión %s\"",
+    "postversion": "git push --follow-tags"
   },
   "license": "GPL-3.0-or-later",
   "dependencies": {
