@@ -24,6 +24,8 @@ export interface MediaItem {
   thumbnail?: string;
   /** Picos de audio (WAVEFORM_RATE por segundo); se calcula cuando se necesita mostrarla. */
   waveform?: Float32Array;
+  /** Copia liviana para editar videos pesados: progreso 0–1, o lista/falló. */
+  proxy?: { status: 'building' | 'ready' | 'failed'; progress: number };
   error?: string;
 }
 

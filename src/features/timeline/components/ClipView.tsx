@@ -43,6 +43,9 @@ export const ClipView = memo(function ClipView({ clip, media, pxPerSecond, selec
       <span className="clip__label">
         {media?.info?.hasAudio && clip.volume === 0 && <VolumeX size={12} className="clip__muted" />}
         {media?.name} · {(clip.end - clip.start).toFixed(1)}s
+        {media?.proxy?.status === 'building' && (
+          <span className="clip__proxy"> · optimizando {Math.round(media.proxy.progress * 100)} %</span>
+        )}
       </span>
       {selected && dragOffset === null && media?.info && (
         <>

@@ -28,3 +28,4 @@ export {
   type OverlayBox,
   type TextOverlay,
 } from './render/overlays';
+export { createProxy, needsProxy, PROXY_SHORT_SIDE } from './decode/proxy';

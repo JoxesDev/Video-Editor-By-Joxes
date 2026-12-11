@@ -932,3 +932,8 @@ a { color: var(--accent); }
   .overlay-lanes { margin-top: 2px; }
   .overlay-bar { font-size: 10px; }
 }
+
+/* Copia liviana en preparación */
+.clip__proxy {
+  color: #ffd54a;
+}

@@ -41,6 +41,7 @@ export function MediaLibrary() {
                   {m.status === 'ready' &&
                     m.info &&
                     `${formatTime(m.info.duration)} · ${m.info.codec}${m.info.hasAudio ? '' : ' · sin audio'}`}
+                  {m.proxy?.status === 'building' && ` · optimizando ${Math.round(m.proxy.progress * 100)} %`}
                   {m.status === 'unsupported' && m.error}
                 </span>
               </span>

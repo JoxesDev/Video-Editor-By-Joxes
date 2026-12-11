@@ -107,6 +107,16 @@ export class TimelinePlayer {
     this.renderer.setOverlays(overlaysAt(overlays, this.time));
   }
 
+  /** Los archivos cambiaron (por ejemplo, ya está lista una copia liviana): se vuelven a abrir. */
+  refreshSources(): void {
+    if (this.playing) {
+      this.stopLoop();
+      this.startLoop();
+    } else {
+      void this.seek(this.time);
+    }
+  }
+
   setComposition(comp: Composition): void {
     this.comp = comp;
     void this.seek(Math.min(this.time, comp.duration));

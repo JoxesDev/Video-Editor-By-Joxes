@@ -34,7 +34,7 @@ export function useTimelinePlayer(canvasRef: RefObject<HTMLCanvasElement | null>
 
     const renderer = new Renderer2D(canvas, getImage);
     renderer.setResolution(...previewSize(canvas));
-    const player = new TimelinePlayer(renderer, (id) => sourcePool.get(id));
+    const player = new TimelinePlayer(renderer, (id) => sourcePool.preview(id));
 
     // La resolución del lienzo sigue al tamaño en pantalla (en el celular, la mitad de píxeles).
     let resizeTimer = 0;

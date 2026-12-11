@@ -10,6 +10,12 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
+## [0.8.0-alpha.5] - 2026-12-11
+
+### Agregado
+- Copias livianas (proxies): al importar un video de más de 720p o de más de 30 fps se crea en segundo plano una copia de 540p a 30 fps para editar y para la vista previa. Mientras se prepara se puede editar con el original; la exportación usa siempre el archivo original, así que la calidad final no cambia.
+- Progreso de "optimizando" en el clip y en la biblioteca de medios.
+
 ## [0.8.0-alpha.4] - 2026-12-11
 
 ### Corregido

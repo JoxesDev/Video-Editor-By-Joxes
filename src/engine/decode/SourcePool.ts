@@ -2,12 +2,13 @@
 import { VideoSource } from './VideoSource';
 
 /**
- * Mantiene abierta una VideoSource por archivo importado, para que la reproducción y las
- * miniaturas no vuelvan a abrir el mismo archivo.
+ * Mantiene abierta una VideoSource por archivo importado (y su copia liviana, si tiene), para
+ * que la reproducción y las miniaturas no vuelvan a abrir el mismo archivo.
  */
 export class SourcePool {
   private readonly loaded = new Map<string, VideoSource>();
   private readonly pending = new Map<string, Promise<VideoSource>>();
+  private readonly proxies = new Map<string, VideoSource>();
 
   load(id: string, file: Blob): Promise<VideoSource> {
     const existing = this.pending.get(id);
@@ -26,7 +27,21 @@ export class SourcePool {
     return this.loaded.get(id);
   }
 
+  /** Copia liviana para editar (ver createProxy). */
+  async setProxy(id: string, file: Blob): Promise<void> {
+    const proxy = await VideoSource.open(file);
+    this.proxies.get(id)?.dispose();
+    this.proxies.set(id, proxy);
+  }
+
+  /** Fuente para la vista previa: la copia liviana si existe, si no el original. */
+  preview(id: string): VideoSource | undefined {
+    return this.proxies.get(id) ?? this.loaded.get(id);
+  }
+
   release(id: string): void {
+    this.proxies.get(id)?.dispose();
+    this.proxies.delete(id);
     this.loaded.get(id)?.dispose();
     this.loaded.delete(id);
     this.pending.delete(id);
