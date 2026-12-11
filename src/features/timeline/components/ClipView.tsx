@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useRef, useState, type PointerEvent } from 'react';
+import { VolumeX } from 'lucide-react';
 import { useProjectStore, type MediaItem, type PlacedClip } from '@/features/project';
 import { usePlaybackStore } from '@/features/preview';
 
@@ -73,6 +74,7 @@ export function ClipView({ clip, placed, media, pxPerSecond, selected, timeFromC
       onPointerCancel={onPointerUp}
     >
       <span className="clip__label">
+        {media?.info?.hasAudio && clip.volume === 0 && <VolumeX size={12} className="clip__muted" />}
         {media?.name} · {(clip.end - clip.start).toFixed(1)}s
       </span>
       {selected && media?.info && (

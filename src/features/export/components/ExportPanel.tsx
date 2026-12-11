@@ -48,7 +48,7 @@ export function ExportPanel() {
         Exportar video
       </Button>
       <p className="muted export__note">
-        Se procesa en tu teléfono, sin subir nada. Por ahora el video sale sin audio.
+        Se procesa en tu teléfono, sin subir nada. Incluye el audio de los clips con su volumen.
       </p>
     </div>
   );
@@ -92,9 +92,15 @@ function Done() {
     <div className="export">
       <video className="export__video" src={result.url} controls playsInline />
       <p className="muted">
-        {result.file.name} · {formatSize(result.file.size)} · {result.codec.toUpperCase()} · listo en{' '}
+        {result.file.name} · {formatSize(result.file.size)} · {result.codec.toUpperCase()}
+        {result.audioCodec ? ` + ${result.audioCodec.toUpperCase()}` : ' · sin audio'} · listo en{' '}
         {result.seconds.toFixed(1)} s
       </p>
+      {result.audioSkipped && (
+        <p className="export__error">
+          Este navegador no pudo codificar el audio, así que el video salió sin sonido.
+        </p>
+      )}
       <div className="export__actions">
         {canShare && (
           <Button variant="primary" onClick={() => void share()}>

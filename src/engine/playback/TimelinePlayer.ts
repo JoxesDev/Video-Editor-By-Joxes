@@ -10,6 +10,7 @@ export interface CompositionClip {
   start: number; // posición en la línea de tiempo
   in: number; // inicio dentro del archivo original
   out: number; // fin dentro del archivo original
+  volume: number; // 1 = original, 0 = silencio, hasta 2
 }
 
 export interface Composition {
@@ -25,10 +26,18 @@ interface ClipHit {
   sourceTime: number;
 }
 
+/** Margen para programar el audio antes de que suene (evita cortes al empezar). */
+const AUDIO_LEAD = 0.08;
+/** Cuánto audio se programa por adelantado. */
+const AUDIO_AHEAD = 1.5;
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
 /**
- * Reproduce una composición de varios clips en secuencia.
- * Traduce el tiempo de la línea de tiempo al tiempo de cada archivo y sincroniza los frames
- * con el reloj real usando requestAnimationFrame. No depende de React.
+ * Reproduce una composición de varios clips en secuencia, con video y audio.
+ * Traduce el tiempo de la línea de tiempo al tiempo de cada archivo. El audio se programa con
+ * Web Audio y su reloj manda: el video se sincroniza con él (si no hay audio disponible, con
+ * el reloj normal). No depende de React.
  */
 export class TimelinePlayer {
   private comp: Composition = { clips: [], duration: 0 };
@@ -44,6 +53,13 @@ export class TimelinePlayer {
   private fetching = false;
   private generation = 0; // invalida dibujos viejos tras un seek
   private readonly listeners = new Set<PlayerListener>();
+
+  // Audio
+  private audioCtx: AudioContext | null = null;
+  private useAudioClock = false;
+  private ctxStart = 0;
+  private audioSession = 0;
+  private readonly audioNodes = new Set<AudioBufferSourceNode>();
 
   constructor(
     private readonly renderer: Renderer2D,
@@ -73,8 +89,17 @@ export class TimelinePlayer {
     void this.seek(Math.min(this.time, comp.duration));
   }
 
-  play(): void {
+  /**
+   * Reproduce. Debe llamarse desde un toque o clic: los navegadores (sobre todo iPhone) solo
+   * permiten activar el audio en respuesta a una acción del usuario.
+   */
+  async play(): Promise<void> {
     if (this.playing || this.comp.clips.length === 0) return;
+    const ctx = this.ensureAudio();
+    if (ctx && ctx.state !== 'running') {
+      await Promise.race([ctx.resume().catch(() => {}), sleep(300)]);
+      if (this.playing) return;
+    }
     if (this.time >= this.comp.duration - 0.01) this.time = 0;
     this.startLoop();
   }
@@ -85,7 +110,7 @@ export class TimelinePlayer {
 
   toggle(): void {
     if (this.playing) this.pause();
-    else this.play();
+    else void this.play();
   }
 
   /** Muestra el frame en `time`. Si estaba reproduciendo, continúa desde ahí. */
@@ -112,6 +137,8 @@ export class TimelinePlayer {
   dispose(): void {
     this.stopLoop();
     this.listeners.clear();
+    void this.audioCtx?.close();
+    this.audioCtx = null;
   }
 
   // --- interno -------------------------------------------------------------------------------
@@ -141,14 +168,99 @@ export class TimelinePlayer {
     if (frame) this.renderer.drawFrame(frame.canvas);
   }
 
+  private ensureAudio(): AudioContext | null {
+    if (!this.audioCtx && typeof AudioContext !== 'undefined') {
+      this.audioCtx = new AudioContext({ latencyHint: 'playback' });
+    }
+    return this.audioCtx;
+  }
+
   private startLoop(): void {
     this.playing = true;
     this.generation++;
     this.closeIterator();
     this.wallStart = performance.now();
     this.timeStart = this.time;
+
+    const ctx = this.audioCtx;
+    this.useAudioClock = ctx?.state === 'running';
+    if (ctx && this.useAudioClock) {
+      this.ctxStart = ctx.currentTime + AUDIO_LEAD;
+      void this.pumpAudio(++this.audioSession, ctx);
+    }
+
     this.emit();
     this.rafId = requestAnimationFrame(this.tick);
+  }
+
+  /** Tiempo actual de reproducción según el reloj que manda. */
+  private clockTime(): number {
+    if (this.useAudioClock && this.audioCtx) {
+      return this.timeStart + Math.max(0, this.audioCtx.currentTime - this.ctxStart);
+    }
+    return this.timeStart + (performance.now() - this.wallStart) / 1000;
+  }
+
+  /**
+   * Programa el audio de los clips desde la posición actual, con un poco de adelanto.
+   * Cada trozo decodificado se recorta a los límites del clip (in/out) y suena con su volumen.
+   */
+  private async pumpAudio(session: number, ctx: AudioContext): Promise<void> {
+    const startT = this.timeStart;
+    for (const clip of this.comp.clips) {
+      const clipEnd = clip.start + (clip.out - clip.in);
+      if (clipEnd <= startT || clip.volume <= 0) continue;
+      const sink = this.resolve(clip.sourceId)?.audio;
+      if (!sink) continue;
+
+      const from = clip.in + Math.max(0, startT - clip.start); // tiempo en el archivo
+      const gain = ctx.createGain();
+      gain.gain.value = clip.volume;
+      gain.connect(ctx.destination);
+
+      for await (const { buffer, timestamp } of sink.buffers(from, clip.out)) {
+        if (session !== this.audioSession) return;
+
+        // Parte del trozo que cae dentro del clip
+        let offset = Math.max(0, from - timestamp);
+        const end = Math.min(timestamp + buffer.duration, clip.out);
+        let duration = end - (timestamp + offset);
+        // Momento (en el reloj de audio) en que debe sonar
+        let when = this.ctxStart + (clip.start + (timestamp + offset - clip.in) - startT);
+        const late = ctx.currentTime - when;
+        if (late > 0) {
+          offset += late;
+          duration -= late;
+          when = ctx.currentTime;
+        }
+        if (duration <= 0.001) continue;
+
+        const node = ctx.createBufferSource();
+        node.buffer = buffer;
+        node.connect(gain);
+        node.start(when, offset, duration);
+        this.audioNodes.add(node);
+        node.onended = () => this.audioNodes.delete(node);
+
+        // No decodificar demasiado por adelantado
+        while (when - ctx.currentTime > AUDIO_AHEAD) {
+          await sleep(100);
+          if (session !== this.audioSession) return;
+        }
+      }
+    }
+  }
+
+  private stopAudio(): void {
+    this.audioSession++;
+    for (const node of this.audioNodes) {
+      try {
+        node.stop();
+      } catch {
+        // ya había terminado
+      }
+    }
+    this.audioNodes.clear();
   }
 
   private stopLoop(): void {
@@ -157,12 +269,13 @@ export class TimelinePlayer {
     this.generation++;
     cancelAnimationFrame(this.rafId);
     this.closeIterator();
+    this.stopAudio();
     this.emit();
   }
 
   private tick = (): void => {
     if (!this.playing) return;
-    const t = this.timeStart + (performance.now() - this.wallStart) / 1000;
+    const t = this.clockTime();
 
     if (t >= this.comp.duration) {
       this.time = this.comp.duration;

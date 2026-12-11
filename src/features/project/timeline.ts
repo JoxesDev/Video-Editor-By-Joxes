@@ -11,7 +11,11 @@ export interface Clip {
   mediaId: string;
   in: number;
   out: number;
+  /** Volumen del audio original: 1 = 100 %, 0 = silenciado, hasta 2 = 200 %. */
+  volume: number;
 }
+
+export const MAX_VOLUME = 2;
 
 /** Clip con su posición calculada en la línea de tiempo. */
 export interface PlacedClip extends Clip {
@@ -71,8 +75,9 @@ export function splitClip(
   if (!target || t - target.start < MIN_CLIP || target.end - t < MIN_CLIP) return null;
 
   const cut = target.in + (t - target.start);
-  const left: Clip = { id: target.id, mediaId: target.mediaId, in: target.in, out: cut };
-  const right: Clip = { id: newId, mediaId: target.mediaId, in: cut, out: target.out };
+  const { start: _s, end: _e, ...base } = target;
+  const left: Clip = { ...base, out: cut };
+  const right: Clip = { ...base, id: newId, in: cut };
   const next = [...clips];
   next.splice(index, 1, left, right);
   return { clips: next, rightId: newId };
@@ -107,7 +112,14 @@ export function trimClip(
 export function buildComposition(clips: Clip[]): Composition {
   const placed = layoutClips(clips);
   return {
-    clips: placed.map((c) => ({ id: c.id, sourceId: c.mediaId, start: c.start, in: c.in, out: c.out })),
+    clips: placed.map((c) => ({
+      id: c.id,
+      sourceId: c.mediaId,
+      start: c.start,
+      in: c.in,
+      out: c.out,
+      volume: c.volume,
+    })),
     duration: placed.at(-1)?.end ?? 0,
   };
 }

@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import type { VideoInfo } from '@/engine';
 import { createId } from '@/shared/lib/time';
 import {
+  MAX_VOLUME,
   findSplitTarget,
   layoutClips,
   moveClip,
@@ -48,6 +49,8 @@ interface ProjectState {
   beginEdit: () => void;
   /** Recorte en vivo mientras se arrastra (no agrega historial por cada movimiento). */
   trimClipLive: (id: string, range: { in: number; out: number }) => void;
+  /** Cambia el volumen en vivo (llamar a beginEdit al empezar a mover el control). */
+  setClipVolumeLive: (id: string, volume: number) => void;
 
   undo: () => void;
   redo: () => void;
@@ -84,7 +87,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
     addClip: (mediaId) => {
       const media = get().media.find((m) => m.id === mediaId);
       if (!media?.info) return;
-      const clip: Clip = { id: createId(), mediaId, in: 0, out: media.info.duration };
+      const clip: Clip = { id: createId(), mediaId, in: 0, out: media.info.duration, volume: 1 };
       commit([...get().clips, clip]);
     },
 
@@ -129,6 +132,13 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       if (!clip || duration === undefined) return;
       set({ clips: trimClip(clips, id, range, duration) });
     },
+
+    setClipVolumeLive: (id, volume) =>
+      set((s) => ({
+        clips: s.clips.map((c) =>
+          c.id === id ? { ...c, volume: Math.max(0, Math.min(MAX_VOLUME, volume)) } : c,
+        ),
+      })),
 
     undo: () =>
       set((s) => {

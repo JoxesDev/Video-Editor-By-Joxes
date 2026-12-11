@@ -1,11 +1,21 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { ALL_FORMATS, BlobSource, CanvasSink, Input, type InputVideoTrack } from 'mediabunny';
+import {
+  ALL_FORMATS,
+  AudioBufferSink,
+  BlobSource,
+  CanvasSink,
+  Input,
+  type InputAudioTrack,
+  type InputVideoTrack,
+} from 'mediabunny';
 
 export interface VideoInfo {
   duration: number; // segundos
   width: number;
   height: number;
   codec: string | null;
+  /** El archivo tiene audio que el navegador puede decodificar. */
+  hasAudio: boolean;
 }
 
 /** Error que indica que el archivo necesita el camino de respaldo (FFmpeg.wasm). */
@@ -24,6 +34,8 @@ export class VideoSource {
     private readonly track: InputVideoTrack,
     readonly info: VideoInfo,
     readonly sink: CanvasSink,
+    /** Audio decodificado del archivo (null si no tiene o no se puede decodificar). */
+    readonly audio: AudioBufferSink | null,
   ) {}
 
   static async open(file: Blob): Promise<VideoSource> {
@@ -40,11 +52,21 @@ export class VideoSource {
       throw new UnsupportedMediaError(`El navegador no puede decodificar el códec "${track.codec}".`);
     }
 
+    // El audio es opcional: si falta o no se puede decodificar, el clip queda mudo.
+    let audioTrack: InputAudioTrack | null = null;
+    try {
+      audioTrack = await input.getPrimaryAudioTrack();
+      if (audioTrack && !(await audioTrack.canDecode())) audioTrack = null;
+    } catch {
+      audioTrack = null;
+    }
+
     const info: VideoInfo = {
       duration: await input.computeDuration(),
       width: track.displayWidth,
       height: track.displayHeight,
       codec: track.codec,
+      hasAudio: !!audioTrack,
     };
 
     const scale = Math.min(1, PREVIEW_MAX.width / info.width, PREVIEW_MAX.height / info.height);
@@ -54,7 +76,8 @@ export class VideoSource {
       height: Math.round((info.height * scale) / 2) * 2,
       fit: 'fill',
     });
-    return new VideoSource(input, track, info, sink);
+    const audio = audioTrack ? new AudioBufferSink(audioTrack) : null;
+    return new VideoSource(input, track, info, sink, audio);
   }
 
   /** Sink nuevo a otra resolución (por ejemplo, para exportar en 1080p). */

@@ -10,6 +10,19 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
+## [0.6.0] - 2026-12-11
+
+### Agregado
+
+- Audio: el sonido original de los clips se escucha al reproducir, sincronizado con el video y respetando cortes y recortes.
+- El video exportado incluye el audio mezclado de todos los clips (AAC en MP4; Opus si el navegador no tiene AAC).
+- Herramienta Volumen en el panel del clip: de 0 % a 200 %, silenciar y volver al original, con deshacer.
+- Ícono de silenciado en los clips de la línea de tiempo y aviso "sin audio" en la biblioteca.
+
+### Cambiado
+
+- Con audio disponible, el reloj del audio marca el ritmo de la reproducción para mantener la sincronía.
+
 ## [0.5.0] - 2026-12-11
 
 ### Agregado
@@ -21,9 +34,6 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
   - Al terminar: vista previa, "Guardar o compartir" (en iPhone permite guardarlo en Fotos) y "Descargar".
   - La pantalla se mantiene encendida mientras exporta, si el navegador lo permite.
 
-### Limitaciones conocidas
-
-- El video exportado todavía no lleva audio.
 
 ## [0.4.1] - 2026-12-11
 
@@ -96,7 +106,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 - Esqueleto del proyecto: Vite + React + TypeScript, arquitectura por funcionalidad y atomic design.
 - Importar un video y reproducirlo en el canvas con Mediabunny + WebCodecs.
 
-[Sin publicar]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.5.0...HEAD
+[Sin publicar]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.3.0...v0.4.0

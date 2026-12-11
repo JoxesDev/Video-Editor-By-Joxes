@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import { useEffect, useState } from 'react';
 import {
   AudioLines,
+  ChevronLeft,
   Copy,
   Film,
   Layers,
@@ -12,12 +14,13 @@ import {
   Scissors,
   Share,
   Trash2,
-  Type,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import { IconButton, RadialMenu } from '@/shared/ui';
 import { useFilePicker } from '@/shared/hooks/useFilePicker';
 import { toast } from '@/shared/lib/toast';
-import { findSplitTarget, layoutClips, useProjectStore } from '@/features/project';
+import { MAX_VOLUME, findSplitTarget, layoutClips, useProjectStore } from '@/features/project';
 import { usePlaybackStore } from '@/features/preview';
 import { useImportMedia } from '@/features/media-library';
 
@@ -86,10 +89,17 @@ export function ActionPanel({ onOpenLibrary, onOpenExport }: ActionPanelProps) {
 
 /** Herramientas del clip seleccionado. */
 function ClipTools({ clipId }: { clipId: string }) {
+  const [view, setView] = useState<'main' | 'volume'>('main');
   const clips = useProjectStore((s) => s.clips);
   const { splitAt, deleteClip, duplicateClip } = useProjectStore.getState();
   const currentTime = usePlaybackStore((s) => s.currentTime);
   const canSplit = !!findSplitTarget(layoutClips(clips), clipId, currentTime);
+  const volume = clips.find((c) => c.id === clipId)?.volume ?? 1;
+
+  // Al seleccionar otro clip se vuelve a la vista principal.
+  useEffect(() => setView('main'), [clipId]);
+
+  if (view === 'volume') return <VolumeTool clipId={clipId} onBack={() => setView('main')} />;
 
   return (
     <div className="clip-tools">
@@ -99,6 +109,10 @@ function ClipTools({ clipId }: { clipId: string }) {
           <Scissors size={26} />
           <span>Dividir</span>
         </button>
+        <button className="tool" onClick={() => setView('volume')}>
+          {volume === 0 ? <VolumeX size={26} /> : <Volume2 size={26} />}
+          <span>Volumen {Math.round(volume * 100)}%</span>
+        </button>
         <button className="tool" onClick={() => duplicateClip(clipId)}>
           <Copy size={26} />
           <span>Duplicar</span>
@@ -107,12 +121,60 @@ function ClipTools({ clipId }: { clipId: string }) {
           <Trash2 size={26} />
           <span>Eliminar</span>
         </button>
-        <button className="tool" onClick={() => toast('Texto: próximamente')}>
-          <Type size={26} />
-          <span>Texto</span>
-        </button>
       </div>
       <p className="clip-tools__hint">Arrastra los bordes celestes para recortar</p>
+    </div>
+  );
+}
+
+/** Volumen del audio original del clip: 0–200 %, silenciar y volver a 100 %. */
+function VolumeTool({ clipId, onBack }: { clipId: string; onBack: () => void }) {
+  const clip = useProjectStore((s) => s.clips.find((c) => c.id === clipId));
+  const hasAudio = useProjectStore(
+    (s) => s.media.find((m) => m.id === clip?.mediaId)?.info?.hasAudio ?? false,
+  );
+  const { beginEdit, setClipVolumeLive } = useProjectStore.getState();
+  if (!clip) return null;
+
+  const set = (v: number) => {
+    beginEdit();
+    setClipVolumeLive(clipId, v);
+  };
+
+  return (
+    <div className="clip-tools volume-tool">
+      <div className="volume-tool__header">
+        <IconButton label="Volver" icon={<ChevronLeft size={22} />} onClick={onBack} />
+        <p className="clip-tools__title">Volumen</p>
+      </div>
+      {hasAudio ? (
+        <>
+          <div className="volume-tool__value">{Math.round(clip.volume * 100)}%</div>
+          <input
+            className="volume-tool__slider"
+            type="range"
+            aria-label="Volumen"
+            min={0}
+            max={MAX_VOLUME}
+            step={0.05}
+            value={clip.volume}
+            onPointerDown={beginEdit}
+            onChange={(e) => setClipVolumeLive(clipId, Number(e.target.value))}
+          />
+          <div className="volume-tool__actions">
+            <button className="tool" onClick={() => set(clip.volume === 0 ? 1 : 0)}>
+              {clip.volume === 0 ? <Volume2 size={20} /> : <VolumeX size={20} />}
+              <span>{clip.volume === 0 ? 'Activar' : 'Silenciar'}</span>
+            </button>
+            <button className="tool" disabled={clip.volume === 1} onClick={() => set(1)}>
+              <span className="volume-tool__reset">100%</span>
+              <span>Original</span>
+            </button>
+          </div>
+        </>
+      ) : (
+        <p className="muted volume-tool__empty">Este clip no tiene audio.</p>
+      )}
     </div>
   );
 }

@@ -33,7 +33,9 @@ export function MediaLibrary() {
                 <span className="media-item__name">{m.name}</span>
                 <span className="media-item__meta">
                   {m.status === 'loading' && 'Leyendo…'}
-                  {m.status === 'ready' && m.info && `${formatTime(m.info.duration)} · ${m.info.codec}`}
+                  {m.status === 'ready' &&
+                    m.info &&
+                    `${formatTime(m.info.duration)} · ${m.info.codec}${m.info.hasAudio ? '' : ' · sin audio'}`}
                   {m.status === 'unsupported' && m.error}
                 </span>
               </span>

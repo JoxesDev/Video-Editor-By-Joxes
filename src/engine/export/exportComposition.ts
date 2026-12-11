@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import {
+  AudioBufferSource,
   BufferTarget,
   CanvasSink,
   CanvasSource,
+  getFirstEncodableAudioCodec,
   getFirstEncodableVideoCodec,
   Mp4OutputFormat,
   Output,
   QUALITY_HIGH,
   WebMOutputFormat,
+  type AudioCodec,
   type VideoCodec,
   type WrappedCanvas,
 } from 'mediabunny';
@@ -28,7 +31,16 @@ export interface ExportResult {
   mimeType: string;
   extension: 'mp4' | 'webm';
   codec: VideoCodec;
+  /** Códec de audio usado; null si el video salió sin audio. */
+  audioCodec: AudioCodec | null;
+  /** Hay clips con audio pero el navegador no pudo codificarlo. */
+  audioSkipped: boolean;
 }
+
+const SAMPLE_RATE = 48000;
+const CHANNELS = 2;
+/** El audio se mezcla y codifica en bloques, intercalado con el video (menos memoria). */
+const CHUNK_SECONDS = 5;
 
 export class ExportCancelledError extends Error {
   constructor() {
@@ -59,6 +71,47 @@ async function pickFormat(width: number, height: number) {
 }
 
 /**
+ * Mezcla el audio de todos los clips en el intervalo [from, to) de la línea de tiempo,
+ * respetando recortes y volumen. Usa un OfflineAudioContext (renderiza más rápido que tiempo real).
+ */
+async function mixAudio(
+  comp: Composition,
+  resolve: SourceResolver,
+  from: number,
+  to: number,
+): Promise<AudioBuffer> {
+  const length = Math.max(1, Math.round((to - from) * SAMPLE_RATE));
+  const ctx = new OfflineAudioContext(CHANNELS, length, SAMPLE_RATE);
+
+  for (const clip of comp.clips) {
+    const clipEnd = clip.start + (clip.out - clip.in);
+    if (clipEnd <= from || clip.start >= to || clip.volume <= 0) continue;
+    const sink = resolve(clip.sourceId)?.audio;
+    if (!sink) continue;
+
+    // Parte del archivo que cae dentro del bloque
+    const srcFrom = clip.in + Math.max(0, from - clip.start);
+    const srcTo = Math.min(clip.out, clip.in + (to - clip.start));
+    const gain = ctx.createGain();
+    gain.gain.value = clip.volume;
+    gain.connect(ctx.destination);
+
+    for await (const { buffer, timestamp } of sink.buffers(srcFrom, srcTo)) {
+      const offset = Math.max(0, srcFrom - timestamp);
+      const end = Math.min(timestamp + buffer.duration, srcTo);
+      const duration = end - (timestamp + offset);
+      if (duration <= 0) continue;
+      const when = clip.start + (timestamp + offset - clip.in) - from;
+      const node = ctx.createBufferSource();
+      node.buffer = buffer;
+      node.connect(gain);
+      node.start(Math.max(0, when), offset, duration);
+    }
+  }
+  return ctx.startRendering();
+}
+
+/**
  * Exporta la composición a un archivo de video.
  * Recorre la línea de tiempo a `fps` cuadros por segundo, dibuja cada cuadro en un canvas del
  * tamaño de salida y lo codifica con WebCodecs (vía Mediabunny). Todo ocurre en el navegador.
@@ -80,7 +133,27 @@ export async function exportComposition(
   const output = new Output({ format, target: new BufferTarget() });
   const videoSource = new CanvasSource(canvas, { codec, bitrate: QUALITY_HIGH, keyFrameInterval: 2 });
   output.addVideoTrack(videoSource, { frameRate: fps });
+
+  // Audio: solo si algún clip suena. AAC en MP4 (Opus como alternativa).
+  const hasAudio = comp.clips.some((c) => c.volume > 0 && resolve(c.sourceId)?.audio);
+  let audioCodec: AudioCodec | null = null;
+  let audioSource: AudioBufferSource | null = null;
+  if (hasAudio) {
+    const preferred = (['aac', 'opus'] as AudioCodec[]).filter((c) =>
+      format.getSupportedAudioCodecs().includes(c),
+    );
+    audioCodec = await getFirstEncodableAudioCodec(preferred, {
+      numberOfChannels: CHANNELS,
+      sampleRate: SAMPLE_RATE,
+      bitrate: QUALITY_HIGH,
+    });
+    if (audioCodec) {
+      audioSource = new AudioBufferSource({ codec: audioCodec, bitrate: QUALITY_HIGH });
+      output.addAudioTrack(audioSource);
+    }
+  }
   await output.start();
+  let audioUntil = 0; // hasta dónde se ha codificado el audio
 
   const totalFrames = Math.max(1, Math.round(comp.duration * fps));
   const sinks = new Map<string, CanvasSink>();
@@ -110,6 +183,12 @@ export async function exportComposition(
       if (signal?.aborted) throw new ExportCancelledError();
 
       const t = i / fps;
+      // Antes de los cuadros de un bloque nuevo, se codifica el audio de ese bloque.
+      if (audioSource && t >= audioUntil - 1e-9 && audioUntil < comp.duration) {
+        const to = Math.min(comp.duration, audioUntil + CHUNK_SECONDS);
+        await audioSource.add(await mixAudio(comp, resolve, audioUntil, to));
+        audioUntil = to;
+      }
       // Clip que corresponde a este cuadro (los clips están ordenados).
       let index = clipIndex < 0 ? 0 : clipIndex;
       while (index < comp.clips.length - 1) {
@@ -146,5 +225,12 @@ export async function exportComposition(
 
   const buffer = (output.target as BufferTarget).buffer;
   if (!buffer) throw new Error('No se generó el archivo.');
-  return { blob: new Blob([buffer], { type: mimeType }), mimeType, extension, codec };
+  return {
+    blob: new Blob([buffer], { type: mimeType }),
+    mimeType,
+    extension,
+    codec,
+    audioCodec: audioSource ? audioCodec : null,
+    audioSkipped: hasAudio && !audioSource,
+  };
 }

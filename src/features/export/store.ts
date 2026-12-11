@@ -15,6 +15,8 @@ export interface ExportedFile {
   url: string;
   file: File;
   codec: string;
+  audioCodec: string | null;
+  audioSkipped: boolean;
   seconds: number; // lo que tardó
 }
 
@@ -86,6 +88,8 @@ export const useExportStore = create<ExportState>((set, get) => ({
           url: URL.createObjectURL(file),
           file,
           codec: out.codec,
+          audioCodec: out.audioCodec,
+          audioSkipped: out.audioSkipped,
           seconds: (performance.now() - startedAt) / 1000,
         },
       });
