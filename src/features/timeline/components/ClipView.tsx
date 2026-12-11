@@ -1,56 +1,25 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { useRef, useState, type PointerEvent } from 'react';
+import { useRef } from 'react';
 import { VolumeX } from 'lucide-react';
 import { useProjectStore, type MediaItem, type PlacedClip } from '@/features/project';
 import { usePlaybackStore } from '@/features/preview';
 
-const DRAG_THRESHOLD_PX = 6;
-
 interface ClipViewProps {
   clip: PlacedClip;
-  placed: PlacedClip[];
   media: MediaItem | undefined;
   pxPerSecond: number;
   selected: boolean;
-  timeFromClientX: (clientX: number) => number;
+  /** Desplazamiento en px mientras se arrastra para reordenar (null si no se arrastra). */
+  dragOffset: number | null;
 }
 
 /**
- * Un clip en la pista. Tocar lo selecciona. Seleccionado, se puede arrastrar para reordenarlo
- * y recortar con las manijas de los bordes. (Sin seleccionar, deslizar mueve la pista).
+ * Un clip en la pista. Tocar lo selecciona (y muestra las manijas de recorte).
+ * Los gestos de deslizar, pellizcar y mantener presionado para mover los maneja la línea de
+ * tiempo (useTimelineGestures); el clip solo se dibuja según ese estado.
  */
-export function ClipView({ clip, placed, media, pxPerSecond, selected, timeFromClientX }: ClipViewProps) {
+export function ClipView({ clip, media, pxPerSecond, selected, dragOffset }: ClipViewProps) {
   const selectClip = useProjectStore((s) => s.selectClip);
-  const moveClip = useProjectStore((s) => s.moveClip);
-  const [dragOffset, setDragOffset] = useState<number | null>(null);
-  const drag = useRef<{ startX: number; moved: boolean } | null>(null);
-
-  const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
-    if (!selected) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    drag.current = { startX: e.clientX, moved: false };
-  };
-
-  const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
-    const d = drag.current;
-    if (!d) return;
-    const dx = e.clientX - d.startX;
-    if (!d.moved && Math.abs(dx) < DRAG_THRESHOLD_PX) return;
-    d.moved = true;
-    setDragOffset(dx);
-  };
-
-  const onPointerUp = (e: PointerEvent<HTMLDivElement>) => {
-    if (drag.current?.moved) {
-      // Nueva posición: cuántos de los otros clips quedan a la izquierda del dedo.
-      const t = timeFromClientX(e.clientX);
-      const target = placed.filter((p) => p.id !== clip.id && (p.start + p.end) / 2 < t).length;
-      moveClip(clip.id, target);
-    }
-    drag.current = null;
-    setDragOffset(null);
-  };
-
   const classes = ['clip', selected && 'is-selected', dragOffset !== null && 'is-dragging']
     .filter(Boolean)
     .join(' ');
@@ -58,26 +27,23 @@ export function ClipView({ clip, placed, media, pxPerSecond, selected, timeFromC
   return (
     <div
       className={classes}
+      data-clip-id={clip.id}
       style={{
         left: clip.start * pxPerSecond,
         width: (clip.end - clip.start) * pxPerSecond,
-        transform: dragOffset !== null ? `translateX(${dragOffset}px)` : undefined,
+        transform: dragOffset !== null ? `translateX(${dragOffset}px) scale(1.04)` : undefined,
         backgroundImage: media?.thumbnail ? `url(${media.thumbnail})` : undefined,
       }}
       onClick={(e) => {
         e.stopPropagation();
         if (!selected) selectClip(clip.id);
       }}
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={onPointerUp}
-      onPointerCancel={onPointerUp}
     >
       <span className="clip__label">
         {media?.info?.hasAudio && clip.volume === 0 && <VolumeX size={12} className="clip__muted" />}
         {media?.name} · {(clip.end - clip.start).toFixed(1)}s
       </span>
-      {selected && media?.info && (
+      {selected && dragOffset === null && media?.info && (
         <>
           <TrimHandle edge="left" clip={clip} pxPerSecond={pxPerSecond} />
           <TrimHandle edge="right" clip={clip} pxPerSecond={pxPerSecond} />

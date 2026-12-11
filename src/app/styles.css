@@ -388,7 +388,7 @@ a { color: var(--accent); }
   overflow-y: hidden;
   overscroll-behavior-x: contain;
   scrollbar-width: none;
-  touch-action: pan-x;
+  touch-action: none; /* los gestos los maneja useTimelineGestures */
 }
 .timeline__scroller::-webkit-scrollbar { display: none; }
 /* Medio ancho de relleno a cada lado: así el inicio y el final pueden quedar bajo el cursor central */
@@ -429,10 +429,17 @@ a { color: var(--accent); }
   background-size: auto 100%;
   background-repeat: repeat-x;
   cursor: pointer;
-  touch-action: pan-x; /* sin seleccionar: deslizar mueve la pista */
+  -webkit-touch-callout: none; /* sin menú del sistema al mantener presionado */
 }
-.clip.is-selected { border-color: var(--accent); z-index: 2; cursor: grab; touch-action: none; }
-.clip.is-dragging { z-index: 3; opacity: 0.85; cursor: grabbing; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5); }
+.clip.is-selected { border-color: var(--accent); z-index: 2; }
+.clip.is-dragging {
+  z-index: 3;
+  opacity: 0.9;
+  cursor: grabbing;
+  border-color: #fff;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.6);
+  transition: scale 0.1s;
+}
 .clip__label {
   position: absolute;
   left: 6px;

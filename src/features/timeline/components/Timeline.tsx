@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { useCallback, useLayoutEffect, useMemo, useRef, useState, type TouchEvent } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Check, Plus, SkipBack, SkipForward, ZoomIn, ZoomOut } from 'lucide-react';
 import { IconButton } from '@/shared/ui';
 import { formatTimecode } from '@/shared/lib/time';
@@ -8,6 +8,7 @@ import { useImportMedia } from '@/features/media-library';
 import { layoutClips, useProjectStore } from '@/features/project';
 import { usePlaybackStore } from '@/features/preview';
 import { useTimelineShortcuts } from '../hooks/useTimelineShortcuts';
+import { useTimelineGestures } from '../hooks/useTimelineGestures';
 import { ClipView } from './ClipView';
 import { TimeRuler } from './TimeRuler';
 
@@ -16,20 +17,21 @@ const clampZoom = (pps: number) => Math.min(ZOOM.max, Math.max(ZOOM.min, pps));
 
 /**
  * Línea de tiempo con el cursor fijo al centro: se desliza la pista (no el cursor) para
- * moverse en el tiempo. Pellizcar con dos dedos cambia el zoom.
+ * moverse en el tiempo. Pellizcar con dos dedos cambia el zoom y mantener presionado un clip
+ * permite moverlo.
  */
 export function Timeline() {
   const clips = useProjectStore((s) => s.clips);
   const media = useProjectStore((s) => s.media);
   const selectedId = useProjectStore((s) => s.selectedClipId);
   const selectClip = useProjectStore((s) => s.selectClip);
+  const moveClip = useProjectStore((s) => s.moveClip);
   const player = usePlaybackStore((s) => s.player);
   const currentTime = usePlaybackStore((s) => s.currentTime);
 
   const [pxPerSecond, setPxPerSecond] = useState(ZOOM.initial);
   const scrollerRef = useRef<HTMLDivElement>(null);
   const innerRef = useRef<HTMLDivElement>(null);
-  const pinch = useRef<{ distance: number; pps: number } | null>(null);
   useTimelineShortcuts();
   const openPicker = useFilePicker(useImportMedia());
 
@@ -63,22 +65,23 @@ export function Timeline() {
     void player.seek(t);
   };
 
-  // Tocar la pista mientras se reproduce la pausa (como en los editores móviles).
-  const pauseOnTouch = () => {
-    if (usePlaybackStore.getState().playing) player?.pause();
-  };
-
-  const onTouchStart = (e: TouchEvent) => {
-    if (e.touches.length !== 2) return;
-    const [a, b] = [e.touches[0], e.touches[1]];
-    pinch.current = { distance: Math.abs(a.clientX - b.clientX) || 1, pps: pxPerSecond };
-  };
-  const onTouchMove = (e: TouchEvent) => {
-    const p = pinch.current;
-    if (!p || e.touches.length !== 2) return;
-    const distance = Math.abs(e.touches[0].clientX - e.touches[1].clientX) || 1;
-    setPxPerSecond(clampZoom(p.pps * (distance / p.distance)));
-  };
+  const gestures = useTimelineGestures({
+    scrollerRef,
+    pxPerSecond,
+    setPxPerSecond,
+    clampZoom,
+    // Tocar la pista mientras se reproduce la pausa (como en los editores móviles).
+    onGestureStart: () => {
+      if (usePlaybackStore.getState().playing) player?.pause();
+    },
+    // Al soltar un clip: su nuevo lugar es tras los clips cuyo centro queda a la izquierda del dedo.
+    onDrop: (clipId, clientX) => {
+      const t = timeFromClientX(clientX);
+      const target = placed.filter((p) => p.id !== clipId && (p.start + p.end) / 2 < t).length;
+      moveClip(clipId, target);
+      selectClip(clipId);
+    },
+  });
 
   const zoom = (factor: number) => setPxPerSecond((pps) => clampZoom(pps * factor));
   const seekToClientX = (clientX: number) => void player?.seek(timeFromClientX(clientX));
@@ -101,11 +104,9 @@ export function Timeline() {
           className="timeline__scroller"
           ref={scrollerRef}
           onScroll={onScroll}
-          onPointerDown={pauseOnTouch}
-          onWheel={pauseOnTouch}
-          onTouchStart={onTouchStart}
-          onTouchMove={onTouchMove}
-          onTouchEnd={() => (pinch.current = null)}
+          onPointerDown={gestures.onPointerDown}
+          onClickCapture={gestures.onClickCapture}
+          onWheel={() => usePlaybackStore.getState().playing && player?.pause()}
         >
           <div className="timeline__content">
             <div className="timeline__inner" ref={innerRef} style={{ width: duration * pxPerSecond }}>
@@ -120,11 +121,10 @@ export function Timeline() {
                   <ClipView
                     key={clip.id}
                     clip={clip}
-                    placed={placed}
                     media={mediaById.get(clip.mediaId)}
                     pxPerSecond={pxPerSecond}
                     selected={clip.id === selectedId}
-                    timeFromClientX={timeFromClientX}
+                    dragOffset={gestures.drag?.clipId === clip.id ? gestures.drag.offset : null}
                   />
                 ))}
               </div>

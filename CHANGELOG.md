@@ -10,6 +10,17 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
+## [0.6.2] - 2026-12-11
+
+### Cambiado
+
+- Mover un clip: ahora basta con mantenerlo presionado y arrastrarlo, sin seleccionarlo antes. Cerca del borde, la pista avanza sola. Con mouse, se arrastra directamente.
+- La línea de tiempo maneja sus propios gestos táctiles: deslizar con un dedo (con inercia), pellizcar con dos dedos para el zoom y mantener presionado para mover.
+
+### Corregido
+
+- El zoom con dos dedos fallaba porque competía con el desplazamiento del navegador.
+
 ## [0.6.1] - 2026-12-11
 
 ### Corregido
@@ -112,7 +123,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 - Esqueleto del proyecto: Vite + React + TypeScript, arquitectura por funcionalidad y atomic design.
 - Importar un video y reproducirlo en el canvas con Mediabunny + WebCodecs.
 
-[Sin publicar]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.6.1...HEAD
+[Sin publicar]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.6.2...HEAD
+[0.6.2]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.4.1...v0.5.0
