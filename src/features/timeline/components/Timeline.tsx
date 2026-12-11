@@ -5,7 +5,7 @@ import { IconButton } from '@/shared/ui';
 import { formatTimecode } from '@/shared/lib/time';
 import { useFilePicker } from '@/shared/hooks/useFilePicker';
 import { useImportMedia } from '@/features/media-library';
-import { layoutClips, useProjectStore } from '@/features/project';
+import { ensureWaveform, layoutClips, useProjectStore } from '@/features/project';
 import { usePlaybackStore } from '@/features/preview';
 import { useTimelineShortcuts } from '../hooks/useTimelineShortcuts';
 import { useTimelineGestures } from '../hooks/useTimelineGestures';
@@ -129,6 +129,12 @@ export function Timeline({ variant = 'mobile' }: TimelineProps) {
   const zoomBy = (factor: number) => setPxPerSecond((pps) => clampZoom(pps * factor));
   const seekToClientX = (clientX: number) => void player?.seek(timeFromClientX(clientX));
   const audioClips = placed.filter((c) => mediaById.get(c.mediaId)?.info?.hasAudio);
+
+  // Las formas de onda se calculan solo en escritorio, que es donde se muestran.
+  const audioMediaIds = [...new Set(audioClips.map((c) => c.mediaId))].join(',');
+  useEffect(() => {
+    if (desktop && audioMediaIds) audioMediaIds.split(',').forEach(ensureWaveform);
+  }, [desktop, audioMediaIds]);
 
   return (
     <div

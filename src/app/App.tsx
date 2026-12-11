@@ -46,7 +46,16 @@ export function App() {
         <MediaLibrary />
       </Sheet>
       {/* Mientras exporta no se puede cerrar: hay que cancelar */}
-      <Sheet title="Exportar" open={sheet === 'export'} onClose={exporting ? () => {} : close}>
+      <Sheet
+        title="Exportar"
+        open={sheet === 'export'}
+        onClose={() => {
+          if (exporting) return;
+          // El archivo exportado ocupa mucha memoria: se libera al cerrar (ya se guardó o compartió).
+          useExportStore.getState().reset();
+          close();
+        }}
+      >
         <ExportPanel />
       </Sheet>
       <Sheet title="Ajustes" open={sheet === 'settings'} onClose={close}>

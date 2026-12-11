@@ -10,6 +10,16 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
+## [0.7.1] - 2026-12-11
+
+### Corregido
+
+- El editor se ponía lento en el celular al volver a importar un video exportado:
+  - Al deslizar la línea de tiempo, los saltos se agrupan y solo se decodifica el más reciente (antes se procesaban todos en cola). En una prueba con un video 1080p, la vista previa pasó de tardar 3,3 s a 0,4 s en alcanzar el cuadro correcto.
+  - Los videos exportados llevan un fotograma clave por segundo (antes cada 2 s), así se recorren más rápido si se vuelven a importar.
+  - La forma de onda del audio ya no se calcula al importar; solo se calcula en el computador, donde se muestra.
+  - El video exportado se libera de la memoria al cerrar la hoja Exportar.
+
 ## [0.7.0] - 2026-12-11
 
 ### Agregado
@@ -138,7 +148,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 - Esqueleto del proyecto: Vite + React + TypeScript, arquitectura por funcionalidad y atomic design.
 - Importar un video y reproducirlo en el canvas con Mediabunny + WebCodecs.
 
-[Sin publicar]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.7.0...HEAD
+[Sin publicar]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.7.1...HEAD
+[0.7.1]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.6.2...v0.7.0
 [0.6.2]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.6.0...v0.6.1

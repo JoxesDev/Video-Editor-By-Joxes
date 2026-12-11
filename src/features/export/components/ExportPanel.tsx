@@ -116,6 +116,9 @@ function Done() {
         </a>
       </div>
       <Button onClick={reset}>Exportar otra vez</Button>
+      <p className="muted export__note">
+        Guárdalo o descárgalo antes de cerrar: al cerrar, el video se borra de la memoria del editor.
+      </p>
     </div>
   );
 }

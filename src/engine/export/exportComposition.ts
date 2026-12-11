@@ -131,7 +131,7 @@ export async function exportComposition(
   renderer.setResolution(width, height);
 
   const output = new Output({ format, target: new BufferTarget() });
-  const videoSource = new CanvasSource(canvas, { codec, bitrate: QUALITY_HIGH, keyFrameInterval: 2 });
+  const videoSource = new CanvasSource(canvas, { codec, bitrate: QUALITY_HIGH, keyFrameInterval: 1 });
   output.addVideoTrack(videoSource, { frameRate: fps });
 
   // Audio: solo si algún clip suena. AAC en MP4 (Opus como alternativa).

@@ -52,6 +52,9 @@ export class TimelinePlayer {
   private nextFrame: WrappedCanvas | null = null;
   private fetching = false;
   private generation = 0; // invalida dibujos viejos tras un seek
+  private seeking = false;
+  private seekTarget: number | null = null;
+  private resumeAfterSeek = false;
   private readonly listeners = new Set<PlayerListener>();
 
   // Audio
@@ -113,15 +116,38 @@ export class TimelinePlayer {
     else void this.play();
   }
 
-  /** Muestra el frame en `time`. Si estaba reproduciendo, continúa desde ahí. */
+  /**
+   * Muestra el frame en `time`. Si estaba reproduciendo, continúa desde ahí.
+   *
+   * Los saltos se agrupan: al deslizar la línea de tiempo llegan decenas por segundo, y
+   * decodificar cada uno (hasta el fotograma clave anterior) se acumula y deja el editor lento.
+   * Mientras se decodifica un salto, los siguientes solo actualizan el destino, y al terminar
+   * se dibuja únicamente el más reciente.
+   */
   async seek(time: number): Promise<void> {
-    const resume = this.playing;
+    if (this.playing) this.resumeAfterSeek = true;
     this.stopLoop();
     this.time = Math.max(0, Math.min(time, this.comp.duration));
-    const gen = ++this.generation;
+    this.seekTarget = this.time;
     this.emit();
-    await this.drawAt(this.time, gen);
-    if (resume && gen === this.generation) this.startLoop();
+    if (this.seeking) return; // el bucle en curso dibujará el destino más nuevo
+
+    this.seeking = true;
+    try {
+      while (this.seekTarget !== null) {
+        const target = this.seekTarget;
+        this.seekTarget = null;
+        const gen = ++this.generation;
+        await this.drawAt(target, gen);
+      }
+    } finally {
+      this.seeking = false;
+    }
+    if (this.resumeAfterSeek && !this.playing) {
+      this.resumeAfterSeek = false;
+      this.startLoop();
+    }
+    this.resumeAfterSeek = false;
   }
 
   /**
