@@ -10,6 +10,23 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
+## [0.3.0] - 2026-12-11
+
+### Agregado
+
+- Línea de tiempo con pista principal magnética (los clips van uno tras otro, sin huecos).
+- Los videos importados se agregan solos al final; tocar un medio de la biblioteca lo agrega otra vez.
+- Dividir en el cursor, eliminar, recortar desde los bordes y arrastrar para reordenar.
+- Deshacer y rehacer (hasta 100 pasos).
+- Regla de tiempo para mover el cursor, zoom y seguimiento del cursor al reproducir.
+- Miniaturas en la biblioteca y en los clips.
+- Atajos: Espacio, Ctrl+B (dividir), Supr (eliminar), Ctrl+Z / Ctrl+Shift+Z, Esc.
+
+### Cambiado
+
+- El reproductor reproduce la línea de tiempo completa en un lienzo 16:9 de 1280×720.
+- Los frames de previsualización se reducen a 1280×720 como máximo (videos 4K más livianos).
+
 ## [0.2.0] - 2026-12-11
 
 ### Agregado
@@ -30,6 +47,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 - Esqueleto del proyecto: Vite + React + TypeScript, arquitectura por funcionalidad y atomic design.
 - Importar un video y reproducirlo en el canvas con Mediabunny + WebCodecs.
 
-[Sin publicar]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.2.0...HEAD
+[Sin publicar]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/JoxesDev/Video-Editor-By-Joxes/releases/tag/v0.1.0
