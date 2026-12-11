@@ -6,7 +6,7 @@ export interface RadialItem {
   icon: ReactNode;
   onClick?: () => void;
   disabled?: boolean;
-  badge?: string; // por ejemplo "Pronto"
+  soon?: boolean; // función que todavía no existe: se ve atenuada
 }
 
 interface RadialMenuProps {
@@ -31,13 +31,13 @@ export function RadialMenu({ top, right, bottom, left, center }: RadialMenuProps
       ).map(([pos, item]) => (
         <button
           key={pos}
-          className={`radial__item radial__item--${pos}`}
+          className={`radial__item radial__item--${pos} ${item.soon ? 'is-soon' : ''}`}
+          title={item.soon ? `${item.label} (próximamente)` : item.label}
           disabled={item.disabled}
           onClick={item.onClick}
         >
           <span className="radial__icon">{item.icon}</span>
           <span className="radial__label">{item.label}</span>
-          {item.badge && <span className="radial__badge">{item.badge}</span>}
         </button>
       ))}
       <button

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useEffect, useRef } from 'react';
+import { Clapperboard } from 'lucide-react';
 import { useProjectStore } from '@/features/project';
 import { useTimelinePlayer } from '../hooks/usePlayer';
 import { usePlaybackStore } from '../store';
@@ -25,8 +26,13 @@ export function Preview() {
 
   return (
     <div className="preview">
-      <canvas ref={canvasRef} className="preview__canvas" />
-      {isEmpty && <p className="preview__empty">Agrega un video para empezar</p>}
+      <canvas ref={canvasRef} className={`preview__canvas ${isEmpty ? 'is-hidden' : ''}`} />
+      {isEmpty && (
+        <div className="preview__empty">
+          <Clapperboard size={36} strokeWidth={1.5} />
+          <p>Tu video aparecerá aquí</p>
+        </div>
+      )}
     </div>
   );
 }

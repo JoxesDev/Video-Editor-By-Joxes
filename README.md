@@ -2,7 +2,7 @@
 
 Editor de video online de código abierto, estilo CapCut. Todo el procesamiento ocurre en el navegador: los videos nunca se suben a un servidor.
 
-**Estado:** v0.4.0 — interfaz estilo editor móvil con menú circular y línea de tiempo de cursor central; dividir, recortar, mover, duplicar y deshacer. Ver el [CHANGELOG](CHANGELOG.md).
+**Estado:** v0.4.1 — interfaz estilo editor móvil con menú circular y línea de tiempo de cursor central; dividir, recortar, mover, duplicar y deshacer. Ver el [CHANGELOG](CHANGELOG.md).
 
 ## Empezar
 

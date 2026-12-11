@@ -10,6 +10,18 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
+## [0.4.1] - 2026-12-11
+
+### Corregido
+
+- En iPhone el editor no llegaba al borde inferior de la pantalla: ahora usa el alto visible real.
+- Las etiquetas "Pronto" tapaban los íconos del menú circular: esas opciones ahora solo se ven atenuadas.
+- Estado vacío más claro: la vista previa muestra un marco en lugar de un rectángulo negro, y la línea de tiempo tiene un botón "Agregar video" junto al cursor (antes el texto quedaba cruzado por la línea roja).
+
+### Agregado
+
+- Datos de pantalla en Ajustes, para diagnosticar problemas de diseño en distintos teléfonos.
+
 ## [0.4.0] - 2026-12-11
 
 ### Cambiado
@@ -69,7 +81,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 - Esqueleto del proyecto: Vite + React + TypeScript, arquitectura por funcionalidad y atomic design.
 - Importar un video y reproducirlo en el canvas con Mediabunny + WebCodecs.
 
-[Sin publicar]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.4.0...HEAD
+[Sin publicar]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.1.0...v0.2.0

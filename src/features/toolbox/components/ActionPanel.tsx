@@ -55,9 +55,9 @@ export function ActionPanel({ onOpenLibrary }: ActionPanelProps) {
         ) : (
           <RadialMenu
             top={{ label: 'Medios', icon: <Film size={30} />, onClick: onOpenLibrary }}
-            left={{ label: 'Capa', icon: <Layers size={30} />, badge: 'Pronto', onClick: soon('Capas') }}
-            right={{ label: 'Audio', icon: <AudioLines size={30} />, badge: 'Pronto', onClick: soon('Audio') }}
-            bottom={{ label: 'Grabar', icon: <Mic size={30} />, badge: 'Pronto', onClick: soon('Grabar voz') }}
+            left={{ label: 'Capa', icon: <Layers size={30} />, soon: true, onClick: soon('Capas') }}
+            right={{ label: 'Audio', icon: <AudioLines size={30} />, soon: true, onClick: soon('Audio') }}
+            bottom={{ label: 'Grabar', icon: <Mic size={30} />, soon: true, onClick: soon('Grabar voz') }}
             center={{ label: 'Agregar video', icon: <Plus size={44} strokeWidth={2.5} />, onClick: openPicker }}
           />
         )}

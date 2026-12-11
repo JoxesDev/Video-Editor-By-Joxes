@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type TouchEvent } from 'react';
-import { Check, SkipBack, SkipForward, ZoomIn, ZoomOut } from 'lucide-react';
+import { Check, Plus, SkipBack, SkipForward, ZoomIn, ZoomOut } from 'lucide-react';
 import { IconButton } from '@/shared/ui';
 import { formatTimecode } from '@/shared/lib/time';
+import { useFilePicker } from '@/shared/hooks/useFilePicker';
+import { useImportMedia } from '@/features/media-library';
 import { layoutClips, useProjectStore } from '@/features/project';
 import { usePlaybackStore } from '@/features/preview';
 import { useTimelineShortcuts } from '../hooks/useTimelineShortcuts';
@@ -29,6 +31,7 @@ export function Timeline() {
   const innerRef = useRef<HTMLDivElement>(null);
   const pinch = useRef<{ distance: number; pps: number } | null>(null);
   useTimelineShortcuts();
+  const openPicker = useFilePicker(useImportMedia());
 
   const placed = useMemo(() => layoutClips(clips), [clips]);
   const duration = placed.at(-1)?.end ?? 0;
@@ -106,7 +109,9 @@ export function Timeline() {
         >
           <div className="timeline__content">
             <div className="timeline__inner" ref={innerRef} style={{ width: duration * pxPerSecond }}>
-              <TimeRuler duration={duration} pxPerSecond={pxPerSecond} onSeek={seekToClientX} />
+              {duration > 0 && (
+                <TimeRuler duration={duration} pxPerSecond={pxPerSecond} onSeek={seekToClientX} />
+              )}
               <div
                 className="timeline__track"
                 onClick={(e) => e.target === e.currentTarget && selectClip(null)}
@@ -134,8 +139,12 @@ export function Timeline() {
           <span className="timeline__pill timeline__pill--total">{formatTimecode(duration)}</span>
         )}
 
+        {/* Sin clips: el primer video irá justo donde está el cursor */}
         {clips.length === 0 && (
-          <p className="timeline__empty">Toca el botón central del menú para agregar videos</p>
+          <button className="timeline__add" onClick={openPicker}>
+            <Plus size={22} />
+            Agregar video
+          </button>
         )}
 
         {selectedId && (

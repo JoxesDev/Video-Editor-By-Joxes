@@ -17,7 +17,7 @@
 }
 
 * { box-sizing: border-box; }
-html, body { height: 100%; overflow: hidden; }
+html, body { height: 100%; height: var(--app-height, 100%); overflow: hidden; }
 body {
   margin: 0;
   background: var(--bg);
@@ -34,12 +34,15 @@ a { color: var(--accent); }
 
 /* ── Template ───────────────────────────────────────────────────────────── */
 .editor-layout {
-  /* Fijo a la pantalla visible; los insets dejan libre el notch y la barra de inicio. */
+  /* Ocupa el alto visible real (--app-height lo mide useAppHeight); el padding deja libre
+     el notch y la barra de inicio del iPhone. */
   position: fixed;
-  top: env(safe-area-inset-top);
-  right: env(safe-area-inset-right);
-  bottom: env(safe-area-inset-bottom);
-  left: env(safe-area-inset-left);
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: var(--app-height, 100dvh);
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
   display: grid;
   grid-template-columns: 76px 1fr 340px;
   grid-template-rows: 1fr 38%;
@@ -131,7 +134,7 @@ a { color: var(--accent); }
   font-weight: 600;
   cursor: pointer;
 }
-.radial__item:has(.radial__badge) { opacity: 0.55; }
+.radial__item.is-soon { opacity: 0.4; }
 .radial__item:hover:not(:disabled) .radial__icon { color: var(--accent); }
 .radial__item--top { grid-area: top; }
 .radial__item--right { grid-area: right; }
@@ -139,17 +142,6 @@ a { color: var(--accent); }
 .radial__item--left { grid-area: left; }
 .radial__icon { display: grid; place-items: center; }
 .radial__icon svg { width: max(22px, 11cqmin); height: max(22px, 11cqmin); }
-.radial__badge {
-  position: absolute;
-  top: -6px;
-  right: -10px;
-  padding: 1px 5px;
-  border-radius: 999px;
-  background: var(--surface-2);
-  color: var(--muted);
-  font-size: 9px;
-  font-weight: 600;
-}
 .radial__center {
   grid-area: center;
   display: grid;
@@ -273,14 +265,20 @@ a { color: var(--accent); }
   height: calc(100% - 20px);
   object-fit: contain;
 }
+.preview__canvas.is-hidden { visibility: hidden; }
 .preview__empty {
   position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  margin: 0;
+  inset: 10px 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px dashed var(--border);
+  border-radius: 12px;
   color: var(--muted);
 }
+.preview__empty p { margin: 0; }
 
 /* ── Feature: toolbox (panel derecho) ───────────────────────────────────── */
 .action-panel { position: relative; height: 100%; container-type: size; }
@@ -481,17 +479,28 @@ a { color: var(--accent); }
 }
 .timeline__pill--now { left: 50%; transform: translateX(-50%); background: var(--playhead); color: #fff; }
 .timeline__pill--total { right: 8px; background: #f4f4f5; color: #000; }
-.timeline__empty {
+.timeline__add {
   position: absolute;
-  inset: 34px 0 0;
-  display: grid;
-  place-items: center;
-  margin: 0;
-  padding: 0 16px;
-  color: var(--muted);
-  text-align: center;
-  pointer-events: none;
+  z-index: 6;
+  top: 38px;
+  bottom: 12px;
+  left: calc(50% + 6px);
+  width: min(240px, 40%);
+  max-height: 76px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1.5px dashed #4a4a55;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
 }
+.timeline__add:hover { border-color: var(--accent); color: var(--accent); }
+.screen-info { font-size: 12px; line-height: 1.5; -webkit-user-select: text; user-select: text; }
 .timeline__done { position: absolute; z-index: 7; right: 10px; bottom: 10px; width: 54px; height: 54px; }
 
 /* ── Feature: app-update ────────────────────────────────────────────────── */
@@ -548,7 +557,9 @@ a { color: var(--accent); }
   .time-ruler__dot { top: 10px; width: 4px; height: 4px; margin-left: -2px; }
   .timeline__pill { top: 3px; padding: 1px 8px; font-size: 11px; line-height: 17px; }
   .timeline__track { margin: 2px 0 8px; }
-  .timeline__empty { inset: 26px 0 0; }
+  .timeline__add { top: 30px; bottom: 8px; }
+  .preview__empty { inset: 4px; }
+  .preview__empty svg { width: 28px; height: 28px; }
   .clip__label { font-size: 10px; }
   .timeline__done { width: 44px; height: 44px; right: 6px; bottom: 6px; }
 }

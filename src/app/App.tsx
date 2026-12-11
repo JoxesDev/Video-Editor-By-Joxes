@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { EditorLayout, RotateDeviceOverlay, Sheet, Toaster } from '@/shared/ui';
 import { useIsPhonePortrait } from '@/shared/hooks/useOrientation';
 import { useFullscreen } from '@/shared/hooks/useFullscreen';
+import { useAppHeight } from '@/shared/hooks/useAppHeight';
 import { MediaLibrary } from '@/features/media-library';
 import { Preview } from '@/features/preview';
 import { Timeline } from '@/features/timeline';
@@ -14,6 +15,7 @@ type OpenSheet = 'library' | 'settings' | null;
 
 /** "Página" del atomic design: ensambla las features sobre el template. */
 export function App() {
+  useAppHeight();
   const isPhonePortrait = useIsPhonePortrait();
   const fullscreen = useFullscreen();
   const [sheet, setSheet] = useState<OpenSheet>(null);
@@ -34,6 +36,8 @@ export function App() {
       <Sheet title="Ajustes" open={sheet === 'settings'} onClose={close}>
         <h3 className="sheet__section">Versión</h3>
         <VersionBadge />
+        <h3 className="sheet__section">Pantalla</h3>
+        <ScreenInfo />
         <h3 className="sheet__section">Proyecto</h3>
         <p className="muted">
           Código abierto bajo licencia GPL-3.0.{' '}
@@ -49,5 +53,20 @@ export function App() {
         <RotateDeviceOverlay canFullscreen={fullscreen.supported} onFullscreen={fullscreen.toggle} />
       )}
     </>
+  );
+}
+
+/** Datos de la pantalla para diagnosticar problemas de diseño en distintos teléfonos. */
+function ScreenInfo() {
+  const standalone =
+    window.matchMedia('(display-mode: standalone)').matches ||
+    window.matchMedia('(display-mode: fullscreen)').matches;
+  const vv = window.visualViewport;
+  return (
+    <p className="muted screen-info">
+      Ventana {window.innerWidth}×{window.innerHeight} · visible {Math.round(vv?.width ?? 0)}×
+      {Math.round(vv?.height ?? 0)} · pantalla {screen.width}×{screen.height} ·{' '}
+      {standalone ? 'app instalada' : 'navegador'}
+    </p>
   );
 }
