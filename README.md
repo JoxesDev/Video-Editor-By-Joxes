@@ -2,7 +2,7 @@
 
 Editor de video online de código abierto, estilo CapCut. Todo el procesamiento ocurre en el navegador: los videos nunca se suben a un servidor.
 
-**Estado:** v0.4.1 — interfaz estilo editor móvil con menú circular y línea de tiempo de cursor central; dividir, recortar, mover, duplicar y deshacer. Ver el [CHANGELOG](CHANGELOG.md).
+**Estado:** v0.5.0 — editar (dividir, recortar, mover, duplicar, deshacer) y exportar a MP4, con interfaz estilo editor móvil. Ver el [CHANGELOG](CHANGELOG.md).
 
 ## Empezar
 
@@ -43,7 +43,7 @@ src/
 
 1. [x] Importar un video y reproducirlo en el canvas
 2. [x] Línea de tiempo de una pista: cortar, recortar y mover
-3. [ ] Exportar a MP4
+3. [x] Exportar a MP4 (sin audio por ahora)
 4. [ ] Varias pistas, texto y superposiciones
 5. [ ] Transiciones, filtros y velocidad
 6. [ ] Subtítulos automáticos, quitar fondo, plantillas

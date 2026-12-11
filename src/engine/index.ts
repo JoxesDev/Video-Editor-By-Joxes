@@ -10,3 +10,9 @@ export {
   type PlayerListener,
   type SourceResolver,
 } from './playback/TimelinePlayer';
+export {
+  exportComposition,
+  ExportCancelledError,
+  type ExportOptions,
+  type ExportResult,
+} from './export/exportComposition';

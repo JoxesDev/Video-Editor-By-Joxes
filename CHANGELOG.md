@@ -10,6 +10,21 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
+## [0.5.0] - 2026-12-11
+
+### Agregado
+
+- Exportar el video a MP4 (H.264) desde el botón de exportar, todo en el teléfono, sin servidor.
+  - Si el navegador no puede codificar H.264, exporta en WebM (VP9).
+  - Resolución 720p o 1080p y 24, 30 o 60 cuadros por segundo.
+  - Barra de progreso con tiempo restante y botón para cancelar.
+  - Al terminar: vista previa, "Guardar o compartir" (en iPhone permite guardarlo en Fotos) y "Descargar".
+  - La pantalla se mantiene encendida mientras exporta, si el navegador lo permite.
+
+### Limitaciones conocidas
+
+- El video exportado todavía no lleva audio.
+
 ## [0.4.1] - 2026-12-11
 
 ### Corregido
@@ -81,7 +96,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 - Esqueleto del proyecto: Vite + React + TypeScript, arquitectura por funcionalidad y atomic design.
 - Importar un video y reproducirlo en el canvas con Mediabunny + WebCodecs.
 
-[Sin publicar]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.4.1...HEAD
+[Sin publicar]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.2.0...v0.3.0

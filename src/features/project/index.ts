@@ -3,6 +3,7 @@ export { useProjectStore, type MediaItem } from './store';
 export { sourcePool } from './sources';
 export {
   MIN_CLIP,
+  buildComposition,
   clipDuration,
   clipAtTime,
   findSplitTarget,

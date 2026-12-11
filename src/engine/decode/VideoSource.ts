@@ -21,6 +21,7 @@ const PREVIEW_MAX = { width: 1280, height: 720 };
 export class VideoSource {
   private constructor(
     private readonly input: Input,
+    private readonly track: InputVideoTrack,
     readonly info: VideoInfo,
     readonly sink: CanvasSink,
   ) {}
@@ -53,7 +54,12 @@ export class VideoSource {
       height: Math.round((info.height * scale) / 2) * 2,
       fit: 'fill',
     });
-    return new VideoSource(input, info, sink);
+    return new VideoSource(input, track, info, sink);
+  }
+
+  /** Sink nuevo a otra resolución (por ejemplo, para exportar en 1080p). */
+  createSink(width: number, height: number): CanvasSink {
+    return new CanvasSink(this.track, { width, height, fit: 'contain' });
   }
 
   /** Miniatura JPEG (data URL) para la biblioteca y los clips de la línea de tiempo. */

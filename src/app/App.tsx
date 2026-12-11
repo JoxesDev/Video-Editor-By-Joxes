@@ -9,9 +9,10 @@ import { Preview } from '@/features/preview';
 import { Timeline } from '@/features/timeline';
 import { ActionPanel } from '@/features/toolbox';
 import { UpdateBanner, VersionBadge } from '@/features/app-update';
+import { ExportPanel, useExportStore } from '@/features/export';
 import { EditorRail } from './EditorRail';
 
-type OpenSheet = 'library' | 'settings' | null;
+type OpenSheet = 'library' | 'settings' | 'export' | null;
 
 /** "Página" del atomic design: ensambla las features sobre el template. */
 export function App() {
@@ -19,6 +20,7 @@ export function App() {
   const isPhonePortrait = useIsPhonePortrait();
   const fullscreen = useFullscreen();
   const [sheet, setSheet] = useState<OpenSheet>(null);
+  const exporting = useExportStore((s) => s.status === 'exporting');
   const close = () => setSheet(null);
 
   return (
@@ -26,12 +28,18 @@ export function App() {
       <EditorLayout
         rail={<EditorRail onOpenSettings={() => setSheet('settings')} />}
         preview={<Preview />}
-        panel={<ActionPanel onOpenLibrary={() => setSheet('library')} />}
+        panel={
+          <ActionPanel onOpenLibrary={() => setSheet('library')} onOpenExport={() => setSheet('export')} />
+        }
         timeline={<Timeline />}
       />
 
       <Sheet title="Medios" open={sheet === 'library'} onClose={close}>
         <MediaLibrary />
+      </Sheet>
+      {/* Mientras exporta no se puede cerrar: hay que cancelar */}
+      <Sheet title="Exportar" open={sheet === 'export'} onClose={exporting ? () => {} : close}>
+        <ExportPanel />
       </Sheet>
       <Sheet title="Ajustes" open={sheet === 'settings'} onClose={close}>
         <h3 className="sheet__section">Versión</h3>

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Lógica pura de la pista principal (sin React ni estado): fácil de probar.
+import type { Composition } from '@/engine';
 
 /** Duración mínima de un clip, en segundos. */
 export const MIN_CLIP = 0.1;
@@ -100,4 +101,13 @@ export function trimClip(
     const newOut = Math.min(mediaDuration, Math.max(range.out, newIn + MIN_CLIP));
     return { ...c, in: newIn, out: newOut };
   });
+}
+
+/** Convierte los clips del proyecto en la composición que entienden el reproductor y el exportador. */
+export function buildComposition(clips: Clip[]): Composition {
+  const placed = layoutClips(clips);
+  return {
+    clips: placed.map((c) => ({ id: c.id, sourceId: c.mediaId, start: c.start, in: c.in, out: c.out })),
+    duration: placed.at(-1)?.end ?? 0,
+  };
 }

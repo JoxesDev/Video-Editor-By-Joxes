@@ -503,6 +503,39 @@ a { color: var(--accent); }
 .screen-info { font-size: 12px; line-height: 1.5; -webkit-user-select: text; user-select: text; }
 .timeline__done { position: absolute; z-index: 7; right: 10px; bottom: 10px; width: 54px; height: 54px; }
 
+/* ── Feature: export ───────────────────────────────────────────────────── */
+.export { display: flex; flex-direction: column; gap: 10px; }
+.export .sheet__section { margin: 8px 0 0; }
+.segmented { display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--bg); }
+.segmented button {
+  flex: 1;
+  padding: 8px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.segmented button.is-active { background: var(--surface-2); color: var(--text); }
+.export__go { margin-top: 10px; padding: 12px; font-size: 15px; }
+.export__note { font-size: 12px; }
+.export__error { margin: 0; color: var(--danger); }
+.export--progress { align-items: stretch; text-align: center; padding-top: 12px; }
+.export__percent { font-size: 40px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.progress-bar { height: 8px; border-radius: 999px; background: var(--bg); overflow: hidden; }
+.progress-bar__fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  transition: width 0.15s linear;
+}
+.export__video { width: 100%; max-height: 40vh; border-radius: 10px; background: #000; }
+.export__actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.export__actions > * { flex: 1; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none; }
+
 /* ── Feature: app-update ────────────────────────────────────────────────── */
 .version-info { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
 .version-info__version { font-size: 16px; font-weight: 700; }

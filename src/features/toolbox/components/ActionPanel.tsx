@@ -23,13 +23,14 @@ import { useImportMedia } from '@/features/media-library';
 
 interface ActionPanelProps {
   onOpenLibrary: () => void;
+  onOpenExport: () => void;
 }
 
 /**
  * Panel derecho. Sin selección: menú circular para agregar cosas al proyecto.
  * Con un clip seleccionado: herramientas de ese clip.
  */
-export function ActionPanel({ onOpenLibrary }: ActionPanelProps) {
+export function ActionPanel({ onOpenLibrary, onOpenExport }: ActionPanelProps) {
   const selectedId = useProjectStore((s) => s.selectedClipId);
   const player = usePlaybackStore((s) => s.player);
   const playing = usePlaybackStore((s) => s.playing);
@@ -46,7 +47,7 @@ export function ActionPanel({ onOpenLibrary }: ActionPanelProps) {
         size="lg"
         label="Exportar"
         icon={<Share size={26} />}
-        onClick={soon('Exportar a MP4')}
+        onClick={() => (isEmpty ? toast('Agrega un video antes de exportar') : onOpenExport())}
       />
 
       <div className="action-panel__body">

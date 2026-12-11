@@ -1,0 +1,115 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import { Download, Share } from 'lucide-react';
+import { Button } from '@/shared/ui';
+import { formatTime } from '@/shared/lib/time';
+import { totalDuration, useProjectStore } from '@/features/project';
+import { FPS_OPTIONS, RESOLUTIONS, useExportStore, type Resolution } from '../store';
+
+const formatSize = (bytes: number) =>
+  bytes > 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.round(bytes / 1024)} KB`;
+
+/** Contenido de la hoja Exportar: opciones, progreso y resultado. */
+export function ExportPanel() {
+  const state = useExportStore();
+  const duration = useProjectStore((s) => totalDuration(s.clips));
+
+  if (state.status === 'exporting') return <Progress />;
+  if (state.status === 'done' && state.result) return <Done />;
+
+  return (
+    <div className="export">
+      <p className="muted">Duración del video: {formatTime(duration)}</p>
+
+      <h3 className="sheet__section">Resolución</h3>
+      <div className="segmented">
+        {(Object.keys(RESOLUTIONS) as Resolution[]).map((r) => (
+          <button
+            key={r}
+            className={state.resolution === r ? 'is-active' : ''}
+            onClick={() => state.setResolution(r)}
+          >
+            {r}
+          </button>
+        ))}
+      </div>
+
+      <h3 className="sheet__section">Cuadros por segundo</h3>
+      <div className="segmented">
+        {FPS_OPTIONS.map((fps) => (
+          <button key={fps} className={state.fps === fps ? 'is-active' : ''} onClick={() => state.setFps(fps)}>
+            {fps}
+          </button>
+        ))}
+      </div>
+
+      {state.status === 'error' && <p className="export__error">No se pudo exportar: {state.error}</p>}
+
+      <Button variant="primary" className="export__go" disabled={duration <= 0} onClick={() => void state.start()}>
+        Exportar video
+      </Button>
+      <p className="muted export__note">
+        Se procesa en tu teléfono, sin subir nada. Por ahora el video sale sin audio.
+      </p>
+    </div>
+  );
+}
+
+function Progress() {
+  const progress = useExportStore((s) => s.progress);
+  const startedAt = useExportStore((s) => s.startedAt);
+  const cancel = useExportStore((s) => s.cancel);
+  const elapsed = (performance.now() - startedAt) / 1000;
+  const remaining = progress > 0.02 ? (elapsed / progress) * (1 - progress) : null;
+
+  return (
+    <div className="export export--progress">
+      <div className="export__percent">{Math.floor(progress * 100)}%</div>
+      <div className="progress-bar">
+        <div className="progress-bar__fill" style={{ width: `${progress * 100}%` }} />
+      </div>
+      <p className="muted">
+        {remaining !== null ? `Quedan unos ${Math.ceil(remaining)} s` : 'Preparando…'} · Mantén la app abierta
+      </p>
+      <Button onClick={cancel}>Cancelar</Button>
+    </div>
+  );
+}
+
+function Done() {
+  const result = useExportStore((s) => s.result)!;
+  const reset = useExportStore((s) => s.reset);
+  const canShare = typeof navigator.canShare === 'function' && navigator.canShare({ files: [result.file] });
+
+  const share = async () => {
+    try {
+      await navigator.share({ files: [result.file], title: result.file.name });
+    } catch {
+      // El usuario cerró el menú de compartir.
+    }
+  };
+
+  return (
+    <div className="export">
+      <video className="export__video" src={result.url} controls playsInline />
+      <p className="muted">
+        {result.file.name} · {formatSize(result.file.size)} · {result.codec.toUpperCase()} · listo en{' '}
+        {result.seconds.toFixed(1)} s
+      </p>
+      <div className="export__actions">
+        {canShare && (
+          <Button variant="primary" onClick={() => void share()}>
+            <Share size={16} /> Guardar o compartir
+          </Button>
+        )}
+        <a
+          className={`btn ${canShare ? '' : 'btn--primary'}`}
+          href={result.url}
+          download={result.file.name}
+        >
+          <Download size={16} /> Descargar
+        </a>
+      </div>
+      <Button onClick={reset}>Exportar otra vez</Button>
+    </div>
+  );
+}
