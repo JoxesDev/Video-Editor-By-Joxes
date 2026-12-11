@@ -2,7 +2,6 @@
 import {
   AudioBufferSource,
   BufferTarget,
-  CanvasSink,
   CanvasSource,
   getFirstEncodableAudioCodec,
   getFirstEncodableVideoCodec,
@@ -12,7 +11,8 @@ import {
   WebMOutputFormat,
   type AudioCodec,
   type VideoCodec,
-  type WrappedCanvas,
+  type VideoSample,
+  type VideoSampleSink,
 } from 'mediabunny';
 import { Renderer2D } from '../render/Renderer2D';
 import { overlaysAt, type ImageResolver } from '../render/overlays';
@@ -115,6 +115,57 @@ async function mixAudio(
 }
 
 /**
+ * Lee los cuadros de un clip en orden y pide el siguiente por adelantado, así el decodificador
+ * trabaja mientras se codifica el cuadro actual. Entrega cuadros decodificados (VideoSample)
+ * sin convertirlos a imagen: se dibujan directo en el lienzo de salida.
+ */
+class ClipReader {
+  private current: VideoSample | null = null;
+  private next: VideoSample | null = null;
+  private pending: Promise<IteratorResult<VideoSample, void>> | null;
+
+  constructor(private readonly it: AsyncGenerator<VideoSample, void, unknown>) {
+    this.pending = it.next();
+  }
+
+  static open(sink: VideoSampleSink, from: number, to: number): ClipReader {
+    return new ClipReader(sink.samples(from, to));
+  }
+
+  /** Cuadro que se ve en `time` (segundos del archivo). */
+  async frameAt(time: number): Promise<VideoSample | null> {
+    for (;;) {
+      if (!this.next && this.pending) {
+        const result = await this.pending;
+        this.pending = null;
+        if (!result.done) {
+          this.next = result.value;
+          this.pending = this.it.next(); // el siguiente se decodifica mientras tanto
+        }
+      }
+      // El primer cuadro se muestra aunque empiece un poco después del punto pedido.
+      if (this.next && (this.next.timestamp <= time + 1e-6 || !this.current)) {
+        this.current?.close();
+        this.current = this.next;
+        this.next = null;
+        continue;
+      }
+      return this.current;
+    }
+  }
+
+  async close(): Promise<void> {
+    this.current?.close();
+    this.next?.close();
+    const pending = this.pending;
+    this.pending = null;
+    const result = await pending?.catch(() => null);
+    if (result && !result.done) result.value.close();
+    await this.it.return();
+  }
+}
+
+/**
  * Exporta la composición a un archivo de video.
  * Recorre la línea de tiempo a `fps` cuadros por segundo, dibuja cada cuadro en un canvas del
  * tamaño de salida y lo codifica con WebCodecs (vía Mediabunny). Todo ocurre en el navegador.
@@ -130,7 +181,7 @@ export async function exportComposition(
   const { codec, format, mimeType, extension } = await pickFormat(width, height);
 
   const canvas = document.createElement('canvas');
-  const renderer = new Renderer2D(canvas, options.getImage);
+  const renderer = new Renderer2D(canvas, options.getImage, true);
   renderer.setResolution(width, height);
 
   const output = new Output({ format, target: new BufferTarget() });
@@ -159,26 +210,15 @@ export async function exportComposition(
   let audioUntil = 0; // hasta dónde se ha codificado el audio
 
   const totalFrames = Math.max(1, Math.round(comp.duration * fps));
-  const sinks = new Map<string, CanvasSink>();
-
   // Estado del recorrido del clip actual
   let clipIndex = -1;
-  let iterator: AsyncGenerator<WrappedCanvas, void, unknown> | null = null;
-  let current: WrappedCanvas | null = null;
-  let next: WrappedCanvas | null = null;
+  let reader: ClipReader | null = null;
 
   const openClip = async (clip: CompositionClip) => {
-    await iterator?.return();
+    await reader?.close();
     const source = resolve(clip.sourceId);
     if (!source) throw new Error('Falta un archivo del proyecto.');
-    let sink = sinks.get(clip.sourceId);
-    if (!sink) {
-      sink = source.createSink(width, height);
-      sinks.set(clip.sourceId, sink);
-    }
-    iterator = sink.canvases(clip.in, clip.out);
-    current = (await iterator.next()).value ?? null;
-    next = (await iterator.next()).value ?? null;
+    reader = ClipReader.open(source.samples, clip.in, clip.out);
   };
 
   try {
@@ -210,13 +250,9 @@ export async function exportComposition(
           clipIndex = index;
           await openClip(clip);
         }
-        // Avanza en el archivo hasta el cuadro que se ve en este instante.
-        const sourceTime = clip.in + (t - clip.start);
-        while (next && next.timestamp <= sourceTime + 1e-6) {
-          current = next;
-          next = (await iterator!.next()).value ?? null;
-        }
-        if (current) renderer.drawFrame(current.canvas);
+        // Cuadro del archivo que se ve en este instante.
+        const frame = await reader!.frameAt(clip.in + (t - clip.start));
+        if (frame) renderer.drawSample(frame);
         else renderer.clear();
       }
 
@@ -224,9 +260,10 @@ export async function exportComposition(
       onProgress?.((i + 1) / totalFrames);
     }
 
-    await (iterator as AsyncGenerator<WrappedCanvas, void, unknown> | null)?.return();
+    await (reader as ClipReader | null)?.close();
     await output.finalize();
   } catch (err) {
+    await (reader as ClipReader | null)?.close().catch(() => {});
     await output.cancel().catch(() => {});
     throw err;
   }

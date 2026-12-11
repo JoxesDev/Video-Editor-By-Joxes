@@ -23,6 +23,8 @@ export interface ExportedFile {
 interface ExportState {
   resolution: Resolution;
   fps: number;
+  /** El usuario eligió resolución o fps a mano (entonces no se cambian solos). */
+  touched: boolean;
   status: 'idle' | 'exporting' | 'done' | 'error';
   progress: number;
   startedAt: number;
@@ -31,6 +33,8 @@ interface ExportState {
 
   setResolution: (r: Resolution) => void;
   setFps: (fps: number) => void;
+  /** Ajusta resolución y fps a los de los videos del proyecto, si no se eligieron a mano. */
+  applySuggestion: (s: { resolution: Resolution; fps: number }) => void;
   start: () => Promise<void>;
   cancel: () => void;
   reset: () => void;
@@ -51,14 +55,18 @@ async function keepScreenOn(): Promise<() => void> {
 export const useExportStore = create<ExportState>((set, get) => ({
   resolution: '1080p',
   fps: 30,
+  touched: false,
   status: 'idle',
   progress: 0,
   startedAt: 0,
   result: null,
   error: null,
 
-  setResolution: (resolution) => set({ resolution }),
-  setFps: (fps) => set({ fps }),
+  setResolution: (resolution) => set({ resolution, touched: true }),
+  setFps: (fps) => set({ fps, touched: true }),
+  applySuggestion: ({ resolution, fps }) => {
+    if (!get().touched) set({ resolution, fps });
+  },
 
   start: async () => {
     if (get().status === 'exporting') return;
@@ -112,3 +120,21 @@ export const useExportStore = create<ExportState>((set, get) => ({
     set({ status: 'idle', progress: 0, result: null, error: null });
   },
 }));
+
+/**
+ * Resolución y fps que convienen según los videos del proyecto: exportar más que el original
+ * no mejora la calidad, solo hace el archivo más pesado y la exportación más lenta.
+ */
+export function suggestExport(sources: { width: number; height: number; fps: number }[]): {
+  resolution: Resolution;
+  fps: number;
+  sourceFps: number;
+  sourceHeight: number;
+} {
+  if (sources.length === 0) return { resolution: '1080p', fps: 30, sourceFps: 30, sourceHeight: 1080 };
+  const sourceFps = Math.max(...sources.map((s) => s.fps));
+  // Altura "útil" del video dentro del lienzo 16:9 (un video vertical se ve más chico).
+  const sourceHeight = Math.max(...sources.map((s) => Math.min(s.height, s.width * (9 / 16))));
+  const fps = FPS_OPTIONS.reduce((best, f) => (Math.abs(f - sourceFps) < Math.abs(best - sourceFps) ? f : best), 30);
+  return { resolution: sourceHeight > 800 ? '1080p' : '720p', fps, sourceFps, sourceHeight };
+}

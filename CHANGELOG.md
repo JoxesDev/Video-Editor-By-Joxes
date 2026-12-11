@@ -10,6 +10,16 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
+## [0.8.0-alpha.2] - 2026-12-11
+
+### Cambiado
+
+- Exportar es más rápido: en una prueba con 20 s de video 1080p a 30 fps pasó de 19 s a 13 s, y con el procesador limitado (como en un celular) de 54 s a 31 s.
+  - Los cuadros decodificados se dibujan directo en la salida, sin convertirlos antes a imagen.
+  - El siguiente cuadro se decodifica mientras se codifica el actual.
+  - Al exportar se dibuja directo en el lienzo de salida (sin la copia intermedia que usa la vista previa).
+- La hoja Exportar propone la resolución y los fps de tus videos y avisa si eliges más: exportar a 60 fps un video de 30 fps no mejora la calidad y tarda el doble.
+
 ## [0.8.0-alpha.1] - 2026-12-11
 
 ### Agregado
@@ -181,7 +191,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 - Esqueleto del proyecto: Vite + React + TypeScript, arquitectura por funcionalidad y atomic design.
 - Importar un video y reproducirlo en el canvas con Mediabunny + WebCodecs.
 
-[Sin publicar]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.8.0-alpha.1...HEAD
+[Sin publicar]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.8.0-alpha.2...HEAD
+[0.8.0-alpha.2]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.8.0-alpha.1...v0.8.0-alpha.2
 [0.8.0-alpha.1]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.7.3-alpha.1...v0.8.0-alpha.1
 [0.7.3-alpha.1]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.7.2...v0.7.3-alpha.1
 [0.7.2]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.7.1...v0.7.2

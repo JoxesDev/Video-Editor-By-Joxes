@@ -6,9 +6,13 @@ type Drawable = HTMLCanvasElement | OffscreenCanvas;
 
 /**
  * Compositor con Canvas 2D.
- * El cuadro de video se dibuja en un lienzo base (sin capas) y `present()` combina la base con
- * las capas de texto/imagen en el canvas visible. Así, mover o editar una capa solo redibuja
- * la composición, sin volver a decodificar el video.
+ *
+ * Modo normal (vista previa): el cuadro de video se dibuja en un lienzo base (sin capas) y
+ * `present()` combina la base con las capas de texto/imagen en el canvas visible. Así, mover o
+ * editar una capa solo redibuja la composición, sin volver a decodificar el video.
+ *
+ * Modo directo (exportación): cada cuadro se dibuja desde cero, así que no hace falta la base;
+ * se dibuja directo en el lienzo de salida y se ahorra una copia completa por cuadro.
  */
 export class Renderer2D {
   private readonly ctx: CanvasRenderingContext2D;
@@ -19,13 +23,20 @@ export class Renderer2D {
   constructor(
     private readonly canvas: HTMLCanvasElement,
     private readonly getImage?: ImageResolver,
+    private readonly direct = false,
   ) {
     const ctx = canvas.getContext('2d');
-    this.base = document.createElement('canvas');
-    const baseCtx = this.base.getContext('2d');
-    if (!ctx || !baseCtx) throw new Error('Canvas 2D no disponible.');
+    if (!ctx) throw new Error('Canvas 2D no disponible.');
     this.ctx = ctx;
-    this.baseCtx = baseCtx;
+    if (direct) {
+      this.base = canvas;
+      this.baseCtx = ctx;
+    } else {
+      this.base = document.createElement('canvas');
+      const baseCtx = this.base.getContext('2d');
+      if (!baseCtx) throw new Error('Canvas 2D no disponible.');
+      this.baseCtx = baseCtx;
+    }
   }
 
   get width(): number {
@@ -38,8 +49,10 @@ export class Renderer2D {
 
   /** Ajusta la resolución interna del lienzo a la del proyecto (o de la exportación). */
   setResolution(width: number, height: number): void {
-    this.canvas.width = this.base.width = width;
-    this.canvas.height = this.base.height = height;
+    this.canvas.width = width;
+    this.canvas.height = height;
+    this.base.width = width;
+    this.base.height = height;
     this.clear();
   }
 
@@ -75,13 +88,14 @@ export class Renderer2D {
     const same =
       overlays.length === this.overlays.length && overlays.every((o, i) => o === this.overlays[i]);
     this.overlays = overlays;
-    if (!same) this.present();
+    // En modo directo las capas se dibujan junto con el próximo cuadro.
+    if (!same && !this.direct) this.present();
   }
 
   /** Combina la base con las capas en el lienzo visible. */
   present(): void {
     const { width: W, height: H } = this.canvas;
-    this.ctx.drawImage(this.base, 0, 0);
+    if (!this.direct) this.ctx.drawImage(this.base, 0, 0);
     for (const o of this.overlays) drawOverlay(this.ctx, o, W, H, this.getImage);
   }
 }

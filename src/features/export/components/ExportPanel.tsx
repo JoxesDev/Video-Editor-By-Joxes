@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import { useEffect } from 'react';
 import { Download, Share } from 'lucide-react';
 import { Button } from '@/shared/ui';
 import { formatTime } from '@/shared/lib/time';
 import { projectDuration, useProjectStore } from '@/features/project';
-import { FPS_OPTIONS, RESOLUTIONS, useExportStore, type Resolution } from '../store';
+import { FPS_OPTIONS, RESOLUTIONS, suggestExport, useExportStore, type Resolution } from '../store';
 
 const formatSize = (bytes: number) =>
   bytes > 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.round(bytes / 1024)} KB`;
@@ -12,6 +13,23 @@ const formatSize = (bytes: number) =>
 export function ExportPanel() {
   const state = useExportStore();
   const duration = useProjectStore((s) => projectDuration(s.clips, s.overlays));
+  const clips = useProjectStore((s) => s.clips);
+  const media = useProjectStore((s) => s.media);
+  const sources = media.filter((m) => m.info && clips.some((c) => c.mediaId === m.id)).map((m) => m.info!);
+  const suggestion = suggestExport(sources);
+  const applySuggestion = state.applySuggestion;
+  const suggestedResolution = suggestion.resolution;
+  const suggestedFps = suggestion.fps;
+
+  // Al abrir, se proponen la resolución y los fps de los videos (salvo que se hayan elegido a mano).
+  useEffect(() => {
+    applySuggestion({ resolution: suggestedResolution, fps: suggestedFps });
+  }, [applySuggestion, suggestedResolution, suggestedFps]);
+
+  // Solo se avisa si se eligió más de lo que conviene (no si ya es la opción más baja).
+  const moreFps = sources.length > 0 && state.fps > suggestion.fps;
+  const moreRes =
+    sources.length > 0 && RESOLUTIONS[state.resolution].height > RESOLUTIONS[suggestion.resolution].height;
 
   if (state.status === 'exporting') return <Progress />;
   if (state.status === 'done' && state.result) return <Done />;
@@ -41,6 +59,15 @@ export function ExportPanel() {
           </button>
         ))}
       </div>
+
+      {(moreFps || moreRes) && (
+        <p className="export__hint">
+          Tus videos son de {moreFps ? `${Math.round(suggestion.sourceFps)} fps` : ''}
+          {moreFps && moreRes ? ' y ' : ''}
+          {moreRes ? `${Math.round(suggestion.sourceHeight)}p` : ''}: exportar a más no mejora la calidad y tarda
+          más.
+        </p>
+      )}
 
       {state.status === 'error' && <p className="export__error">No se pudo exportar: {state.error}</p>}
 

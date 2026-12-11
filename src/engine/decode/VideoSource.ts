@@ -17,6 +17,8 @@ export interface VideoInfo {
   codec: string | null;
   /** El archivo tiene audio que el navegador puede decodificar. */
   hasAudio: boolean;
+  /** Cuadros por segundo aproximados (por ejemplo 29.97, 30 o 60). */
+  fps: number;
 }
 
 /** Error que indica que el archivo necesita el camino de respaldo (FFmpeg.wasm). */
@@ -35,7 +37,6 @@ const PREVIEW_MAX = { width: 1280, height: 720 };
 export class VideoSource {
   private constructor(
     private readonly input: Input,
-    private readonly track: InputVideoTrack,
     readonly info: VideoInfo,
     readonly sink: CanvasSink,
     /**
@@ -76,6 +77,11 @@ export class VideoSource {
       height: track.displayHeight,
       codec: track.codec,
       hasAudio: !!audioTrack,
+      // Se estima con los primeros cuadros: rápido y suficiente para sugerir los fps al exportar.
+      fps: await track
+        .computePacketStats(120)
+        .then((st) => st.averagePacketRate)
+        .catch(() => 30),
     };
 
     const scale = Math.min(1, PREVIEW_MAX.width / info.width, PREVIEW_MAX.height / info.height);
@@ -86,12 +92,7 @@ export class VideoSource {
       fit: 'fill',
     });
     const audio = audioTrack ? new AudioBufferSink(audioTrack) : null;
-    return new VideoSource(input, track, info, sink, new VideoSampleSink(track), audio);
-  }
-
-  /** Sink nuevo a otra resolución (por ejemplo, para exportar en 1080p). */
-  createSink(width: number, height: number): CanvasSink {
-    return new CanvasSink(this.track, { width, height, fit: 'contain' });
+    return new VideoSource(input, info, sink, new VideoSampleSink(track), audio);
   }
 
   /** Miniatura JPEG (data URL) para la biblioteca y los clips de la línea de tiempo. */
