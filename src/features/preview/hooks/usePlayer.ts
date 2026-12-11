@@ -7,6 +7,22 @@ import { usePlaybackStore } from '../store';
 /** Resolución del lienzo del proyecto (16:9). Los videos de otra proporción se ven con bandas. */
 export const PROJECT_SIZE = { width: 1280, height: 720 };
 
+/** Resoluciones 16:9 posibles para la vista previa (la exportación usa la que se elija al exportar). */
+const PREVIEW_WIDTHS = [640, 854, 960, 1280];
+
+/**
+ * Resolución de la vista previa según su tamaño en pantalla: no tiene sentido dibujar 1280×720
+ * si se ve en un rectángulo de 390×220 en el celular. Las capas son relativas al lienzo, así que
+ * se ven igual a cualquier resolución.
+ */
+function previewSize(canvas: HTMLCanvasElement): [number, number] {
+  const box = (canvas.parentElement ?? canvas).getBoundingClientRect();
+  const cssWidth = Math.min(box.width, (box.height * 16) / 9);
+  const needed = cssWidth * Math.min(window.devicePixelRatio || 1, 2);
+  const width = PREVIEW_WIDTHS.find((w) => w >= needed) ?? PREVIEW_WIDTHS.at(-1)!;
+  return [width, Math.round((width * 9) / 16)];
+}
+
 /**
  * Crea el reproductor del motor sobre el canvas y lo mantiene sincronizado con los clips del
  * proyecto. Publica el tiempo actual en usePlaybackStore para la línea de tiempo.
@@ -17,8 +33,16 @@ export function useTimelinePlayer(canvasRef: RefObject<HTMLCanvasElement | null>
     if (!canvas) return;
 
     const renderer = new Renderer2D(canvas, getImage);
-    renderer.setResolution(PROJECT_SIZE.width, PROJECT_SIZE.height);
+    renderer.setResolution(...previewSize(canvas));
     const player = new TimelinePlayer(renderer, (id) => sourcePool.get(id));
+
+    // La resolución del lienzo sigue al tamaño en pantalla (en el celular, la mitad de píxeles).
+    let resizeTimer = 0;
+    const ro = new ResizeObserver(() => {
+      window.clearTimeout(resizeTimer);
+      resizeTimer = window.setTimeout(() => player.setResolution(...previewSize(canvas)), 200);
+    });
+    ro.observe(canvas.parentElement ?? canvas);
 
     const offPlayer = player.onChange(({ currentTime, playing }) =>
       usePlaybackStore.setState({ currentTime, playing }),
@@ -44,6 +68,8 @@ export function useTimelinePlayer(canvasRef: RefObject<HTMLCanvasElement | null>
     usePlaybackStore.setState({ player });
 
     return () => {
+      ro.disconnect();
+      window.clearTimeout(resizeTimer);
       offStore();
       offPlayer();
       player.dispose();

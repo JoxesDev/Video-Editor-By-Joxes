@@ -85,11 +85,14 @@ export class VideoSource {
     };
 
     const scale = Math.min(1, PREVIEW_MAX.width / info.width, PREVIEW_MAX.height / info.height);
-    // Sin pool de canvases: el mismo sink lo usan la reproducción y los saltos (seek) a la vez.
+    // Para saltos (seek) y miniaturas. Reutiliza 2 canvases en vez de crear uno nuevo por cada
+    // salto: al deslizar la línea de tiempo se piden decenas por segundo, y en iPhone esa
+    // memoria nueva constante puede hacer que el sistema cierre la página.
     const sink = new CanvasSink(track, {
       width: Math.round((info.width * scale) / 2) * 2,
       height: Math.round((info.height * scale) / 2) * 2,
       fit: 'fill',
+      poolSize: 2,
     });
     const audio = audioTrack ? new AudioBufferSink(audioTrack) : null;
     return new VideoSource(input, info, sink, new VideoSampleSink(track), audio);

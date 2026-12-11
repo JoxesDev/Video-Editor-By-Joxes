@@ -19,6 +19,8 @@ export class Renderer2D {
   private readonly base: HTMLCanvasElement;
   private readonly baseCtx: CanvasRenderingContext2D;
   private overlays: CompositionOverlay[] = [];
+  /** El lienzo visible se está dibujando directo (reproducción): la base no está al día. */
+  private live = false;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -58,13 +60,33 @@ export class Renderer2D {
 
   /** Base en negro (por ejemplo, donde no hay video) y presenta. */
   clear(): void {
+    this.live = false;
     this.baseCtx.fillStyle = '#000';
     this.baseCtx.fillRect(0, 0, this.base.width, this.base.height);
     this.present();
   }
 
+  /**
+   * Reproducción: dibuja el cuadro y las capas directo en el lienzo visible, sin pasar por la
+   * base (una copia completa menos por cuadro). La base queda desactualizada: al pausar hay que
+   * volver a dibujar el cuadro con drawFrame/drawSample.
+   */
+  drawSampleLive(sample: VideoSample): void {
+    if (this.direct) {
+      this.drawSample(sample);
+      return;
+    }
+    const { width: W, height: H } = this.canvas;
+    this.live = true;
+    this.ctx.fillStyle = '#000';
+    this.ctx.fillRect(0, 0, W, H);
+    sample.drawWithFit(this.ctx, { fit: 'contain' });
+    for (const o of this.overlays) drawOverlay(this.ctx, o, W, H, this.getImage);
+  }
+
   /** Dibuja un cuadro decodificado (respeta la rotación de los videos de celular). */
   drawSample(sample: VideoSample): void {
+    this.live = false;
     this.baseCtx.fillStyle = '#000';
     this.baseCtx.fillRect(0, 0, this.base.width, this.base.height);
     sample.drawWithFit(this.baseCtx, { fit: 'contain' });
@@ -73,6 +95,7 @@ export class Renderer2D {
 
   /** Dibuja un cuadro ya convertido a canvas, centrado y ajustado (letterbox). */
   drawFrame(frame: Drawable): void {
+    this.live = false;
     const { width: cw, height: ch } = this.base;
     const scale = Math.min(cw / frame.width, ch / frame.height);
     const w = frame.width * scale;
@@ -88,8 +111,9 @@ export class Renderer2D {
     const same =
       overlays.length === this.overlays.length && overlays.every((o, i) => o === this.overlays[i]);
     this.overlays = overlays;
-    // En modo directo las capas se dibujan junto con el próximo cuadro.
-    if (!same && !this.direct) this.present();
+    // En modo directo o durante la reproducción, las capas se dibujan con el próximo cuadro
+    // (la base no tiene el cuadro actual).
+    if (!same && !this.direct && !this.live) this.present();
   }
 
   /** Combina la base con las capas en el lienzo visible. */

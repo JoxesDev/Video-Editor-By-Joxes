@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { useRef } from 'react';
+import { memo, useRef } from 'react';
 import { VolumeX } from 'lucide-react';
 import { useProjectStore, type MediaItem, type PlacedClip } from '@/features/project';
 import { usePlaybackStore } from '@/features/preview';
@@ -18,7 +18,7 @@ interface ClipViewProps {
  * Los gestos de deslizar, pellizcar y mantener presionado para mover los maneja la línea de
  * tiempo (useTimelineGestures); el clip solo se dibuja según ese estado.
  */
-export function ClipView({ clip, media, pxPerSecond, selected, dragOffset }: ClipViewProps) {
+export const ClipView = memo(function ClipView({ clip, media, pxPerSecond, selected, dragOffset }: ClipViewProps) {
   const selectClip = useProjectStore((s) => s.selectClip);
   const classes = ['clip', selected && 'is-selected', dragOffset !== null && 'is-dragging']
     .filter(Boolean)
@@ -52,7 +52,7 @@ export function ClipView({ clip, media, pxPerSecond, selected, dragOffset }: Cli
       )}
     </div>
   );
-}
+});
 
 interface TrimHandleProps {
   edge: 'left' | 'right';

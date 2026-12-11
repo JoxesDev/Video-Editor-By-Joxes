@@ -141,7 +141,10 @@ export function Timeline({ variant = 'mobile', onAddText, onAddImage }: Timeline
   });
 
   const zoomBy = (factor: number) => setPxPerSecond((pps) => clampZoom(pps * factor));
-  const seekToClientX = (clientX: number) => void player?.seek(timeFromClientX(clientX));
+  const seekToClientX = useCallback(
+    (clientX: number) => void player?.seek(timeFromClientX(clientX)),
+    [player, timeFromClientX],
+  );
   const audioClips = placed.filter((c) => mediaById.get(c.mediaId)?.info?.hasAudio);
 
   // Las formas de onda se calculan solo en escritorio, que es donde se muestran.

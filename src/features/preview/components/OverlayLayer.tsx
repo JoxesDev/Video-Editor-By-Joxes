@@ -34,7 +34,10 @@ function boxOf(o: Overlay) {
 export function OverlayLayer({ canvasRef, onEditOverlay }: OverlayLayerProps) {
   const overlays = useProjectStore((s) => s.overlays);
   const selectedId = useProjectStore((s) => s.selectedOverlayId);
-  const currentTime = usePlaybackStore((s) => s.currentTime);
+  // Mientras se reproduce no se muestra el recuadro: así esta capa no se vuelve a calcular
+  // (ni a medir el texto) en cada cuadro.
+  const playing = usePlaybackStore((s) => s.playing);
+  const currentTime = usePlaybackStore((s) => (s.playing ? -1 : s.currentTime));
   const layerRef = useRef<HTMLDivElement>(null);
   const [rect, setRect] = useState<Rect | null>(null);
   const [guides, setGuides] = useState({ x: false, y: false });
@@ -64,7 +67,7 @@ export function OverlayLayer({ canvasRef, onEditOverlay }: OverlayLayerProps) {
     return () => ro.disconnect();
   }, [canvasRef]);
 
-  const active = overlaysAt(overlays, currentTime);
+  const active = playing ? [] : overlaysAt(overlays, currentTime);
   const selected = active.find((o) => o.id === selectedId);
   const k = rect ? rect.width / PROJECT_SIZE.width : 1; // px de pantalla por px del lienzo
 
@@ -79,7 +82,9 @@ export function OverlayLayer({ canvasRef, onEditOverlay }: OverlayLayerProps) {
     const p = toCanvas(e);
     const project = useProjectStore.getState();
     // La capa de más arriba bajo el dedo (se dibujan en orden, la última encima)
-    const hit = [...active].reverse().find((o) => {
+    // Durante la reproducción `active` está vacío: se calcula con el tiempo actual del reproductor.
+    const visible = playing ? overlaysAt(overlays, usePlaybackStore.getState().currentTime) : active;
+    const hit = [...visible].reverse().find((o) => {
       const b = boxOf(o);
       const margin = 12 / k;
       return Math.abs(p.x - b.cx) <= b.width / 2 + margin && Math.abs(p.y - b.cy) <= b.height / 2 + margin;

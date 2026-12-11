@@ -36,6 +36,13 @@ const AUDIO_AHEAD = 1.5;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
+ * La vista previa dibuja como máximo ~30 cuadros por segundo: en videos de 60 fps se salta uno
+ * de cada dos. Convertir cada cuadro a imagen es lo más caro de la reproducción y, en una
+ * pantalla de celular, 30 fps se ven bien. La exportación no se ve afectada.
+ */
+const PREVIEW_MIN_FRAME_MS = 25; // 60 fps → ~30; los videos de 30 fps no pierden cuadros
+
+/**
  * Reproduce una composición de varios clips en secuencia, con video y audio.
  * Traduce el tiempo de la línea de tiempo al tiempo de cada archivo. El audio se programa con
  * Web Audio y su reloj manda: el video se sincroniza con él (si no hay audio disponible, con
@@ -44,6 +51,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export class TimelinePlayer {
   private comp: Composition = { clips: [], overlays: [], duration: 0 };
   private showingClip = false; // si el lienzo base tiene un cuadro de video
+  private lastDrawAt = 0; // performance.now() del último cuadro dibujado al reproducir
   private playing = false;
   private time = 0;
   private wallStart = 0;
@@ -120,7 +128,18 @@ export class TimelinePlayer {
   }
 
   pause(): void {
+    if (!this.playing) return;
     this.stopLoop();
+    // Durante la reproducción se dibujó directo en pantalla: se vuelve a dibujar el cuadro
+    // actual en la base para poder mover o editar capas sin decodificar de nuevo.
+    void this.seek(this.time);
+  }
+
+  /** Cambia la resolución de la vista previa (por ejemplo, al cambiar el tamaño de la ventana). */
+  setResolution(width: number, height: number): void {
+    if (width === this.renderer.width && height === this.renderer.height) return;
+    this.renderer.setResolution(width, height);
+    void this.seek(this.time);
   }
 
   toggle(): void {
@@ -324,6 +343,7 @@ export class TimelinePlayer {
     if (t >= this.comp.duration) {
       this.time = this.comp.duration;
       this.stopLoop();
+      void this.seek(this.time); // deja el último cuadro también en la base
       return;
     }
     this.time = t;
@@ -340,7 +360,11 @@ export class TimelinePlayer {
       if (this.iteratorClip?.id !== hit.clip.id) this.openIterator(hit.clip, hit.sourceTime);
 
       if (this.nextFrame && this.nextFrame.timestamp <= hit.sourceTime) {
-        this.renderer.drawSample(this.nextFrame);
+        const now = performance.now();
+        if (now - this.lastDrawAt >= PREVIEW_MIN_FRAME_MS) {
+          this.renderer.drawSampleLive(this.nextFrame);
+          this.lastDrawAt = now;
+        }
         this.showingClip = true;
         this.nextFrame.close();
         this.nextFrame = null;

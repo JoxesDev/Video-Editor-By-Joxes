@@ -112,17 +112,50 @@ export function drawOverlay(
     return;
   }
 
-  const m = textMetrics(ctx, o, H);
-  const left = o.x * W - m.width / 2;
-  const top = o.y * H - m.height / 2;
+  // El texto se dibuja una vez en una imagen aparte y se reutiliza en cada cuadro:
+  // dibujar texto con sombra o contorno en cada cuadro es lento (sobre todo en iPhone).
+  const bitmap = textBitmap(o, H);
+  ctx.drawImage(bitmap.canvas, o.x * W - bitmap.width / 2 - bitmap.margin, o.y * H - bitmap.height / 2 - bitmap.margin);
+  ctx.restore();
+}
 
+interface TextBitmap {
+  canvas: HTMLCanvasElement;
+  width: number; // tamaño de la caja del texto (sin margen)
+  height: number;
+  margin: number; // espacio extra para la sombra y el contorno
+}
+
+const textCache = new Map<string, TextBitmap>();
+const TEXT_CACHE_LIMIT = 24;
+
+/** Imagen del texto ya dibujado (con fondo, sombra o contorno), en caché por contenido y tamaño. */
+function textBitmap(o: TextOverlay, H: number): TextBitmap {
+  const key = [o.text, o.font, o.color, o.bold, o.outline, o.background, o.align, o.scale.toFixed(3), H].join('|');
+  const cached = textCache.get(key);
+  if (cached) {
+    // Se mueve al final: el caché descarta primero lo que hace más tiempo no se usa.
+    textCache.delete(key);
+    textCache.set(key, cached);
+    return cached;
+  }
+
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d')!;
+  const m = textMetrics(ctx, o, H);
+  const margin = Math.ceil(m.fontPx * 0.3);
+  canvas.width = Math.ceil(m.width + margin * 2);
+  canvas.height = Math.ceil(m.height + margin * 2);
+  ctx.font = fontString(o, m.fontPx); // cambiar el tamaño del canvas reinicia el estilo
+
+  const left = margin;
+  const top = margin;
   if (o.background) {
     ctx.fillStyle = contrastOf(o.color) === '#000' ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255,0.85)';
     ctx.beginPath();
     ctx.roundRect(left, top, m.width, m.height, m.fontPx * 0.25);
     ctx.fill();
   }
-
   ctx.textBaseline = 'middle';
   ctx.textAlign = o.align;
   const x = o.align === 'left' ? left + m.pad : o.align === 'right' ? left + m.width - m.pad : left + m.width / 2;
@@ -141,7 +174,18 @@ export function drawOverlay(
     if (o.outline) ctx.strokeText(line, x, y);
     ctx.fillText(line, x, y);
   });
-  ctx.restore();
+
+  const bitmap = { canvas, width: m.width, height: m.height, margin };
+  textCache.set(key, bitmap);
+  if (textCache.size > TEXT_CACHE_LIMIT) {
+    const oldest = textCache.keys().next().value;
+    if (oldest !== undefined) {
+      const old = textCache.get(oldest)!;
+      old.canvas.width = old.canvas.height = 0; // libera la memoria del canvas en Safari
+      textCache.delete(oldest);
+    }
+  }
+  return bitmap;
 }
 
 /** Capas visibles en el instante t, en orden de dibujo (las últimas quedan encima). */

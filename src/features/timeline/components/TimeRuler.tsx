@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { useRef } from 'react';
+import { memo, useRef } from 'react';
 import { formatRulerTime } from '@/shared/lib/time';
 
 const STEPS = [0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600];
@@ -15,7 +15,8 @@ interface TimeRulerProps {
 }
 
 /** Regla con números y puntos intermedios. Tocarla lleva el cursor a ese punto. */
-export function TimeRuler({ duration, pxPerSecond, onSeek, scrubbable = false }: TimeRulerProps) {
+/** memo: no se vuelve a armar en cada cuadro de la reproducción (solo cambia el cursor). */
+export const TimeRuler = memo(function TimeRuler({ duration, pxPerSecond, onSeek, scrubbable = false }: TimeRulerProps) {
   const scrubbing = useRef(false);
   const step = STEPS.find((s) => s * pxPerSecond >= MIN_LABEL_PX) ?? 1200;
   const parts = [5, 4, 2].find((n) => (step / n) * pxPerSecond >= MIN_DOT_PX) ?? 1;
@@ -51,4 +52,4 @@ export function TimeRuler({ duration, pxPerSecond, onSeek, scrubbable = false }:
       })}
     </div>
   );
-}
+});

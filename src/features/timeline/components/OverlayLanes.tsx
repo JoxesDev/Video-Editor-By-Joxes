@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { useRef } from 'react';
+import { memo, useRef } from 'react';
 import { Image as ImageIcon, Type } from 'lucide-react';
 import { overlayLabel, overlayLanes, useProjectStore, type Overlay } from '@/features/project';
 import { usePlaybackStore } from '@/features/preview';
@@ -16,7 +16,7 @@ interface OverlayLanesProps {
 }
 
 /** Filas de capas (texto/imagen) sobre la pista de video. Se reparten solas para no encimarse. */
-export function OverlayLanes({ pxPerSecond, drag, minLanes = 0 }: OverlayLanesProps) {
+export const OverlayLanes = memo(function OverlayLanes({ pxPerSecond, drag, minLanes = 0 }: OverlayLanesProps) {
   const overlays = useProjectStore((s) => s.overlays);
   const media = useProjectStore((s) => s.media);
   const selectedId = useProjectStore((s) => s.selectedOverlayId);
@@ -69,7 +69,7 @@ export function OverlayLanes({ pxPerSecond, drag, minLanes = 0 }: OverlayLanesPr
       })}
     </div>
   );
-}
+});
 
 /** Manija para cambiar el inicio o el final de una capa. */
 function OverlayHandle({ edge, overlay, pxPerSecond }: { edge: 'left' | 'right'; overlay: Overlay; pxPerSecond: number }) {

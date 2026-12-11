@@ -10,6 +10,22 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
+## [0.8.0-alpha.3] - 2026-12-11
+
+### Corregido
+
+- En el celular la página podía reiniciarse (el sistema la cerraba por memoria) y el editor iba lento:
+  - Al deslizar la línea de tiempo se creaba una imagen nueva de 1280×720 por cada salto (42 en 150 saltos, unos 150 MB temporales). Ahora se reutilizan 2.
+  - El texto se volvía a dibujar con su sombra en cada cuadro; ahora se dibuja una vez y se reutiliza.
+  - El recuadro de edición de capas ya no se recalcula en cada cuadro mientras se reproduce.
+  - La regla, los clips y las filas de capas ya no se rearman en cada cuadro (solo se mueve el cursor).
+
+### Cambiado
+
+- Durante la reproducción, el video se dibuja directo en pantalla (una copia completa menos por cuadro).
+- La vista previa usa una resolución acorde a su tamaño en pantalla (en el celular, ~854×480 en vez de 1280×720). La exportación no cambia.
+- La vista previa muestra como máximo ~30 cuadros por segundo (los videos de 60 fps se ven a 30 en la vista previa; el video exportado mantiene sus fps).
+
 ## [0.8.0-alpha.2] - 2026-12-11
 
 ### Cambiado
@@ -191,7 +207,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 - Esqueleto del proyecto: Vite + React + TypeScript, arquitectura por funcionalidad y atomic design.
 - Importar un video y reproducirlo en el canvas con Mediabunny + WebCodecs.
 
-[Sin publicar]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.8.0-alpha.2...HEAD
+[Sin publicar]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.8.0-alpha.3...HEAD
+[0.8.0-alpha.3]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.8.0-alpha.2...v0.8.0-alpha.3
 [0.8.0-alpha.2]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.8.0-alpha.1...v0.8.0-alpha.2
 [0.8.0-alpha.1]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.7.3-alpha.1...v0.8.0-alpha.1
 [0.7.3-alpha.1]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.7.2...v0.7.3-alpha.1
