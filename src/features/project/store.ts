@@ -41,6 +41,7 @@ interface ProjectState {
   selectClip: (id: string | null) => void;
   splitAt: (time: number) => void;
   deleteClip: (id: string) => void;
+  duplicateClip: (id: string) => void;
   moveClip: (id: string, toIndex: number) => void;
 
   /** Guarda un punto de deshacer antes de una edición continua (por ejemplo, arrastrar para recortar). */
@@ -100,6 +101,16 @@ export const useProjectStore = create<ProjectState>((set, get) => {
     deleteClip: (id) => {
       const clips = get().clips.filter((c) => c.id !== id);
       commit(clips, { selectedClipId: null });
+    },
+
+    duplicateClip: (id) => {
+      const { clips } = get();
+      const index = clips.findIndex((c) => c.id === id);
+      if (index < 0) return;
+      const copy: Clip = { ...clips[index], id: createId() };
+      const next = [...clips];
+      next.splice(index + 1, 0, copy);
+      commit(next, { selectedClipId: copy.id });
     },
 
     moveClip: (id, toIndex) => {

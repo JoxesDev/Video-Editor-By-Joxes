@@ -99,6 +99,16 @@ export class TimelinePlayer {
     if (resume && gen === this.generation) this.startLoop();
   }
 
+  /**
+   * Dibuja el frame en `time` sin mover el cursor (por ejemplo, para mostrar el borde que se
+   * está recortando). Llamar a seek(currentTime) para volver al frame del cursor.
+   */
+  async previewFrame(time: number): Promise<void> {
+    this.stopLoop();
+    const gen = ++this.generation;
+    await this.drawAt(Math.max(0, Math.min(time, this.comp.duration)), gen);
+  }
+
   dispose(): void {
     this.stopLoop();
     this.listeners.clear();

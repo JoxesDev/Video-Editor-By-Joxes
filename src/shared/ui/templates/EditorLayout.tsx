@@ -2,17 +2,27 @@
 import type { ReactNode } from 'react';
 
 interface EditorLayoutProps {
-  sidebar: ReactNode;
-  preview: ReactNode;
-  timeline: ReactNode;
+  rail: ReactNode; // columna de íconos a la izquierda
+  preview: ReactNode; // vista previa al centro
+  panel: ReactNode; // panel de acciones a la derecha
+  timeline: ReactNode; // línea de tiempo abajo
 }
 
-/** Template: define las zonas del editor sin saber qué features van en cada una. */
-export function EditorLayout({ sidebar, preview, timeline }: EditorLayoutProps) {
+/**
+ * Template del editor (pensado para celular en horizontal):
+ *
+ *   ┌──────┬────────────────────┬──────────┐
+ *   │ rail │      preview       │  panel   │
+ *   ├──────┴────────────────────┴──────────┤
+ *   │               timeline               │
+ *   └──────────────────────────────────────┘
+ */
+export function EditorLayout({ rail, preview, panel, timeline }: EditorLayoutProps) {
   return (
     <div className="editor-layout">
-      <aside className="editor-layout__sidebar">{sidebar}</aside>
+      <aside className="editor-layout__rail">{rail}</aside>
       <main className="editor-layout__preview">{preview}</main>
+      <aside className="editor-layout__panel">{panel}</aside>
       <footer className="editor-layout__timeline">{timeline}</footer>
     </div>
   );

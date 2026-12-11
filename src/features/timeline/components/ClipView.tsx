@@ -121,16 +121,19 @@ function TrimHandle({ edge, clip, pxPerSecond }: TrimHandleProps) {
           edge === 'left' ? { in: t.in + delta, out: t.out } : { in: t.in, out: t.out + delta };
         trimClipLive(clip.id, range);
 
-        // Muestra en el reproductor el frame del borde que se está recortando.
+        // Muestra el frame del borde que se recorta, sin mover el cursor (la pista no se desplaza).
         const updated = useProjectStore.getState().clips.find((c) => c.id === clip.id);
         if (updated) {
           const edgeTime = edge === 'left' ? clip.start : clip.start + (updated.out - updated.in) - 0.01;
-          void player?.seek(Math.max(0, edgeTime));
+          void player?.previewFrame(edgeTime);
         }
       }}
       onPointerUp={(e) => {
         e.stopPropagation();
+        const started = trim.current?.started;
         trim.current = null;
+        // Vuelve a mostrar el frame del cursor.
+        if (started) void player?.seek(usePlaybackStore.getState().currentTime);
       }}
       onPointerCancel={() => (trim.current = null)}
     />

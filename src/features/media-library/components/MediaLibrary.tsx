@@ -1,17 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { FilePicker, Panel } from '@/shared/ui';
+import { Plus } from 'lucide-react';
+import { FilePicker } from '@/shared/ui';
 import { formatTime } from '@/shared/lib/time';
 import { useProjectStore } from '@/features/project';
 import { useImportMedia } from '../hooks/useImportMedia';
 
+/** Contenido de la biblioteca: importar y volver a agregar medios a la línea de tiempo. */
 export function MediaLibrary() {
   const media = useProjectStore((s) => s.media);
   const addClip = useProjectStore((s) => s.addClip);
   const importMedia = useImportMedia();
 
   return (
-    <Panel title="Medios">
+    <div className="media-library">
       <FilePicker label="Importar video" accept="video/*" multiple onFiles={importMedia} />
+      {media.length === 0 && <p className="muted">Todavía no hay medios en el proyecto.</p>}
       <ul className="media-list">
         {media.map((m) => (
           <li key={m.id}>
@@ -34,11 +37,11 @@ export function MediaLibrary() {
                   {m.status === 'unsupported' && m.error}
                 </span>
               </span>
-              {m.status === 'ready' && <span className="media-item__add">+</span>}
+              {m.status === 'ready' && <Plus className="media-item__add" size={20} />}
             </button>
           </li>
         ))}
       </ul>
-    </Panel>
+    </div>
   );
 }

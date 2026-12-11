@@ -1,30 +1,41 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import { Button } from '@/shared/ui';
 import { currentBuild, formatBuild } from '@/shared/lib/version';
 import { useUpdateStore } from '../store';
 
 const labels = {
-  idle: 'Buscar actualizaciones',
+  idle: '',
   checking: 'Buscando…',
   'up-to-date': 'Estás en la última versión',
   error: 'No se pudo revisar',
 } as const;
 
-/** Muestra la versión actual; al tocarla busca actualizaciones. */
+/** Versión actual y botón para buscar actualizaciones (va en Ajustes). */
 export function VersionBadge() {
   const status = useUpdateStore((s) => s.status);
-  const hasUpdate = useUpdateStore((s) => s.latest !== null);
+  const latest = useUpdateStore((s) => s.latest);
   const check = useUpdateStore((s) => s.check);
 
   return (
-    <button
-      className="version-badge"
-      title={`Compilado: ${new Date(currentBuild.builtAt).toLocaleString()}`}
-      onClick={() => void check()}
-    >
-      <span>{formatBuild(currentBuild)}</span>
-      <span className="version-badge__status">
-        {hasUpdate ? 'Hay una versión nueva' : labels[status]}
-      </span>
-    </button>
+    <div className="version-info">
+      <div>
+        <div className="version-info__version">{formatBuild(currentBuild)}</div>
+        <div className="muted version-info__date">
+          Compilado el {new Date(currentBuild.builtAt).toLocaleString()}
+        </div>
+        <div className="version-info__status">
+          {latest ? `Hay una versión nueva: v${latest.version}` : labels[status]}
+        </div>
+      </div>
+      {latest ? (
+        <Button variant="primary" onClick={() => window.location.reload()}>
+          Actualizar
+        </Button>
+      ) : (
+        <Button onClick={() => void check()} disabled={status === 'checking'}>
+          Buscar actualizaciones
+        </Button>
+      )}
+    </div>
   );
 }

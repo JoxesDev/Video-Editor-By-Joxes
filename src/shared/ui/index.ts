@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 export { Button } from './atoms/Button';
-export { Slider } from './atoms/Slider';
+export { IconButton } from './atoms/IconButton';
 export { FilePicker } from './molecules/FilePicker';
-export { Panel } from './organisms/Panel';
+export { RadialMenu, type RadialItem } from './organisms/RadialMenu';
 export { RotateDeviceOverlay } from './organisms/RotateDeviceOverlay';
+export { Sheet } from './organisms/Sheet';
+export { Toaster } from './organisms/Toaster';
 export { EditorLayout } from './templates/EditorLayout';

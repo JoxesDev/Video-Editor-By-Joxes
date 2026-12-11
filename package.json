@@ -1,6 +1,6 @@
 {
   "name": "editor-video",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Editor de video online de código abierto, estilo CapCut",
   "scripts": {
     "dev": "vite",
@@ -14,6 +14,7 @@
   },
   "license": "GPL-3.0-or-later",
   "dependencies": {
+    "lucide-react": "^1.90.0",
     "mediabunny": "^1.66.7",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

@@ -2,7 +2,7 @@
 
 Editor de video online de código abierto, estilo CapCut. Todo el procesamiento ocurre en el navegador: los videos nunca se suben a un servidor.
 
-**Estado:** v0.3.0 — línea de tiempo con dividir, recortar, mover y deshacer; web app para celular en horizontal. Ver el [CHANGELOG](CHANGELOG.md).
+**Estado:** v0.4.0 — interfaz estilo editor móvil con menú circular y línea de tiempo de cursor central; dividir, recortar, mover, duplicar y deshacer. Ver el [CHANGELOG](CHANGELOG.md).
 
 ## Empezar
 
@@ -15,7 +15,7 @@ Abre la URL que muestra Vite en Chrome o Edge (WebCodecs funciona mejor en Chrom
 
 ## Stack
 
-- **Interfaz:** React + TypeScript + Zustand
+- **Interfaz:** React + TypeScript + Zustand, íconos de [Lucide](https://lucide.dev)
 - **Video:** WebCodecs + [Mediabunny](https://mediabunny.dev) (camino rápido); FFmpeg.wasm como respaldo para formatos raros (pendiente)
 - **Render:** Canvas 2D por ahora; WebGL (PixiJS) más adelante
 - **Hosting:** Vercel (ver `vercel.json` para los headers COOP/COEP)

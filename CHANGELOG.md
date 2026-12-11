@@ -10,6 +10,28 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
+## [0.4.0] - 2026-12-11
+
+### Cambiado
+
+- Interfaz nueva al estilo de los editores móviles, pensada para el celular en horizontal:
+  - Columna izquierda con deshacer, rehacer, pantalla completa y ajustes.
+  - Panel derecho con menú circular (Medios, Capa, Audio, Grabar y botón central para agregar video), exportar y reproducir.
+  - Al seleccionar un clip, el panel muestra sus herramientas: dividir, duplicar, eliminar.
+  - Línea de tiempo con cursor fijo al centro: se desliza la pista para moverse, con píldoras de tiempo actual y duración total.
+- La biblioteca de medios y la versión pasan a hojas laterales (Medios y Ajustes).
+- El aviso de nueva versión aparece arriba al centro.
+
+### Agregado
+
+- Duplicar clip.
+- Botones para ir al inicio y al final, y zoom con botones o pellizcando la línea de tiempo.
+- Íconos con Lucide.
+
+### Corregido
+
+- Al recortar, la pista ya no se desplaza bajo el dedo: se muestra el frame del borde sin mover el cursor.
+
 ## [0.3.0] - 2026-12-11
 
 ### Agregado
@@ -47,7 +69,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 - Esqueleto del proyecto: Vite + React + TypeScript, arquitectura por funcionalidad y atomic design.
 - Importar un video y reproducirlo en el canvas con Mediabunny + WebCodecs.
 
-[Sin publicar]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.3.0...HEAD
+[Sin publicar]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/JoxesDev/Video-Editor-By-Joxes/releases/tag/v0.1.0
