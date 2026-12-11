@@ -29,3 +29,11 @@ export {
   type TextOverlay,
 } from './render/overlays';
 export { createProxy, needsProxy, PROXY_SHORT_SIDE } from './decode/proxy';
+export {
+  FILTER_PRESETS,
+  NEUTRAL_FILTER,
+  isNeutralFilter,
+  type FilterPresetId,
+  type FilterSettings,
+} from './render/filters';
+export { clipLength, toSourceTime } from './playback/TimelinePlayer';

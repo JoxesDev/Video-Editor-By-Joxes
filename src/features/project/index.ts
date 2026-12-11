@@ -4,6 +4,7 @@ export { ensureWaveform, getImage, imagePool, loadImage, sourcePool } from './so
 export {
   MIN_CLIP,
   MAX_VOLUME,
+  SPEED_OPTIONS,
   buildComposition,
   clipDuration,
   clipAtTime,

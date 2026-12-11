@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import { FilterControl, SpeedControl } from '@/features/effects';
 import { Copy, MousePointerClick, Scissors, Trash2, Volume2, VolumeX } from 'lucide-react';
 import { Button } from '@/shared/ui';
 import { formatTime } from '@/shared/lib/time';
@@ -116,10 +117,16 @@ function ClipProperties({ clipId }: { clipId: string }) {
       </div>
 
       <h3 className="inspector__section">Tiempo</h3>
-      <Row label="Duración" value={`${(clip.out - clip.in).toFixed(2)} s`} />
+      <Row label="Duración" value={`${(placed.end - placed.start).toFixed(2)} s`} />
       <Row label="En la línea de tiempo" value={`${formatTime(placed.start)} → ${formatTime(placed.end)}`} />
       <Row label="Del archivo original" value={`${formatTime(clip.in)} → ${formatTime(clip.out)}`} />
       {media?.info && <Row label="Resolución original" value={`${media.info.width} × ${media.info.height}`} />}
+
+      <h3 className="inspector__section">Velocidad</h3>
+      <SpeedControl clipId={clipId} />
+
+      <h3 className="inspector__section">Filtro</h3>
+      <FilterControl clipId={clipId} />
 
       <h3 className="inspector__section">Audio</h3>
       {media?.info?.hasAudio ? (

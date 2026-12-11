@@ -5,6 +5,7 @@ import {
   ChevronLeft,
   Copy,
   Film,
+  Gauge,
   Layers,
   Library,
   Pause,
@@ -13,6 +14,7 @@ import {
   Plus,
   Scissors,
   Share,
+  SlidersHorizontal,
   Trash2,
   Type,
   Volume2,
@@ -24,6 +26,7 @@ import { toast } from '@/shared/lib/toast';
 import { MAX_VOLUME, findSplitTarget, layoutClips, overlayLabel, useProjectStore } from '@/features/project';
 import { usePlaybackStore } from '@/features/preview';
 import { useImportMedia } from '@/features/media-library';
+import { FilterControl, SpeedControl } from '@/features/effects';
 
 interface ActionPanelProps {
   onOpenLibrary: () => void;
@@ -132,22 +135,36 @@ function OverlayTools({ overlayId, onEdit }: { overlayId: string; onEdit: () => 
 
 /** Herramientas del clip seleccionado. */
 function ClipTools({ clipId }: { clipId: string }) {
-  const [view, setView] = useState<'main' | 'volume'>('main');
+  const [view, setView] = useState<'main' | 'volume' | 'speed' | 'filter'>('main');
   const clips = useProjectStore((s) => s.clips);
   const { splitAt, deleteClip, duplicateClip } = useProjectStore.getState();
   const currentTime = usePlaybackStore((s) => s.currentTime);
   const canSplit = !!findSplitTarget(layoutClips(clips), clipId, currentTime);
-  const volume = clips.find((c) => c.id === clipId)?.volume ?? 1;
+  const clip = clips.find((c) => c.id === clipId);
+  const volume = clip?.volume ?? 1;
+  const speed = clip?.speed ?? 1;
 
   // Al seleccionar otro clip se vuelve a la vista principal.
   useEffect(() => setView('main'), [clipId]);
 
   if (view === 'volume') return <VolumeTool clipId={clipId} onBack={() => setView('main')} />;
+  if (view === 'speed')
+    return (
+      <SubTool title="Velocidad" onBack={() => setView('main')}>
+        <SpeedControl clipId={clipId} />
+      </SubTool>
+    );
+  if (view === 'filter')
+    return (
+      <SubTool title="Filtros" onBack={() => setView('main')}>
+        <FilterControl clipId={clipId} compact />
+      </SubTool>
+    );
 
   return (
     <div className="clip-tools">
       <p className="clip-tools__title">Clip</p>
-      <div className="clip-tools__grid">
+      <div className="clip-tools__grid clip-tools__grid--3">
         <button className="tool" disabled={!canSplit} onClick={() => splitAt(currentTime)}>
           <Scissors size={26} />
           <span>Dividir</span>
@@ -155,6 +172,14 @@ function ClipTools({ clipId }: { clipId: string }) {
         <button className="tool" onClick={() => setView('volume')}>
           {volume === 0 ? <VolumeX size={26} /> : <Volume2 size={26} />}
           <span>Volumen {Math.round(volume * 100)}%</span>
+        </button>
+        <button className="tool" onClick={() => setView('speed')}>
+          <Gauge size={26} />
+          <span>Velocidad {speed}x</span>
+        </button>
+        <button className="tool" onClick={() => setView('filter')}>
+          <SlidersHorizontal size={26} />
+          <span>Filtros</span>
         </button>
         <button className="tool" onClick={() => duplicateClip(clipId)}>
           <Copy size={26} />
@@ -166,6 +191,19 @@ function ClipTools({ clipId }: { clipId: string }) {
         </button>
       </div>
       <p className="clip-tools__hint">Arrastra los bordes celestes para recortar</p>
+    </div>
+  );
+}
+
+/** Panel secundario con título y botón para volver. */
+function SubTool({ title, onBack, children }: { title: string; onBack: () => void; children: React.ReactNode }) {
+  return (
+    <div className="clip-tools sub-tool">
+      <div className="volume-tool__header">
+        <IconButton label="Volver" icon={<ChevronLeft size={22} />} onClick={onBack} />
+        <p className="clip-tools__title">{title}</p>
+      </div>
+      <div className="sub-tool__body">{children}</div>
     </div>
   );
 }

@@ -3,6 +3,7 @@ import type { VideoSample } from 'mediabunny';
 import type { VideoSource } from '../decode/VideoSource';
 import type { Renderer2D } from '../render/Renderer2D';
 import { overlaysAt, type CompositionOverlay } from '../render/overlays';
+import type { FilterSettings } from '../render/filters';
 
 /** Un clip ya ubicado en la línea de tiempo. Todos los tiempos en segundos. */
 export interface CompositionClip {
@@ -12,7 +13,18 @@ export interface CompositionClip {
   in: number; // inicio dentro del archivo original
   out: number; // fin dentro del archivo original
   volume: number; // 1 = original, 0 = silencio, hasta 2
+  speed?: number; // 1 = normal, 0.5 = cámara lenta, 2 = el doble de rápido
+  filter?: FilterSettings | null;
 }
+
+/** Velocidad del clip (1 si no tiene). */
+export const clipSpeed = (c: CompositionClip) => c.speed ?? 1;
+/** Cuánto dura el clip en la línea de tiempo. */
+export const clipLength = (c: CompositionClip) => (c.out - c.in) / clipSpeed(c);
+/** Tiempo de la línea de tiempo → tiempo dentro del archivo. */
+export const toSourceTime = (c: CompositionClip, t: number) => c.in + (t - c.start) * clipSpeed(c);
+/** Tiempo dentro del archivo → tiempo de la línea de tiempo. */
+export const toTimelineTime = (c: CompositionClip, src: number) => c.start + (src - c.in) / clipSpeed(c);
 
 export interface Composition {
   clips: CompositionClip[]; // ordenados por `start`
@@ -213,8 +225,8 @@ export class TimelinePlayer {
   private clipAt(t: number): ClipHit | null {
     const { clips } = this.comp;
     for (const clip of clips) {
-      const end = clip.start + (clip.out - clip.in);
-      if (t >= clip.start && t < end) return { clip, sourceTime: clip.in + (t - clip.start) };
+      const end = clip.start + clipLength(clip);
+      if (t >= clip.start && t < end) return { clip, sourceTime: toSourceTime(clip, t) };
     }
     // Justo al final: mostrar el último frame del último clip.
     const last = clips.at(-1);
@@ -234,6 +246,7 @@ export class TimelinePlayer {
     if (!source) return;
     const frame = await source.sink.getCanvas(hit.sourceTime);
     if (gen !== this.generation) return; // llegó otro seek mientras tanto
+    this.renderer.setFilter(hit.clip.filter);
     if (frame) this.renderer.drawFrame(frame.canvas);
     this.showingClip = true;
   }
@@ -281,12 +294,13 @@ export class TimelinePlayer {
   private async pumpAudio(session: number, ctx: AudioContext): Promise<void> {
     const startT = this.timeStart;
     for (const clip of this.comp.clips) {
-      const clipEnd = clip.start + (clip.out - clip.in);
+      const clipEnd = clip.start + clipLength(clip);
       if (clipEnd <= startT || clip.volume <= 0) continue;
+      const speed = clipSpeed(clip);
       const sink = this.resolve(clip.sourceId)?.audio;
       if (!sink) continue;
 
-      const from = clip.in + Math.max(0, startT - clip.start); // tiempo en el archivo
+      const from = toSourceTime(clip, Math.max(clip.start, startT)); // tiempo en el archivo
       const gain = ctx.createGain();
       gain.gain.value = clip.volume;
       gain.connect(ctx.destination);
@@ -299,17 +313,19 @@ export class TimelinePlayer {
         const end = Math.min(timestamp + buffer.duration, clip.out);
         let duration = end - (timestamp + offset);
         // Momento (en el reloj de audio) en que debe sonar
-        let when = this.ctxStart + (clip.start + (timestamp + offset - clip.in) - startT);
+        let when = this.ctxStart + (toTimelineTime(clip, timestamp + offset) - startT);
         const late = ctx.currentTime - when;
         if (late > 0) {
-          offset += late;
-          duration -= late;
+          // offset y duration están en tiempo del archivo (que avanza `speed` veces más rápido)
+          offset += late * speed;
+          duration -= late * speed;
           when = ctx.currentTime;
         }
         if (duration <= 0.001) continue;
 
         const node = ctx.createBufferSource();
         node.buffer = buffer;
+        node.playbackRate.value = speed;
         node.connect(gain);
         node.start(when, offset, duration);
         this.audioNodes.add(node);
@@ -372,6 +388,7 @@ export class TimelinePlayer {
       if (this.nextFrame && this.nextFrame.timestamp <= hit.sourceTime) {
         const now = performance.now();
         if (now - this.lastDrawAt >= PREVIEW_MIN_FRAME_MS) {
+          this.renderer.setFilter(hit.clip.filter);
           this.renderer.drawSampleLive(this.nextFrame);
           this.lastDrawAt = now;
         }
@@ -417,7 +434,7 @@ export class TimelinePlayer {
           break;
         }
         const sample = result.value;
-        const now = clip.in + (this.clockTime() - clip.start); // tiempo actual en el archivo
+        const now = toSourceTime(clip, this.clockTime()); // tiempo actual en el archivo
         // Atrasado: se descarta sin dibujarlo. Si el equipo ni siquiera alcanza a decodificar a
         // velocidad real, cada tanto se muestra uno igual para que la imagen no se congele.
         if (this.playing && sample.timestamp + sample.duration <= now && dropped < 12) {

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import type { VideoSample } from 'mediabunny';
 import { drawOverlay, type CompositionOverlay, type ImageResolver } from './overlays';
+import { FilterPass, isNeutralFilter, type FilterSettings } from './filters';
 
 type Drawable = HTMLCanvasElement | OffscreenCanvas;
 
@@ -21,6 +22,9 @@ export class Renderer2D {
   private overlays: CompositionOverlay[] = [];
   /** El lienzo visible se está dibujando directo (reproducción): la base no está al día. */
   private live = false;
+  /** Filtro de color del clip que se está dibujando (null = sin filtro). */
+  private filter: FilterSettings | null = null;
+  private filterPass: FilterPass | null = null;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -58,6 +62,29 @@ export class Renderer2D {
     this.clear();
   }
 
+  /** Filtro para los próximos cuadros de video (el del clip actual). */
+  setFilter(filter: FilterSettings | null | undefined): void {
+    this.filter = isNeutralFilter(filter) ? null : filter!;
+  }
+
+  /** Dibuja el cuadro ajustado al lienzo (letterbox) y le aplica el filtro del clip. */
+  private drawVideo(ctx: CanvasRenderingContext2D, sample: VideoSample): void {
+    const { width: W, height: H } = ctx.canvas;
+    sample.drawWithFit(ctx, { fit: 'contain' });
+    if (this.filter) {
+      const scale = Math.min(W / sample.displayWidth, H / sample.displayHeight);
+      const w = sample.displayWidth * scale;
+      const h = sample.displayHeight * scale;
+      this.applyFilter(ctx, (W - w) / 2, (H - h) / 2, w, h);
+    }
+  }
+
+  private applyFilter(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number): void {
+    if (!this.filter) return;
+    this.filterPass ??= new FilterPass();
+    this.filterPass.apply(ctx, this.filter, x, y, w, h);
+  }
+
   /** Base en negro (por ejemplo, donde no hay video) y presenta. */
   clear(): void {
     this.live = false;
@@ -80,7 +107,7 @@ export class Renderer2D {
     this.live = true;
     this.ctx.fillStyle = '#000';
     this.ctx.fillRect(0, 0, W, H);
-    sample.drawWithFit(this.ctx, { fit: 'contain' });
+    this.drawVideo(this.ctx, sample);
     for (const o of this.overlays) drawOverlay(this.ctx, o, W, H, this.getImage);
   }
 
@@ -89,7 +116,7 @@ export class Renderer2D {
     this.live = false;
     this.baseCtx.fillStyle = '#000';
     this.baseCtx.fillRect(0, 0, this.base.width, this.base.height);
-    sample.drawWithFit(this.baseCtx, { fit: 'contain' });
+    this.drawVideo(this.baseCtx, sample);
     this.present();
   }
 
@@ -103,6 +130,7 @@ export class Renderer2D {
     this.baseCtx.fillStyle = '#000';
     this.baseCtx.fillRect(0, 0, cw, ch);
     this.baseCtx.drawImage(frame, (cw - w) / 2, (ch - h) / 2, w, h);
+    this.applyFilter(this.baseCtx, (cw - w) / 2, (ch - h) / 2, w, h);
     this.present();
   }
 

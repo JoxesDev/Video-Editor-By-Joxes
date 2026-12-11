@@ -63,6 +63,8 @@ interface ProjectState {
   moveClip: (id: string, toIndex: number) => void;
   trimClipLive: (id: string, range: { in: number; out: number }) => void;
   setClipVolumeLive: (id: string, volume: number) => void;
+  /** Velocidad o filtro del clip, en vivo (sin historial; llamar antes a beginEdit). */
+  updateClipLive: (id: string, patch: Partial<Pick<Clip, 'speed' | 'filter'>>) => void;
 
   // Capas
   addTextOverlay: (start: number) => string;
@@ -166,6 +168,9 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       if (!clip || duration === undefined) return;
       set({ clips: trimClip(clips, id, range, duration) });
     },
+
+    updateClipLive: (id, patch) =>
+      set((s) => ({ clips: s.clips.map((c) => (c.id === id ? { ...c, ...patch } : c)) })),
 
     setClipVolumeLive: (id, volume) =>
       set((s) => ({

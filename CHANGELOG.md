@@ -10,6 +10,13 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
+## [0.9.0-alpha.0] - 2026-12-11
+
+### Agregado
+- Fase 5 (primera parte): filtros de color por clip con WebGL (Original, Vívido, Cálido, Frío, B/N, Vintage, Suave, Drama) y ajustes de brillo, contraste, saturación y temperatura. Se ven en la vista previa y salen en el video exportado.
+- Velocidad por clip de 0.25x a 4x (cámara lenta y acelerado): cambia la duración del clip en la línea de tiempo y se respeta al reproducir, en el audio y al exportar.
+- Herramientas "Velocidad" y "Filtros" en el panel del clip (celular) y en el inspector (escritorio). Etiquetas "2x" y "FX" en los clips.
+
 ## [0.8.0-alpha.5] - 2026-12-11
 
 ### Agregado

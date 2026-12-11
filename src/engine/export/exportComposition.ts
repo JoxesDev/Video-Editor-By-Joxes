@@ -16,7 +16,15 @@ import {
 } from 'mediabunny';
 import { Renderer2D } from '../render/Renderer2D';
 import { overlaysAt, type ImageResolver } from '../render/overlays';
-import type { Composition, CompositionClip, SourceResolver } from '../playback/TimelinePlayer';
+import {
+  clipLength,
+  clipSpeed,
+  toSourceTime,
+  toTimelineTime,
+  type Composition,
+  type CompositionClip,
+  type SourceResolver,
+} from '../playback/TimelinePlayer';
 
 export interface ExportOptions {
   width: number;
@@ -87,14 +95,14 @@ async function mixAudio(
   const ctx = new OfflineAudioContext(CHANNELS, length, SAMPLE_RATE);
 
   for (const clip of comp.clips) {
-    const clipEnd = clip.start + (clip.out - clip.in);
+    const clipEnd = clip.start + clipLength(clip);
     if (clipEnd <= from || clip.start >= to || clip.volume <= 0) continue;
     const sink = resolve(clip.sourceId)?.audio;
     if (!sink) continue;
 
     // Parte del archivo que cae dentro del bloque
-    const srcFrom = clip.in + Math.max(0, from - clip.start);
-    const srcTo = Math.min(clip.out, clip.in + (to - clip.start));
+    const srcFrom = toSourceTime(clip, Math.max(clip.start, from));
+    const srcTo = Math.min(clip.out, toSourceTime(clip, to));
     const gain = ctx.createGain();
     gain.gain.value = clip.volume;
     gain.connect(ctx.destination);
@@ -104,9 +112,10 @@ async function mixAudio(
       const end = Math.min(timestamp + buffer.duration, srcTo);
       const duration = end - (timestamp + offset);
       if (duration <= 0) continue;
-      const when = clip.start + (timestamp + offset - clip.in) - from;
+      const when = toTimelineTime(clip, timestamp + offset) - from;
       const node = ctx.createBufferSource();
       node.buffer = buffer;
+      node.playbackRate.value = clipSpeed(clip);
       node.connect(gain);
       node.start(Math.max(0, when), offset, duration);
     }
@@ -243,13 +252,13 @@ export async function exportComposition(
       let index = clipIndex < 0 ? 0 : clipIndex;
       while (index < comp.clips.length - 1) {
         const c = comp.clips[index];
-        if (t < c.start + (c.out - c.in)) break;
+        if (t < c.start + clipLength(c)) break;
         index++;
       }
       const clip = comp.clips[index] as CompositionClip | undefined;
       renderer.setOverlays(overlaysAt(comp.overlays, t));
 
-      if (!clip || t >= clip.start + (clip.out - clip.in)) {
+      if (!clip || t >= clip.start + clipLength(clip)) {
         // Después del último clip (quedan capas de texto/imagen): fondo negro.
         renderer.clear();
       } else {
@@ -258,7 +267,8 @@ export async function exportComposition(
           await openClip(clip);
         }
         // Cuadro del archivo que se ve en este instante.
-        const frame = await reader!.frameAt(clip.in + (t - clip.start));
+        const frame = await reader!.frameAt(toSourceTime(clip, t));
+        renderer.setFilter(clip.filter);
         if (frame) renderer.drawSample(frame);
         else renderer.clear();
       }

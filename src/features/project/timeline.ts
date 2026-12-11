@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Lógica pura de la pista principal (sin React ni estado): fácil de probar.
-import type { Composition } from '@/engine';
+import type { Composition, FilterSettings } from '@/engine';
 import { overlayEnd, type Overlay } from './overlays';
 
 /** Duración mínima de un clip, en segundos. */
@@ -14,9 +14,14 @@ export interface Clip {
   out: number;
   /** Volumen del audio original: 1 = 100 %, 0 = silenciado, hasta 2 = 200 %. */
   volume: number;
+  /** Velocidad: 1 = normal, 0.5 = cámara lenta, 2 = el doble de rápido. */
+  speed?: number;
+  /** Filtro de color (sin filtro si falta). */
+  filter?: FilterSettings;
 }
 
 export const MAX_VOLUME = 2;
+export const SPEED_OPTIONS = [0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4];
 
 /** Clip con su posición calculada en la línea de tiempo. */
 export interface PlacedClip extends Clip {
@@ -24,7 +29,7 @@ export interface PlacedClip extends Clip {
   end: number;
 }
 
-export const clipDuration = (clip: Clip) => clip.out - clip.in;
+export const clipDuration = (clip: Clip) => (clip.out - clip.in) / (clip.speed ?? 1);
 
 /**
  * Pista "magnética" (como la principal de CapCut): los clips van uno tras otro, sin huecos.
@@ -75,7 +80,7 @@ export function splitClip(
   const target = placed[index];
   if (!target || t - target.start < MIN_CLIP || target.end - t < MIN_CLIP) return null;
 
-  const cut = target.in + (t - target.start);
+  const cut = target.in + (t - target.start) * (target.speed ?? 1);
   const { start: _s, end: _e, ...base } = target;
   const left: Clip = { ...base, out: cut };
   const right: Clip = { ...base, id: newId, in: cut };
@@ -122,6 +127,8 @@ export function buildComposition(clips: Clip[], overlays: Overlay[] = []): Compo
       in: c.in,
       out: c.out,
       volume: c.volume,
+      speed: c.speed ?? 1,
+      filter: c.filter ?? null,
     })),
     // Si una capa termina después del último clip, el video dura hasta ahí (con fondo negro).
     duration: Math.max(videoEnd, ...overlays.map(overlayEnd)),

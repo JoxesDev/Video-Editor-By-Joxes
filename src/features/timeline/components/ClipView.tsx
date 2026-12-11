@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { memo, useRef } from 'react';
 import { VolumeX } from 'lucide-react';
-import { useProjectStore, type MediaItem, type PlacedClip } from '@/features/project';
+import { clipDuration, useProjectStore, type MediaItem, type PlacedClip } from '@/features/project';
 import { usePlaybackStore } from '@/features/preview';
 
 interface ClipViewProps {
@@ -43,6 +43,8 @@ export const ClipView = memo(function ClipView({ clip, media, pxPerSecond, selec
       <span className="clip__label">
         {media?.info?.hasAudio && clip.volume === 0 && <VolumeX size={12} className="clip__muted" />}
         {media?.name} · {(clip.end - clip.start).toFixed(1)}s
+        {(clip.speed ?? 1) !== 1 && <span className="clip__badge">{clip.speed}x</span>}
+        {clip.filter && clip.filter.preset !== 'none' && <span className="clip__badge">FX</span>}
         {media?.proxy?.status === 'building' && (
           <span className="clip__proxy"> · optimizando {Math.round(media.proxy.progress * 100)} %</span>
         )}
@@ -89,14 +91,15 @@ function TrimHandle({ edge, clip, pxPerSecond }: TrimHandleProps) {
           beginEdit(); // un solo punto de deshacer por arrastre
           t.started = true;
         }
-        const range =
-          edge === 'left' ? { in: t.in + delta, out: t.out } : { in: t.in, out: t.out + delta };
+        // El arrastre está en tiempo de la línea de tiempo; el recorte, en tiempo del archivo.
+        const d = delta * (clip.speed ?? 1);
+        const range = edge === 'left' ? { in: t.in + d, out: t.out } : { in: t.in, out: t.out + d };
         trimClipLive(clip.id, range);
 
         // Muestra el frame del borde que se recorta, sin mover el cursor (la pista no se desplaza).
         const updated = useProjectStore.getState().clips.find((c) => c.id === clip.id);
         if (updated) {
-          const edgeTime = edge === 'left' ? clip.start : clip.start + (updated.out - updated.in) - 0.01;
+          const edgeTime = edge === 'left' ? clip.start : clip.start + clipDuration(updated) - 0.01;
           void player?.previewFrame(edgeTime);
         }
       }}
