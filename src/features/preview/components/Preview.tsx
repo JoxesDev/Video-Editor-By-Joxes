@@ -2,6 +2,7 @@
 import { useEffect, useRef } from 'react';
 import { Button, Slider } from '@/shared/ui';
 import { formatTime } from '@/shared/lib/time';
+import { useFullscreen } from '@/shared/hooks/useFullscreen';
 import { selectActiveMedia, useProjectStore } from '@/features/project';
 import { usePlayer } from '../hooks/usePlayer';
 
@@ -9,6 +10,7 @@ export function Preview() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const active = useProjectStore(selectActiveMedia);
   const { player, currentTime, playing, error } = usePlayer(active?.file ?? null, canvasRef);
+  const fullscreen = useFullscreen();
 
   // Atajo: barra espaciadora para reproducir/pausar.
   useEffect(() => {
@@ -45,6 +47,14 @@ export function Preview() {
         <span className="preview__time">
           {formatTime(currentTime)} / {formatTime(duration)}
         </span>
+        {fullscreen.supported && (
+          <Button
+            aria-label={fullscreen.isFullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'}
+            onClick={fullscreen.toggle}
+          >
+            {fullscreen.isFullscreen ? '⤡' : '⤢'}
+          </Button>
+        )}
       </div>
     </div>
   );
