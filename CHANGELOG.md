@@ -10,6 +10,12 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
+## [0.6.1] - 2026-12-11
+
+### Corregido
+
+- En iPhone, el audio de la reproducción ahora suena aunque el interruptor de silencio esté activado.
+
 ## [0.6.0] - 2026-12-11
 
 ### Agregado
@@ -106,7 +112,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 - Esqueleto del proyecto: Vite + React + TypeScript, arquitectura por funcionalidad y atomic design.
 - Importar un video y reproducirlo en el canvas con Mediabunny + WebCodecs.
 
-[Sin publicar]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.6.0...HEAD
+[Sin publicar]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.6.1...HEAD
+[0.6.1]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.4.0...v0.4.1

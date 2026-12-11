@@ -170,6 +170,9 @@ export class TimelinePlayer {
 
   private ensureAudio(): AudioContext | null {
     if (!this.audioCtx && typeof AudioContext !== 'undefined') {
+      // iPhone: que suene aunque el interruptor de silencio esté activado (Safari 16.4+).
+      const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+      if (session) session.type = 'playback';
       this.audioCtx = new AudioContext({ latencyHint: 'playback' });
     }
     return this.audioCtx;
