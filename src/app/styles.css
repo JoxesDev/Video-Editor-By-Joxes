@@ -939,15 +939,57 @@ a { color: var(--accent); }
 }
 
 /* Efectos de clip: velocidad y filtros */
-.clip-tools__grid--3 { grid-template-columns: repeat(3, 1fr); }
+.clip-tools__grid--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .clip-tools__grid--3 .tool span { font-size: 12px; }
+/* Los botones nunca se salen de su columna (en iPhone el texto es más ancho) */
+.clip-tools__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.clip-tools__grid.clip-tools__grid--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.tool { min-width: 0; min-height: 0; overflow: hidden; padding: 4px; }
+.tool span { max-width: 100%; text-align: center; line-height: 1.15; font-size: clamp(10px, 4.6cqw, 13px) !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tool .tool__text { display: flex; flex-direction: column; align-items: center; gap: 2px; overflow: visible; min-width: 0; }
+.tool__value { font-size: clamp(10px, 4cqw, 12px); color: var(--muted); font-weight: 600; line-height: 1; }
+.clip-tools { overflow: hidden; }
 .sub-tool__body { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 2px 8px; -webkit-overflow-scrolling: touch; }
 .speed-control__note { font-size: 12px; margin-top: 10px; }
 .filter-control { display: flex; flex-direction: column; gap: 8px; }
 .filter-control .chips { margin-bottom: 4px; }
-.filter-control__row { display: grid; grid-template-columns: 82px 1fr 32px; align-items: center; gap: 8px; font-size: 13px; }
-.filter-control__row input { width: 100%; accent-color: var(--accent); }
+.filter-control__grid { display: grid; grid-template-columns: auto minmax(50px, 1fr) 24px; align-items: center; column-gap: 8px; row-gap: 2px; font-size: 13px; }
+.filter-control__row { display: contents; }
+.filter-control__row > span:first-child { white-space: nowrap; }
+/* Barras finas (la de iOS es enorme y no deja espacio) */
+.filter-control__row input {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  min-width: 0;
+  height: 24px;
+  margin: 0;
+  background: transparent;
+}
+.filter-control__row input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: var(--surface-2); }
+.filter-control__row input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-top: -7px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 2px solid #fff;
+}
+.filter-control__row input::-moz-range-track { height: 4px; border-radius: 2px; background: var(--surface-2); }
+.filter-control__row input::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--accent); border: 2px solid #fff; }
 .filter-control__value { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted, #9aa); }
-.filter-control--compact .filter-control__row { grid-template-columns: 74px 1fr 28px; font-size: 12px; }
-.filter-control--compact .chip { padding: 5px 9px; font-size: 12px; }
+.filter-control--compact { gap: 4px; }
+.filter-control--compact .filter-control__grid { font-size: 12px; column-gap: 6px; }
+.filter-control--compact .chips { gap: 4px; }
+.filter-control--compact .chip { padding: 4px 8px; font-size: 12px; }
+.sub-tool .volume-tool__header { flex: none; }
+.speed-control .chip { min-width: 44px; justify-content: center; }
 .clip__badge { margin-left: 6px; padding: 0 5px; border-radius: 4px; background: rgba(0, 0, 0, 0.55); color: #ffd54a; font-size: 11px; font-weight: 700; }
+/* Panel angosto (celular chico o con muesca): 2 columnas para que los nombres quepan enteros */
+@container (max-width: 300px) {
+  .clip-tools__grid.clip-tools__grid--3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .clip-tools__grid--3 .tool { gap: 2px; }
+  .clip-tools__grid--3 .tool svg { width: 18px; height: 18px; flex: none; }
+  .clip-tools__grid--3 .tool span { font-size: 12px !important; }
+}

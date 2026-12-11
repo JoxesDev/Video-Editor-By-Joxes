@@ -10,6 +10,12 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
+## [0.9.0-alpha.1] - 2026-12-11
+
+### Corregido
+- Botones del panel del clip que se salían por debajo de los botones de exportar y reproducir en iPhone: ahora siempre caben, con 2 columnas cuando el panel es angosto y el valor (100 %, 1x) debajo del nombre.
+- Barras de filtros más finas y alineadas, con los nombres completos.
+
 ## [0.9.0-alpha.0] - 2026-12-11
 
 ### Agregado

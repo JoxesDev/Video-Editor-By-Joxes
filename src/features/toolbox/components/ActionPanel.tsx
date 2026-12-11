@@ -171,11 +171,17 @@ function ClipTools({ clipId }: { clipId: string }) {
         </button>
         <button className="tool" onClick={() => setView('volume')}>
           {volume === 0 ? <VolumeX size={26} /> : <Volume2 size={26} />}
-          <span>Volumen {Math.round(volume * 100)}%</span>
+          <span className="tool__text">
+            <span>Volumen</span>
+            <small className="tool__value">{Math.round(volume * 100)}%</small>
+          </span>
         </button>
         <button className="tool" onClick={() => setView('speed')}>
           <Gauge size={26} />
-          <span>Velocidad {speed}x</span>
+          <span className="tool__text">
+            <span>Velocidad</span>
+            <small className="tool__value">{speed}x</small>
+          </span>
         </button>
         <button className="tool" onClick={() => setView('filter')}>
           <SlidersHorizontal size={26} />
