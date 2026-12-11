@@ -70,6 +70,8 @@ a { color: var(--accent); }
 .btn:hover:not(:disabled) { border-color: var(--accent); }
 .btn:disabled { opacity: 0.4; cursor: default; }
 .btn--primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; font-weight: 600; }
+.btn--danger { color: var(--danger); }
+.link-btn { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: 12px; cursor: pointer; }
 
 .icon-btn {
   display: grid;
@@ -380,7 +382,8 @@ a { color: var(--accent); }
   justify-content: space-evenly;
   border-right: 1px solid var(--border);
 }
-.timeline__main { position: relative; overflow: hidden; }
+.timeline__body { position: relative; display: flex; min-width: 0; min-height: 0; }
+.timeline__main { position: relative; flex: 1; min-width: 0; overflow: hidden; }
 .timeline__scroller {
   position: absolute;
   inset: 0;
@@ -573,6 +576,188 @@ a { color: var(--accent); }
   background: var(--surface);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
 }
+
+
+/* ══ Escritorio (mouse + pantalla ancha) ═══════════════════════════════════ */
+.desk {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 280px 1fr 300px;
+  grid-template-rows: 48px 1fr minmax(250px, 38vh);
+  grid-template-areas:
+    'top top top'
+    'left center right'
+    'timeline timeline timeline';
+  gap: 1px;
+  background: var(--border);
+}
+.desk > * { min-width: 0; min-height: 0; background: var(--bg); }
+.desk__topbar { grid-area: top; display: flex; align-items: center; gap: 10px; padding: 0 12px; background: var(--surface); }
+.desk__left { grid-area: left; overflow: auto; }
+.desk__center { grid-area: center; }
+.desk__right { grid-area: right; overflow: auto; }
+.desk__timeline { grid-area: timeline; overflow: hidden; }
+.desk__brand { font-weight: 800; white-space: nowrap; margin-right: 6px; }
+.desk__brand .muted { font-weight: 500; font-size: 12px; }
+.desk__spacer { flex: 1; }
+.desk__topbar .icon-btn { width: 36px; height: 36px; }
+.panel-title {
+  margin: 0 0 12px;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+.desk-panel { padding: 14px; }
+
+/* Barra de menús */
+.menubar { display: flex; gap: 2px; }
+.menubar__menu { position: relative; }
+.menubar__trigger {
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.menubar__trigger:hover, .menubar__trigger.is-open { background: var(--surface-2); }
+.menubar__dropdown {
+  position: absolute;
+  z-index: 60;
+  top: calc(100% + 4px);
+  left: 0;
+  min-width: 240px;
+  padding: 5px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+}
+.menubar__item {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.menubar__item:hover:not(:disabled) { background: var(--accent); color: var(--accent-ink); }
+.menubar__item:disabled { opacity: 0.4; cursor: default; }
+.menubar__item kbd { font: inherit; font-size: 12px; opacity: 0.7; }
+.menubar__sep { margin: 4px 6px; border: 0; border-top: 1px solid var(--border); }
+
+/* Vista previa + controles */
+.desk-preview { display: flex; flex-direction: column; height: 100%; }
+.desk-preview .preview { flex: 1; min-height: 0; }
+.desk-preview .preview__canvas { inset: 12px; width: calc(100% - 24px); height: calc(100% - 24px); }
+.desk-preview .preview__empty { inset: 12px; }
+.transport {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  padding: 6px 14px 10px;
+}
+.transport__buttons { display: flex; align-items: center; gap: 6px; }
+.transport__buttons .icon-btn { width: 36px; height: 36px; }
+.transport__buttons .transport__play { width: 44px; height: 44px; background: var(--text); color: var(--bg); }
+.transport__buttons .transport__play:hover:not(:disabled) { background: #fff; }
+.transport__time { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--playhead); }
+.transport__time--total { justify-self: end; color: var(--muted); }
+
+/* Propiedades */
+.inspector { padding: 14px; }
+.inspector__body { display: flex; flex-direction: column; gap: 8px; }
+.inspector__section { margin: 12px 0 2px; font-size: 13px; }
+.inspector__thumb { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; background: #000; }
+.inspector__name { margin: 0; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prop-row { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; }
+.prop-row > :last-child { font-variant-numeric: tabular-nums; text-align: right; }
+.inspector__hint { display: flex; gap: 8px; margin: 16px 0 0; padding: 10px; border-radius: 10px; background: var(--surface); color: var(--muted); font-size: 13px; }
+.inspector__hint svg { flex-shrink: 0; }
+.inspector__volume { display: flex; align-items: center; gap: 8px; }
+.inspector__volume input { flex: 1; accent-color: var(--accent); }
+.inspector__volume-value { width: 44px; text-align: right; font-variant-numeric: tabular-nums; }
+.inspector__mute { display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 8px; background: var(--surface-2); color: var(--text); cursor: pointer; }
+.inspector__actions { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* Línea de tiempo de escritorio */
+.timeline--desktop { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+.tl-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+.tl-toolbar .icon-btn { width: 34px; height: 34px; border-radius: 8px; }
+.tl-toolbar__sep { width: 1px; height: 20px; margin: 0 6px; background: var(--border); }
+.tl-toolbar__spacer { flex: 1; }
+.tl-toolbar__hint { margin-right: 10px; color: var(--muted); font-size: 12px; }
+.tl-toolbar__zoom { width: 120px; accent-color: var(--accent); }
+
+.timeline__heads { width: 86px; flex-shrink: 0; display: flex; flex-direction: column; border-right: 1px solid var(--border); background: var(--surface); }
+.timeline__head { display: flex; align-items: center; gap: 6px; padding-left: 12px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.timeline__head--ruler { height: 30px; flex-shrink: 0; }
+.timeline__head--video { height: 64px; margin: 8px 0; flex-shrink: 0; }
+.timeline__head--audio { height: 34px; flex-shrink: 0; }
+
+.timeline--desktop .timeline__scroller { touch-action: none; }
+.timeline--desktop .timeline__content { padding: 0 30vw 0 12px; }
+.timeline--desktop .time-ruler { height: 30px; border-bottom: 1px solid var(--border); }
+.timeline--desktop .time-ruler__label { top: 6px; font-size: 12px; }
+.timeline--desktop .time-ruler__dot { top: 12px; }
+.time-ruler--scrub { cursor: ew-resize; }
+.timeline--desktop .timeline__track { flex: none; height: 64px; max-height: none; margin: 8px 0; }
+.timeline--desktop .clip { cursor: grab; }
+.timeline__audio { position: relative; height: 34px; flex-shrink: 0; }
+.audio-clip {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  border: 2px solid #0b0b0d;
+  border-radius: 6px;
+  background: #1d4034;
+  cursor: pointer;
+}
+.audio-clip.is-selected { border-color: var(--accent); }
+.audio-clip.is-muted { background: #2a2a30; }
+.waveform { display: block; }
+.audio-clip__volume {
+  position: absolute;
+  top: 1px;
+  right: 5px;
+  font-size: 10px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.85);
+  text-shadow: 0 1px 2px #000;
+  pointer-events: none;
+}
+.timeline__playhead--moving { margin-left: -1px; }
+.timeline__playhead--moving::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -6px;
+  width: 14px;
+  height: 14px;
+  border-radius: 3px 3px 7px 7px;
+  background: var(--playhead);
+}
+.timeline--desktop .timeline__add { top: 46px; left: 16px; bottom: auto; height: 64px; width: min(420px, 60%); }
 
 /* ── Celular en horizontal (va al final para pisar los estilos de arriba) ── */
 @media (orientation: landscape) and (max-height: 500px) {

@@ -1,3 +1,4 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 export { Preview } from './components/Preview';
+export { PlaybackControls } from './components/PlaybackControls';
 export { usePlaybackStore } from './store';

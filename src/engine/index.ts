@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // API pública del motor. Las features importan solo desde aquí.
-export { VideoSource, UnsupportedMediaError, type VideoInfo } from './decode/VideoSource';
+export { VideoSource, UnsupportedMediaError, WAVEFORM_RATE, type VideoInfo } from './decode/VideoSource';
 export { SourcePool } from './decode/SourcePool';
 export { Renderer2D } from './render/Renderer2D';
 export {

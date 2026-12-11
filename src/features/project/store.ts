@@ -19,6 +19,8 @@ export interface MediaItem {
   status: 'loading' | 'ready' | 'unsupported';
   info?: VideoInfo;
   thumbnail?: string;
+  /** Picos de audio (WAVEFORM_RATE por segundo); se calcula después de importar. */
+  waveform?: Float32Array;
   error?: string;
 }
 

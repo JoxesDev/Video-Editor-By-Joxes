@@ -1,0 +1,124 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import { Copy, MousePointerClick, Scissors, Trash2, Volume2, VolumeX } from 'lucide-react';
+import { Button } from '@/shared/ui';
+import { formatTime } from '@/shared/lib/time';
+import { MAX_VOLUME, findSplitTarget, layoutClips, useProjectStore } from '@/features/project';
+import { usePlaybackStore } from '@/features/preview';
+
+/** Panel de propiedades (escritorio): el clip seleccionado o, si no hay, el proyecto. */
+export function Inspector() {
+  const selectedId = useProjectStore((s) => s.selectedClipId);
+  return (
+    <div className="inspector">
+      <h2 className="panel-title">Propiedades</h2>
+      {selectedId ? <ClipProperties clipId={selectedId} /> : <ProjectProperties />}
+    </div>
+  );
+}
+
+function Row({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="prop-row">
+      <span className="muted">{label}</span>
+      <span>{value}</span>
+    </div>
+  );
+}
+
+function ProjectProperties() {
+  const clips = useProjectStore((s) => s.clips);
+  const media = useProjectStore((s) => s.media);
+  const placed = layoutClips(clips);
+  const duration = placed.at(-1)?.end ?? 0;
+
+  return (
+    <div className="inspector__body">
+      <h3 className="inspector__section">Proyecto</h3>
+      <Row label="Duración" value={formatTime(duration)} />
+      <Row label="Clips" value={String(clips.length)} />
+      <Row label="Medios" value={String(media.length)} />
+      <Row label="Lienzo" value="1280 × 720 · 16:9" />
+      <p className="inspector__hint">
+        <MousePointerClick size={16} /> Selecciona un clip en la línea de tiempo para ver y cambiar sus propiedades.
+      </p>
+    </div>
+  );
+}
+
+function ClipProperties({ clipId }: { clipId: string }) {
+  const clips = useProjectStore((s) => s.clips);
+  const clip = clips.find((c) => c.id === clipId);
+  const media = useProjectStore((s) => s.media.find((m) => m.id === clip?.mediaId));
+  const currentTime = usePlaybackStore((s) => s.currentTime);
+  const { splitAt, deleteClip, duplicateClip, beginEdit, setClipVolumeLive } = useProjectStore.getState();
+  if (!clip) return null;
+
+  const placed = layoutClips(clips).find((c) => c.id === clipId)!;
+  const canSplit = !!findSplitTarget(layoutClips(clips), clipId, currentTime);
+  const setVolume = (v: number) => {
+    beginEdit();
+    setClipVolumeLive(clipId, v);
+  };
+
+  return (
+    <div className="inspector__body">
+      {media?.thumbnail && <img className="inspector__thumb" src={media.thumbnail} alt="" />}
+      <p className="inspector__name" title={media?.name}>
+        {media?.name}
+      </p>
+
+      <div className="inspector__actions">
+        <Button disabled={!canSplit} onClick={() => splitAt(currentTime)} title="Ctrl+B">
+          <Scissors size={16} /> Dividir
+        </Button>
+        <Button onClick={() => duplicateClip(clipId)} title="Ctrl+D">
+          <Copy size={16} /> Duplicar
+        </Button>
+        <Button className="btn--danger" onClick={() => deleteClip(clipId)} title="Supr">
+          <Trash2 size={16} /> Eliminar
+        </Button>
+      </div>
+
+      <h3 className="inspector__section">Tiempo</h3>
+      <Row label="Duración" value={`${(clip.out - clip.in).toFixed(2)} s`} />
+      <Row label="En la línea de tiempo" value={`${formatTime(placed.start)} → ${formatTime(placed.end)}`} />
+      <Row label="Del archivo original" value={`${formatTime(clip.in)} → ${formatTime(clip.out)}`} />
+      {media?.info && <Row label="Resolución original" value={`${media.info.width} × ${media.info.height}`} />}
+
+      <h3 className="inspector__section">Audio</h3>
+      {media?.info?.hasAudio ? (
+        <>
+          <div className="inspector__volume">
+            <button
+              className="inspector__mute"
+              aria-label={clip.volume === 0 ? 'Activar sonido' : 'Silenciar'}
+              title={clip.volume === 0 ? 'Activar sonido' : 'Silenciar'}
+              onClick={() => setVolume(clip.volume === 0 ? 1 : 0)}
+            >
+              {clip.volume === 0 ? <VolumeX size={18} /> : <Volume2 size={18} />}
+            </button>
+            <input
+              type="range"
+              aria-label="Volumen"
+              min={0}
+              max={MAX_VOLUME}
+              step={0.05}
+              value={clip.volume}
+              onPointerDown={beginEdit}
+              onChange={(e) => setClipVolumeLive(clipId, Number(e.target.value))}
+            />
+            <span className="inspector__volume-value">{Math.round(clip.volume * 100)}%</span>
+          </div>
+          {clip.volume !== 1 && (
+            <button className="link-btn" onClick={() => setVolume(1)}>
+              Volver al volumen original
+            </button>
+          )}
+        </>
+      ) : (
+        <p className="muted">Este clip no tiene audio.</p>
+      )}
+
+    </div>
+  );
+}

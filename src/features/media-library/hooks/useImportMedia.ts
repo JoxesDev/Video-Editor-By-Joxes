@@ -18,6 +18,8 @@ export function useImportMedia() {
           const thumbnail = (await source.thumbnail()) ?? undefined;
           updateMedia(id, { status: 'ready', info: source.info, thumbnail });
           addClip(id);
+          // La forma de onda tarda un poco más: se calcula sin bloquear la importación.
+          void source.waveform().then((waveform) => waveform && updateMedia(id, { waveform }));
         } catch (err) {
           // TODO (paso futuro): convertir a proxy con FFmpeg.wasm en vez de rechazarlo.
           const message =

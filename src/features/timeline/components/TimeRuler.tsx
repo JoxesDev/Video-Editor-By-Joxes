@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import { useRef } from 'react';
 import { formatRulerTime } from '@/shared/lib/time';
 
 const STEPS = [0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600];
@@ -9,17 +10,34 @@ interface TimeRulerProps {
   duration: number;
   pxPerSecond: number;
   onSeek: (clientX: number) => void;
+  /** Escritorio: arrastrar sobre la regla mueve el cursor (en el celular se desliza la pista). */
+  scrubbable?: boolean;
 }
 
 /** Regla con números y puntos intermedios. Tocarla lleva el cursor a ese punto. */
-export function TimeRuler({ duration, pxPerSecond, onSeek }: TimeRulerProps) {
+export function TimeRuler({ duration, pxPerSecond, onSeek, scrubbable = false }: TimeRulerProps) {
+  const scrubbing = useRef(false);
   const step = STEPS.find((s) => s * pxPerSecond >= MIN_LABEL_PX) ?? 1200;
   const parts = [5, 4, 2].find((n) => (step / n) * pxPerSecond >= MIN_DOT_PX) ?? 1;
   const sub = step / parts;
   const count = Math.ceil(Math.max(duration, 1) / sub) + 1;
 
+  const scrubProps = scrubbable
+    ? {
+        onPointerDown: (e: React.PointerEvent<HTMLDivElement>) => {
+          e.stopPropagation(); // no iniciar un deslizamiento de la pista
+          e.currentTarget.setPointerCapture(e.pointerId);
+          scrubbing.current = true;
+          onSeek(e.clientX);
+        },
+        onPointerMove: (e: React.PointerEvent<HTMLDivElement>) => scrubbing.current && onSeek(e.clientX),
+        onPointerUp: () => (scrubbing.current = false),
+        onPointerCancel: () => (scrubbing.current = false),
+      }
+    : { onClick: (e: React.MouseEvent<HTMLDivElement>) => onSeek(e.clientX) };
+
   return (
-    <div className="time-ruler" onClick={(e) => onSeek(e.clientX)}>
+    <div className={`time-ruler ${scrubbable ? 'time-ruler--scrub' : ''}`} {...scrubProps}>
       {Array.from({ length: count }, (_, i) => {
         const t = i * sub;
         const isLabel = i % parts === 0;

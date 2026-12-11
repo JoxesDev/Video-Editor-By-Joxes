@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Check, Plus, SkipBack, SkipForward, ZoomIn, ZoomOut } from 'lucide-react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Check, Music, Plus, SkipBack, SkipForward, Video, ZoomIn, ZoomOut } from 'lucide-react';
 import { IconButton } from '@/shared/ui';
 import { formatTimecode } from '@/shared/lib/time';
 import { useFilePicker } from '@/shared/hooks/useFilePicker';
@@ -11,16 +11,27 @@ import { useTimelineShortcuts } from '../hooks/useTimelineShortcuts';
 import { useTimelineGestures } from '../hooks/useTimelineGestures';
 import { ClipView } from './ClipView';
 import { TimeRuler } from './TimeRuler';
+import { TimelineToolbar } from './TimelineToolbar';
+import { Waveform } from './Waveform';
 
 const ZOOM = { min: 8, max: 400, step: 1.5, initial: 60 };
 const clampZoom = (pps: number) => Math.min(ZOOM.max, Math.max(ZOOM.min, pps));
+const AUDIO_LANE_HEIGHT = 34;
+
+interface TimelineProps {
+  /**
+   * mobile: cursor fijo al centro, se desliza la pista (estilo editor de celular).
+   * desktop: el cursor se mueve, la regla se arrastra, barra de herramientas y pista de audio.
+   */
+  variant?: 'mobile' | 'desktop';
+}
 
 /**
- * Línea de tiempo con el cursor fijo al centro: se desliza la pista (no el cursor) para
- * moverse en el tiempo. Pellizcar con dos dedos cambia el zoom y mantener presionado un clip
- * permite moverlo.
+ * Línea de tiempo. En ambas variantes: pellizcar o Ctrl+rueda cambia el zoom, mantener
+ * presionado (o arrastrar con el mouse) un clip lo mueve, y las manijas recortan.
  */
-export function Timeline() {
+export function Timeline({ variant = 'mobile' }: TimelineProps) {
+  const desktop = variant === 'desktop';
   const clips = useProjectStore((s) => s.clips);
   const media = useProjectStore((s) => s.media);
   const selectedId = useProjectStore((s) => s.selectedClipId);
@@ -28,12 +39,14 @@ export function Timeline() {
   const moveClip = useProjectStore((s) => s.moveClip);
   const player = usePlaybackStore((s) => s.player);
   const currentTime = usePlaybackStore((s) => s.currentTime);
+  const playing = usePlaybackStore((s) => s.playing);
 
   const [pxPerSecond, setPxPerSecond] = useState(ZOOM.initial);
   const scrollerRef = useRef<HTMLDivElement>(null);
   const innerRef = useRef<HTMLDivElement>(null);
   useTimelineShortcuts();
-  const openPicker = useFilePicker(useImportMedia());
+  const importMedia = useImportMedia();
+  const openPicker = useFilePicker(importMedia);
 
   const placed = useMemo(() => layoutClips(clips), [clips]);
   const duration = placed.at(-1)?.end ?? 0;
@@ -48,22 +61,52 @@ export function Timeline() {
     [duration, pxPerSecond],
   );
 
-  // El cursor manda: cuando cambia el tiempo (reproducción, seek, zoom) se desplaza la pista.
   useLayoutEffect(() => {
     const el = scrollerRef.current;
     if (!el) return;
     const x = currentTime * pxPerSecond;
-    if (Math.abs(el.scrollLeft - x) > 1) el.scrollLeft = x;
-  }, [currentTime, pxPerSecond, duration]);
+    if (!desktop) {
+      // Celular: el cursor manda; la pista se desplaza para dejarlo al centro.
+      if (Math.abs(el.scrollLeft - x) > 1) el.scrollLeft = x;
+    } else if (x < el.scrollLeft || x > el.scrollLeft + el.clientWidth - 80) {
+      // Escritorio: la vista sigue al cursor cuando se sale de pantalla.
+      el.scrollLeft = Math.max(0, x - (playing ? 40 : el.clientWidth / 3));
+    }
+  }, [desktop, currentTime, pxPerSecond, duration, playing]);
 
-  // Y al revés: si el usuario desliza la pista, se mueve el tiempo.
+  // Celular: deslizar la pista mueve el tiempo.
   const onScroll = () => {
     const el = scrollerRef.current;
-    if (!el || !player) return;
+    if (desktop || !el || !player) return;
     const t = el.scrollLeft / pxPerSecond;
     if (Math.abs(t - usePlaybackStore.getState().currentTime) * pxPerSecond <= 1) return;
     void player.seek(t);
   };
+
+  // Escritorio: Ctrl/Cmd + rueda = zoom alrededor del mouse; la rueda sola desplaza en horizontal.
+  useEffect(() => {
+    const el = scrollerRef.current;
+    if (!desktop || !el) return;
+    const onWheel = (e: WheelEvent) => {
+      if (e.ctrlKey || e.metaKey) {
+        e.preventDefault();
+        const inner = innerRef.current?.getBoundingClientRect();
+        if (!inner) return;
+        setPxPerSecond((pps) => {
+          const next = clampZoom(pps * Math.exp(-e.deltaY * 0.002));
+          const t = (e.clientX - inner.left) / pps;
+          // Mantiene bajo el mouse el mismo instante.
+          requestAnimationFrame(() => (el.scrollLeft += t * (next - pps)));
+          return next;
+        });
+      } else if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+        e.preventDefault();
+        el.scrollLeft += e.deltaY;
+      }
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [desktop]);
 
   const gestures = useTimelineGestures({
     scrollerRef,
@@ -72,9 +115,9 @@ export function Timeline() {
     clampZoom,
     // Tocar la pista mientras se reproduce la pausa (como en los editores móviles).
     onGestureStart: () => {
-      if (usePlaybackStore.getState().playing) player?.pause();
+      if (!desktop && usePlaybackStore.getState().playing) player?.pause();
     },
-    // Al soltar un clip: su nuevo lugar es tras los clips cuyo centro queda a la izquierda del dedo.
+    // Al soltar un clip: su nuevo lugar es tras los clips cuyo centro queda a la izquierda.
     onDrop: (clipId, clientX) => {
       const t = timeFromClientX(clientX);
       const target = placed.filter((p) => p.id !== clipId && (p.start + p.end) / 2 < t).length;
@@ -83,79 +126,151 @@ export function Timeline() {
     },
   });
 
-  const zoom = (factor: number) => setPxPerSecond((pps) => clampZoom(pps * factor));
+  const zoomBy = (factor: number) => setPxPerSecond((pps) => clampZoom(pps * factor));
   const seekToClientX = (clientX: number) => void player?.seek(timeFromClientX(clientX));
+  const audioClips = placed.filter((c) => mediaById.get(c.mediaId)?.info?.hasAudio);
 
   return (
-    <div className="timeline">
-      <div className="timeline__side">
-        <IconButton label="Ir al inicio" icon={<SkipBack size={20} />} onClick={() => void player?.seek(0)} />
-        <IconButton
-          label="Ir al final"
-          icon={<SkipForward size={20} />}
-          onClick={() => void player?.seek(duration)}
+    <div
+      className={`timeline timeline--${variant}`}
+      // Arrastrar archivos desde el computador a la línea de tiempo los importa.
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={(e) => {
+        e.preventDefault();
+        const files = Array.from(e.dataTransfer.files).filter((f) => f.type.startsWith('video/'));
+        if (files.length) void importMedia(files);
+      }}
+    >
+      {desktop ? (
+        <TimelineToolbar
+          pxPerSecond={pxPerSecond}
+          zoomRange={ZOOM}
+          onZoom={(pps) => setPxPerSecond(clampZoom(pps))}
         />
-        <IconButton label="Alejar" icon={<ZoomOut size={20} />} onClick={() => zoom(1 / ZOOM.step)} />
-        <IconButton label="Acercar" icon={<ZoomIn size={20} />} onClick={() => zoom(ZOOM.step)} />
-      </div>
+      ) : (
+        <div className="timeline__side">
+          <IconButton label="Ir al inicio" icon={<SkipBack size={20} />} onClick={() => void player?.seek(0)} />
+          <IconButton label="Ir al final" icon={<SkipForward size={20} />} onClick={() => void player?.seek(duration)} />
+          <IconButton label="Alejar" icon={<ZoomOut size={20} />} onClick={() => zoomBy(1 / ZOOM.step)} />
+          <IconButton label="Acercar" icon={<ZoomIn size={20} />} onClick={() => zoomBy(ZOOM.step)} />
+        </div>
+      )}
 
-      <div className="timeline__main">
-        <div
-          className="timeline__scroller"
-          ref={scrollerRef}
-          onScroll={onScroll}
-          onPointerDown={gestures.onPointerDown}
-          onClickCapture={gestures.onClickCapture}
-          onWheel={() => usePlaybackStore.getState().playing && player?.pause()}
-        >
-          <div className="timeline__content">
-            <div className="timeline__inner" ref={innerRef} style={{ width: duration * pxPerSecond }}>
-              {duration > 0 && (
-                <TimeRuler duration={duration} pxPerSecond={pxPerSecond} onSeek={seekToClientX} />
-              )}
-              <div
-                className="timeline__track"
-                onClick={(e) => e.target === e.currentTarget && selectClip(null)}
-              >
-                {placed.map((clip) => (
-                  <ClipView
-                    key={clip.id}
-                    clip={clip}
-                    media={mediaById.get(clip.mediaId)}
+      <div className="timeline__body">
+        {desktop && (
+          <div className="timeline__heads" aria-hidden="true">
+            <span className="timeline__head timeline__head--ruler" />
+            <span className="timeline__head timeline__head--video">
+              <Video size={16} /> Video
+            </span>
+            <span className="timeline__head timeline__head--audio">
+              <Music size={16} /> Audio
+            </span>
+          </div>
+        )}
+
+        <div className="timeline__main">
+          <div
+            className="timeline__scroller"
+            ref={scrollerRef}
+            onScroll={onScroll}
+            onPointerDown={gestures.onPointerDown}
+            onClickCapture={gestures.onClickCapture}
+          >
+            <div className="timeline__content">
+              <div className="timeline__inner" ref={innerRef} style={{ width: duration * pxPerSecond }}>
+                {(duration > 0 || desktop) && (
+                  <TimeRuler
+                    duration={Math.max(duration, desktop ? 30 : 0)}
                     pxPerSecond={pxPerSecond}
-                    selected={clip.id === selectedId}
-                    dragOffset={gestures.drag?.clipId === clip.id ? gestures.drag.offset : null}
+                    onSeek={seekToClientX}
+                    scrubbable={desktop}
                   />
-                ))}
+                )}
+                <div className="timeline__track" onClick={(e) => e.target === e.currentTarget && selectClip(null)}>
+                  {placed.map((clip) => (
+                    <ClipView
+                      key={clip.id}
+                      clip={clip}
+                      media={mediaById.get(clip.mediaId)}
+                      pxPerSecond={pxPerSecond}
+                      selected={clip.id === selectedId}
+                      dragOffset={gestures.drag?.clipId === clip.id ? gestures.drag.offset : null}
+                    />
+                  ))}
+                </div>
+
+                {desktop && (
+                  <div className="timeline__audio" onClick={(e) => e.target === e.currentTarget && selectClip(null)}>
+                    {audioClips.map((clip) => {
+                      const m = mediaById.get(clip.mediaId);
+                      const width = (clip.end - clip.start) * pxPerSecond;
+                      const dragging = gestures.drag?.clipId === clip.id;
+                      return (
+                        <div
+                          key={clip.id}
+                          className={`audio-clip ${clip.id === selectedId ? 'is-selected' : ''} ${clip.volume === 0 ? 'is-muted' : ''}`}
+                          style={{
+                            left: clip.start * pxPerSecond,
+                            width,
+                            transform: dragging ? `translateX(${gestures.drag!.offset}px)` : undefined,
+                          }}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            selectClip(clip.id);
+                          }}
+                        >
+                          {m?.waveform && (
+                            <Waveform
+                              peaks={m.waveform}
+                              from={clip.in}
+                              to={clip.out}
+                              width={width}
+                              height={AUDIO_LANE_HEIGHT - 4}
+                              volume={clip.volume}
+                            />
+                          )}
+                          <span className="audio-clip__volume">{Math.round(clip.volume * 100)}%</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {desktop && (
+                  <div className="timeline__playhead timeline__playhead--moving" style={{ left: currentTime * pxPerSecond }} />
+                )}
               </div>
             </div>
           </div>
+
+          {!desktop && (
+            <>
+              {/* Cursor fijo al centro con la píldora del tiempo actual */}
+              <div className="timeline__playhead" />
+              <span className="timeline__pill timeline__pill--now">{formatTimecode(currentTime)}</span>
+              {duration > 0 && <span className="timeline__pill timeline__pill--total">{formatTimecode(duration)}</span>}
+            </>
+          )}
+
+          {/* Sin clips: botón para agregar (en el celular, justo donde está el cursor) */}
+          {clips.length === 0 && (
+            <button className="timeline__add" onClick={openPicker}>
+              <Plus size={22} />
+              {desktop ? 'Agregar video o arrastrar archivos aquí' : 'Agregar video'}
+            </button>
+          )}
+
+          {!desktop && selectedId && (
+            <IconButton
+              className="timeline__done"
+              variant="solid"
+              label="Listo"
+              icon={<Check size={22} />}
+              onClick={() => selectClip(null)}
+            />
+          )}
         </div>
-
-        {/* Cursor fijo al centro con la píldora del tiempo actual */}
-        <div className="timeline__playhead" />
-        <span className="timeline__pill timeline__pill--now">{formatTimecode(currentTime)}</span>
-        {duration > 0 && (
-          <span className="timeline__pill timeline__pill--total">{formatTimecode(duration)}</span>
-        )}
-
-        {/* Sin clips: el primer video irá justo donde está el cursor */}
-        {clips.length === 0 && (
-          <button className="timeline__add" onClick={openPicker}>
-            <Plus size={22} />
-            Agregar video
-          </button>
-        )}
-
-        {selectedId && (
-          <IconButton
-            className="timeline__done"
-            variant="solid"
-            label="Listo"
-            icon={<Check size={22} />}
-            onClick={() => selectClip(null)}
-          />
-        )}
       </div>
     </div>
   );

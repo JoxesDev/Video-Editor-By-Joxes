@@ -4,6 +4,7 @@ import { EditorLayout, RotateDeviceOverlay, Sheet, Toaster } from '@/shared/ui';
 import { useIsPhonePortrait } from '@/shared/hooks/useOrientation';
 import { useFullscreen } from '@/shared/hooks/useFullscreen';
 import { useAppHeight } from '@/shared/hooks/useAppHeight';
+import { useIsDesktop } from '@/shared/hooks/useIsDesktop';
 import { MediaLibrary } from '@/features/media-library';
 import { Preview } from '@/features/preview';
 import { Timeline } from '@/features/timeline';
@@ -11,12 +12,14 @@ import { ActionPanel } from '@/features/toolbox';
 import { UpdateBanner, VersionBadge } from '@/features/app-update';
 import { ExportPanel, useExportStore } from '@/features/export';
 import { EditorRail } from './EditorRail';
+import { DesktopEditor } from './DesktopEditor';
 
 type OpenSheet = 'library' | 'settings' | 'export' | null;
 
 /** "Página" del atomic design: ensambla las features sobre el template. */
 export function App() {
   useAppHeight();
+  const isDesktop = useIsDesktop();
   const isPhonePortrait = useIsPhonePortrait();
   const fullscreen = useFullscreen();
   const [sheet, setSheet] = useState<OpenSheet>(null);
@@ -25,14 +28,19 @@ export function App() {
 
   return (
     <>
-      <EditorLayout
-        rail={<EditorRail onOpenSettings={() => setSheet('settings')} />}
-        preview={<Preview />}
-        panel={
-          <ActionPanel onOpenLibrary={() => setSheet('library')} onOpenExport={() => setSheet('export')} />
-        }
-        timeline={<Timeline />}
-      />
+      {/* Computador (mouse + pantalla ancha) y celular tienen distribuciones distintas */}
+      {isDesktop ? (
+        <DesktopEditor onOpenExport={() => setSheet('export')} onOpenSettings={() => setSheet('settings')} />
+      ) : (
+        <EditorLayout
+          rail={<EditorRail onOpenSettings={() => setSheet('settings')} />}
+          preview={<Preview />}
+          panel={
+            <ActionPanel onOpenLibrary={() => setSheet('library')} onOpenExport={() => setSheet('export')} />
+          }
+          timeline={<Timeline />}
+        />
+      )}
 
       <Sheet title="Medios" open={sheet === 'library'} onClose={close}>
         <MediaLibrary />
@@ -57,7 +65,7 @@ export function App() {
 
       <UpdateBanner />
       <Toaster />
-      {isPhonePortrait && (
+      {!isDesktop && isPhonePortrait && (
         <RotateDeviceOverlay canFullscreen={fullscreen.supported} onFullscreen={fullscreen.toggle} />
       )}
     </>

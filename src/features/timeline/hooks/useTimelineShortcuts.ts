@@ -3,7 +3,10 @@ import { useEffect } from 'react';
 import { useProjectStore } from '@/features/project';
 import { usePlaybackStore } from '@/features/preview';
 
-/** Atajos de teclado: Ctrl+Z / Ctrl+Shift+Z (o Ctrl+Y), Ctrl+B dividir, Supr eliminar, Esc deseleccionar. */
+/**
+ * Atajos de teclado: Ctrl+Z / Ctrl+Shift+Z (o Ctrl+Y), Ctrl+B dividir, Ctrl+D duplicar,
+ * Supr eliminar, Esc deseleccionar, ←/→ un cuadro (con Shift, 1 s), Inicio/Fin.
+ */
 export function useTimelineShortcuts() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -19,6 +22,18 @@ export function useTimelineShortcuts() {
       } else if (mod && key === 'y') {
         e.preventDefault();
         project.redo();
+      } else if (mod && key === 'd') {
+        e.preventDefault();
+        if (project.selectedClipId) project.duplicateClip(project.selectedClipId);
+      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        e.preventDefault();
+        const { player, currentTime } = usePlaybackStore.getState();
+        const step = (e.shiftKey ? 1 : 1 / 30) * (e.key === 'ArrowLeft' ? -1 : 1);
+        void player?.seek(currentTime + step);
+      } else if (e.key === 'Home' || e.key === 'End') {
+        e.preventDefault();
+        const { player, duration } = usePlaybackStore.getState();
+        void player?.seek(e.key === 'Home' ? 0 : duration);
       } else if (mod && key === 'b') {
         e.preventDefault();
         project.splitAt(usePlaybackStore.getState().currentTime);

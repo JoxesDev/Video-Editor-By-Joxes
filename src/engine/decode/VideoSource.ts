@@ -21,6 +21,9 @@ export interface VideoInfo {
 /** Error que indica que el archivo necesita el camino de respaldo (FFmpeg.wasm). */
 export class UnsupportedMediaError extends Error {}
 
+/** Puntos por segundo de las formas de onda. */
+export const WAVEFORM_RATE = 40;
+
 /** Tamaño máximo de los frames de previsualización (los videos 4K se reducen). */
 const PREVIEW_MAX = { width: 1280, height: 720 };
 
@@ -94,6 +97,27 @@ export class VideoSource {
     canvas.height = Math.round((width * this.info.height) / this.info.width);
     canvas.getContext('2d')?.drawImage(frame.canvas, 0, 0, canvas.width, canvas.height);
     return canvas.toDataURL('image/jpeg', 0.7);
+  }
+
+  /**
+   * Forma de onda del audio: el pico de volumen (0–1) en cada intervalo de 1/perSecond s.
+   * Devuelve null si el archivo no tiene audio.
+   */
+  async waveform(perSecond = WAVEFORM_RATE): Promise<Float32Array | null> {
+    if (!this.audio) return null;
+    const peaks = new Float32Array(Math.ceil(this.info.duration * perSecond));
+    for await (const { buffer, timestamp } of this.audio.buffers()) {
+      const data = buffer.getChannelData(0);
+      const rate = buffer.sampleRate;
+      // Se mira 1 de cada 32 muestras: suficiente para dibujar y mucho más rápido.
+      for (let i = 0; i < data.length; i += 32) {
+        const index = Math.floor((timestamp + i / rate) * perSecond);
+        if (index < 0 || index >= peaks.length) continue;
+        const v = Math.abs(data[i]);
+        if (v > peaks[index]) peaks[index] = v;
+      }
+    }
+    return peaks;
   }
 
   dispose(): void {

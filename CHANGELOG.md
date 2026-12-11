@@ -10,6 +10,21 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
+## [0.7.0] - 2026-12-11
+
+### Agregado
+
+- Interfaz propia para computador (se activa sola con mouse y pantalla ancha; el celular no cambia):
+  - Barra superior con menús Archivo y Editar, ajustes y botón Exportar.
+  - Panel de Medios a la izquierda, siempre visible.
+  - Vista previa al centro con controles de reproducción y tiempo actual/total.
+  - Panel de Propiedades a la derecha: acciones, tiempos del clip, resolución y volumen.
+  - Línea de tiempo de escritorio: cursor que se mueve, regla que se arrastra para buscar, barra de herramientas, control de zoom y pista de audio con forma de onda.
+- Formas de onda del audio, calculadas al importar.
+- Atajos: Ctrl+I importar, Ctrl+E exportar, Ctrl+D duplicar, ←/→ un cuadro (Shift: 1 s), Inicio/Fin.
+- Ctrl + rueda para hacer zoom en la línea de tiempo (alrededor del mouse); la rueda sola la desplaza.
+- Arrastrar archivos de video a la línea de tiempo los importa.
+
 ## [0.6.2] - 2026-12-11
 
 ### Cambiado
@@ -123,7 +138,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 - Esqueleto del proyecto: Vite + React + TypeScript, arquitectura por funcionalidad y atomic design.
 - Importar un video y reproducirlo en el canvas con Mediabunny + WebCodecs.
 
-[Sin publicar]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.6.2...HEAD
+[Sin publicar]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.6.2...v0.7.0
 [0.6.2]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/JoxesDev/Video-Editor-By-Joxes/compare/v0.5.0...v0.6.0
