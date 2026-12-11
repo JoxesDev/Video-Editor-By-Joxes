@@ -69,6 +69,12 @@ export function ExportPanel() {
         </p>
       )}
 
+      {!moreFps && state.fps >= 50 && (
+        <p className="export__hint">
+          A {state.fps} fps se procesa el doble de cuadros: tarda casi el doble que a 30 fps.
+        </p>
+      )}
+
       {state.status === 'error' && <p className="export__error">No se pudo exportar: {state.error}</p>}
 
       <Button variant="primary" className="export__go" disabled={duration <= 0} onClick={() => void state.start()}>

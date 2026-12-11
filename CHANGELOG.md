@@ -10,6 +10,17 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
+## [0.8.0-alpha.4] - 2026-12-11
+
+### Corregido
+- Capas de imagen que desaparecían en iPhone (y se llevaban el texto con ellas) con videos pesados: las imágenes se guardan de forma que el navegador pueda volver a cargarlas si libera memoria.
+- El texto se dibuja directo en cada cuadro en vez de guardarse en lienzos aparte que iOS podía vaciar.
+- Si una capa falla al dibujarse, las demás capas y el video se siguen viendo.
+
+### Cambiado
+- Exportación más rápida: el codificador trabaja en modo "tiempo real".
+- Aviso de que exportar a 60 fps tarda casi el doble que a 30 fps.
+
 ## [0.8.0-alpha.3] - 2026-12-11
 
 ### Corregido

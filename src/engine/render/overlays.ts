@@ -100,92 +100,69 @@ export function drawOverlay(
   getImage?: ImageResolver,
 ): void {
   ctx.save();
-  ctx.globalAlpha = Math.max(0, Math.min(1, o.opacity));
-
-  if (o.kind === 'image') {
-    const img = getImage?.(o.imageId);
-    if (img) {
-      const box = measureOverlay(ctx, o, W, H, getImage);
-      ctx.drawImage(img, box.cx - box.width / 2, box.cy - box.height / 2, box.width, box.height);
+  try {
+    ctx.globalAlpha = Math.max(0, Math.min(1, o.opacity));
+    if (o.kind === 'image') {
+      const img = getImage?.(o.imageId);
+      if (img && img.width > 0) {
+        const box = measureOverlay(ctx, o, W, H, getImage);
+        ctx.drawImage(img, box.cx - box.width / 2, box.cy - box.height / 2, box.width, box.height);
+      }
+    } else {
+      drawText(ctx, o, W, H);
     }
+  } catch (err) {
+    // Una capa que falla no debe impedir que se dibujen las demás ni el video.
+    console.warn('No se pudo dibujar una capa', err);
+  } finally {
     ctx.restore();
-    return;
   }
-
-  // El texto se dibuja una vez en una imagen aparte y se reutiliza en cada cuadro:
-  // dibujar texto con sombra o contorno en cada cuadro es lento (sobre todo en iPhone).
-  const bitmap = textBitmap(o, H);
-  ctx.drawImage(bitmap.canvas, o.x * W - bitmap.width / 2 - bitmap.margin, o.y * H - bitmap.height / 2 - bitmap.margin);
-  ctx.restore();
 }
 
-interface TextBitmap {
-  canvas: HTMLCanvasElement;
-  width: number; // tamaño de la caja del texto (sin margen)
-  height: number;
-  margin: number; // espacio extra para la sombra y el contorno
-}
-
-const textCache = new Map<string, TextBitmap>();
-const TEXT_CACHE_LIMIT = 24;
-
-/** Imagen del texto ya dibujado (con fondo, sombra o contorno), en caché por contenido y tamaño. */
-function textBitmap(o: TextOverlay, H: number): TextBitmap {
-  const key = [o.text, o.font, o.color, o.bold, o.outline, o.background, o.align, o.scale.toFixed(3), H].join('|');
-  const cached = textCache.get(key);
-  if (cached) {
-    // Se mueve al final: el caché descarta primero lo que hace más tiempo no se usa.
-    textCache.delete(key);
-    textCache.set(key, cached);
-    return cached;
-  }
-
-  const canvas = document.createElement('canvas');
-  const ctx = canvas.getContext('2d')!;
+/**
+ * Dibuja el texto directo en el lienzo, en cada cuadro. Se evita la sombra difuminada
+ * (shadowBlur), que es muy lenta en Safari: la sombra es una copia oscura desplazada.
+ * No se guarda en caché a propósito: en iPhone, con poca memoria, el sistema puede borrar el
+ * contenido de los lienzos que no están en pantalla y el texto aparecería en blanco.
+ */
+function drawText(
+  ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
+  o: TextOverlay,
+  W: number,
+  H: number,
+): void {
   const m = textMetrics(ctx, o, H);
-  const margin = Math.ceil(m.fontPx * 0.3);
-  canvas.width = Math.ceil(m.width + margin * 2);
-  canvas.height = Math.ceil(m.height + margin * 2);
-  ctx.font = fontString(o, m.fontPx); // cambiar el tamaño del canvas reinicia el estilo
+  const left = o.x * W - m.width / 2;
+  const top = o.y * H - m.height / 2;
 
-  const left = margin;
-  const top = margin;
   if (o.background) {
     ctx.fillStyle = contrastOf(o.color) === '#000' ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255,0.85)';
     ctx.beginPath();
     ctx.roundRect(left, top, m.width, m.height, m.fontPx * 0.25);
     ctx.fill();
   }
+
   ctx.textBaseline = 'middle';
   ctx.textAlign = o.align;
   const x = o.align === 'left' ? left + m.pad : o.align === 'right' ? left + m.width - m.pad : left + m.width / 2;
-  ctx.lineJoin = 'round';
-  ctx.lineWidth = m.fontPx * 0.14;
-  ctx.strokeStyle = contrastOf(o.color);
-  ctx.fillStyle = o.color;
-  if (!o.background && !o.outline) {
-    // Sombra suave para que el texto se lea sobre cualquier imagen
-    ctx.shadowColor = 'rgba(0,0,0,0.55)';
-    ctx.shadowBlur = m.fontPx * 0.15;
-    ctx.shadowOffsetY = m.fontPx * 0.04;
-  }
-  m.lines.forEach((line, i) => {
-    const y = top + m.pad + m.lineHeight * (i + 0.5);
-    if (o.outline) ctx.strokeText(line, x, y);
-    ctx.fillText(line, x, y);
-  });
+  const lineY = (i: number) => top + m.pad + m.lineHeight * (i + 0.5);
 
-  const bitmap = { canvas, width: m.width, height: m.height, margin };
-  textCache.set(key, bitmap);
-  if (textCache.size > TEXT_CACHE_LIMIT) {
-    const oldest = textCache.keys().next().value;
-    if (oldest !== undefined) {
-      const old = textCache.get(oldest)!;
-      old.canvas.width = old.canvas.height = 0; // libera la memoria del canvas en Safari
-      textCache.delete(oldest);
-    }
+  if (o.outline) {
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = m.fontPx * 0.14;
+    ctx.strokeStyle = contrastOf(o.color);
+    m.lines.forEach((line, i) => ctx.strokeText(line, x, lineY(i)));
+  } else if (!o.background) {
+    // Sombra simple para que el texto se lea sobre cualquier imagen
+    const offset = Math.max(1, m.fontPx * 0.05);
+    const alpha = ctx.globalAlpha;
+    ctx.globalAlpha = alpha * 0.55;
+    ctx.fillStyle = '#000';
+    m.lines.forEach((line, i) => ctx.fillText(line, x + offset * 0.5, lineY(i) + offset));
+    ctx.globalAlpha = alpha;
   }
-  return bitmap;
+  ctx.fillStyle = o.color;
+  m.lines.forEach((line, i) => ctx.fillText(line, x, lineY(i)));
 }
 
 /** Capas visibles en el instante t, en orden de dibujo (las últimas quedan encima). */

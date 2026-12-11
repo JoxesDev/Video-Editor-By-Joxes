@@ -185,7 +185,14 @@ export async function exportComposition(
   renderer.setResolution(width, height);
 
   const output = new Output({ format, target: new BufferTarget() });
-  const videoSource = new CanvasSource(canvas, { codec, bitrate: QUALITY_HIGH, keyFrameInterval: 1 });
+  const videoSource = new CanvasSource(canvas, {
+    codec,
+    bitrate: QUALITY_HIGH,
+    keyFrameInterval: 1,
+    // Modo "tiempo real": el codificador del teléfono no busca la compresión perfecta de cada
+    // cuadro y va bastante más rápido; con el bitrate fijo la calidad casi no cambia.
+    latencyMode: 'realtime',
+  });
   output.addVideoTrack(videoSource, { frameRate: fps });
 
   // Audio: solo si algún clip suena. AAC en MP4 (Opus como alternativa).
