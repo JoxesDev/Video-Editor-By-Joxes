@@ -10,6 +10,11 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
+## [1.0.0-alpha.1] - 2026-12-12
+
+### Cambiado
+- Primera versión del canal Alpha (rama `alpha`), camino a la 1.0.0-beta.1.
+
 ## [0.12.0-alpha.2] - 2026-12-12
 
 ### Agregado
