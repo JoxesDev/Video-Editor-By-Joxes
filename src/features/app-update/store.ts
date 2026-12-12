@@ -22,7 +22,7 @@ export const useUpdateStore = create<UpdateState>((set, get) => ({
     set({ status: 'checking' });
     try {
       // no-store + parámetro único: evita que el navegador o la PWA usen una copia vieja.
-      const res = await fetch(`/version.json?t=${Date.now()}`, { cache: 'no-store' });
+      const res = await fetch(`${import.meta.env.BASE_URL}version.json?t=${Date.now()}`, { cache: 'no-store' });
       if (!res.ok) throw new Error(`HTTP ${res.status}`); // en `npm run dev` no existe: normal
       const remote = (await res.json()) as BuildInfo;
       if (isDifferentBuild(remote, currentBuild)) {
