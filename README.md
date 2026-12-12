@@ -2,7 +2,7 @@
 
 Editor de video online de código abierto, estilo CapCut. Todo el procesamiento ocurre en el navegador: los videos nunca se suben a un servidor.
 
-**Estado:** alpha (v0.12.0-alpha.3) — editar (dividir, recortar, mover, duplicar, deshacer), texto e imágenes, filtros de color, velocidad, transiciones, subtítulos automáticos, pista de música, audio con volumen y exportar a MP4. Interfaz estilo editor móvil en el celular y de escritorio en el computador. Ver el [CHANGELOG](CHANGELOG.md).
+**Estado:** beta (v1.0.0-beta.1) — editar (dividir, recortar, mover, duplicar, deshacer), texto e imágenes, filtros de color, velocidad, transiciones, subtítulos automáticos, pista de música, audio con volumen y exportar a MP4. Interfaz estilo editor móvil en el celular y de escritorio en el computador. Ver el [CHANGELOG](CHANGELOG.md).
 
 ## Empezar
 
