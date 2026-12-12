@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { Music, Plus } from 'lucide-react';
+import { AUDIO_ACCEPT } from '@/shared/lib/media';
 import { FilePicker } from '@/shared/ui';
 import { formatTime } from '@/shared/lib/time';
 import { useProjectStore } from '@/features/project';
@@ -15,7 +16,7 @@ export function MediaLibrary() {
 
   return (
     <div className="media-library">
-      <FilePicker label="Importar video, imagen o audio" accept="video/*,image/*,audio/*" multiple onFiles={(f) => void importMedia(f)} />
+      <FilePicker label="Importar video, imagen o audio" accept={`video/*,image/*,${AUDIO_ACCEPT}`} multiple onFiles={(f) => void importMedia(f)} />
       {media.length === 0 && <p className="muted">Todavía no hay medios en el proyecto.</p>}
       <ul className="media-list">
         {media.map((m) => (

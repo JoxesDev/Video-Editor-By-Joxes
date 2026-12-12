@@ -95,6 +95,8 @@ interface ProjectState {
   duplicateAudio: (id: string) => void;
   moveAudio: (id: string, start: number) => void;
   splitAudioAt: (id: string, time: number) => void;
+  /** Pasa el sonido de un clip a la pista de audio y silencia el clip (un solo paso de deshacer). */
+  detachAudio: (clipId: string, audioMediaId: string, start: number) => void;
 
   /** Guarda un punto de deshacer antes de una edición continua (arrastrar, escribir, deslizar). */
   beginEdit: () => void;
@@ -303,6 +305,28 @@ export const useProjectStore = create<ProjectState>((set, get) => {
     },
 
     moveAudio: (id, start) => commit({ audioClips: mapAudio(id, (a) => ({ ...a, start: Math.max(0, start) })) }),
+
+    detachAudio: (clipId, audioMediaId, start) => {
+      const clip = get().clips.find((c) => c.id === clipId);
+      if (!clip) return;
+      const audio: AudioClip = {
+        id: createId(),
+        mediaId: audioMediaId,
+        start,
+        in: clip.in,
+        out: clip.out,
+        volume: clip.volume || 1,
+        fadeIn: 0,
+        fadeOut: 0,
+      };
+      commit(
+        {
+          clips: get().clips.map((c) => (c.id === clipId ? { ...c, volume: 0 } : c)),
+          audioClips: [...get().audioClips, audio],
+        },
+        only('audio', audio.id),
+      );
+    },
 
     splitAudioAt: (id, time) => {
       const a = get().audioClips.find((x) => x.id === id);

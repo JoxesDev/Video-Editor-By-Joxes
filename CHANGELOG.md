@@ -10,6 +10,14 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
+## [0.12.0-alpha.1] - 2026-12-12
+
+### Corregido
+- iPhone: el botón "Audio" mostraba Fotos y Cámara, y en Archivos los audios salían bloqueados. Ahora pide solo audio, con cada formato indicado (MP3, M4A, AAC, WAV, OGG, Opus, FLAC), para que iOS los deje elegir.
+
+### Agregado
+- "Extraer audio" (en Volumen del clip, y en el inspector de escritorio): pasa el sonido del clip a la pista de audio y deja el clip en silencio, para moverlo, recortarlo o ponerle fundidos por separado.
+
 ## [0.12.0-alpha.0] - 2026-12-12
 
 ### Agregado

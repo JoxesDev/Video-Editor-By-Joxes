@@ -28,7 +28,8 @@ import { usePlaybackStore } from '@/features/preview';
 import { useImportMedia } from '@/features/media-library';
 import { FilterControl, SpeedControl, TransitionControl } from '@/features/effects';
 import { useToolView, type ClipToolView } from '../store';
-import { AudioControls } from '@/features/audio-track';
+import { AUDIO_ACCEPT } from '@/shared/lib/media';
+import { AudioControls, extractAudio } from '@/features/audio-track';
 
 interface ActionPanelProps {
   onOpenLibrary: () => void;
@@ -52,8 +53,9 @@ export function ActionPanel({ onOpenLibrary, onOpenExport, onOpenSubtitles, onEd
   const importMedia = useImportMedia();
   const openPicker = useFilePicker(importMedia);
   const openImagePicker = useFilePicker(importMedia, 'image/*');
-  // Música, efectos o el sonido de un video (se usa solo su audio).
-  const openAudioPicker = useFilePicker((files) => void importMedia(files, { asAudio: true }), 'audio/*,video/*');
+  // Solo audio: si se aceptan videos, iOS muestra fotos/cámara en vez de los archivos de música.
+  // (El sonido de un video se saca con "Extraer audio" en el clip.)
+  const openAudioPicker = useFilePicker((files) => void importMedia(files, { asAudio: true }), AUDIO_ACCEPT);
 
   const addText = () => {
     const id = useProjectStore.getState().addTextOverlay(usePlaybackStore.getState().currentTime);
@@ -320,6 +322,10 @@ function VolumeTool({ clipId, onBack }: { clipId: string; onBack: () => void }) 
             <button className="tool" disabled={clip.volume === 1} onClick={() => set(1)}>
               <span className="volume-tool__reset">100%</span>
               <span>Original</span>
+            </button>
+            <button className="tool" onClick={() => void extractAudio(clipId)}>
+              <AudioLines size={20} />
+              <span>Extraer audio</span>
             </button>
           </div>
         </>

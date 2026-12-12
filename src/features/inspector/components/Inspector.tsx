@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { AudioControls } from '@/features/audio-track';
+import { AudioControls, extractAudio } from '@/features/audio-track';
 import { FilterControl, SpeedControl, TransitionControl } from '@/features/effects';
 import { Copy, MousePointerClick, Scissors, Trash2, Volume2, VolumeX } from 'lucide-react';
 import { Button } from '@/shared/ui';
@@ -164,6 +164,9 @@ function ClipProperties({ clipId }: { clipId: string }) {
               Volver al volumen original
             </button>
           )}
+          <button className="chip" onClick={() => void extractAudio(clipId)}>
+            Extraer audio a la pista de audio
+          </button>
         </>
       ) : (
         <p className="muted">Este clip no tiene audio.</p>
