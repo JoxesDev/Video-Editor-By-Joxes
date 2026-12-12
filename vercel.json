@@ -3,35 +3,76 @@
   "redirects": [
     {
       "source": "/",
-      "has": [{ "type": "host", "value": "video-editor-by-joxes-alpha.vercel.app" }],
+      "has": [
+        {
+          "type": "host",
+          "value": "video-editor-by-joxes-alpha.vercel.app"
+        }
+      ],
       "destination": "https://joxes-editor.vercel.app/alpha/",
       "permanent": false
     },
-    { "source": "/", "destination": "https://joxes-editor.vercel.app/beta/", "permanent": false }
+    {
+      "source": "/",
+      "destination": "https://joxes-editor.vercel.app/beta/",
+      "permanent": false
+    }
   ],
   "headers": [
     {
       "source": "/(.*)",
       "headers": [
-        { "key": "Cross-Origin-Opener-Policy", "value": "same-origin" },
-        { "key": "Cross-Origin-Embedder-Policy", "value": "require-corp" }
+        {
+          "key": "Cross-Origin-Opener-Policy",
+          "value": "same-origin"
+        },
+        {
+          "key": "Cross-Origin-Embedder-Policy",
+          "value": "require-corp"
+        }
       ]
     },
     {
       "source": "/(alpha|beta)/version.json",
-      "headers": [{ "key": "Cache-Control", "value": "no-store" }]
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        }
+      ]
     },
     {
       "source": "/(alpha|beta)/",
-      "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        }
+      ]
     },
     {
       "source": "/(alpha|beta)/index.html",
-      "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        }
+      ]
     },
     {
       "source": "/(alpha|beta)/manifest.webmanifest",
-      "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        }
+      ]
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/(alpha|beta)",
+      "destination": "/$1/index.html"
     }
   ]
 }

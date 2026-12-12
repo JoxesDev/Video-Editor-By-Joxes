@@ -1,19 +1,51 @@
 {
   "redirects": [
-    { "source": "/", "destination": "/beta/", "permanent": false },
-    { "source": "/beta", "destination": "/beta/", "permanent": false },
-    { "source": "/alpha", "destination": "/alpha/", "permanent": false }
+    {
+      "source": "/",
+      "destination": "/beta/",
+      "permanent": false
+    },
+    {
+      "source": "/beta",
+      "destination": "/beta/",
+      "permanent": false
+    },
+    {
+      "source": "/alpha",
+      "destination": "/alpha/",
+      "permanent": false
+    }
   ],
   "rewrites": [
-    { "source": "/beta/:path*", "destination": "https://video-editor-by-joxes.vercel.app/beta/:path*" },
-    { "source": "/alpha/:path*", "destination": "https://video-editor-by-joxes-alpha.vercel.app/alpha/:path*" }
+    {
+      "source": "/beta/",
+      "destination": "https://video-editor-by-joxes.vercel.app/beta/index.html"
+    },
+    {
+      "source": "/alpha/",
+      "destination": "https://video-editor-by-joxes-alpha.vercel.app/alpha/index.html"
+    },
+    {
+      "source": "/beta/:path+",
+      "destination": "https://video-editor-by-joxes.vercel.app/beta/:path+"
+    },
+    {
+      "source": "/alpha/:path+",
+      "destination": "https://video-editor-by-joxes-alpha.vercel.app/alpha/:path+"
+    }
   ],
   "headers": [
     {
       "source": "/(.*)",
       "headers": [
-        { "key": "Cross-Origin-Opener-Policy", "value": "same-origin" },
-        { "key": "Cross-Origin-Embedder-Policy", "value": "require-corp" }
+        {
+          "key": "Cross-Origin-Opener-Policy",
+          "value": "same-origin"
+        },
+        {
+          "key": "Cross-Origin-Embedder-Policy",
+          "value": "require-corp"
+        }
       ]
     }
   ]
