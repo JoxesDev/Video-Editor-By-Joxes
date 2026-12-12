@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { Plus } from 'lucide-react';
+import { Music, Plus } from 'lucide-react';
 import { FilePicker } from '@/shared/ui';
 import { formatTime } from '@/shared/lib/time';
 import { useProjectStore } from '@/features/project';
@@ -15,7 +15,7 @@ export function MediaLibrary() {
 
   return (
     <div className="media-library">
-      <FilePicker label="Importar video o imagen" accept="video/*,image/*" multiple onFiles={importMedia} />
+      <FilePicker label="Importar video, imagen o audio" accept="video/*,image/*,audio/*" multiple onFiles={(f) => void importMedia(f)} />
       {media.length === 0 && <p className="muted">Todavía no hay medios en el proyecto.</p>}
       <ul className="media-list">
         {media.map((m) => (
@@ -24,11 +24,18 @@ export function MediaLibrary() {
               className="media-item"
               disabled={m.status !== 'ready'}
               title="Agregar a la línea de tiempo"
-              onClick={() =>
-                m.kind === 'image' ? addImageOverlay(m.id, usePlaybackStore.getState().currentTime) : addClip(m.id)
-              }
+              onClick={() => {
+                const now = usePlaybackStore.getState().currentTime;
+                if (m.kind === 'image') addImageOverlay(m.id, now);
+                else if (m.kind === 'audio') useProjectStore.getState().addAudioClip(m.id, now);
+                else addClip(m.id);
+              }}
             >
-              {m.thumbnail ? (
+              {m.kind === 'audio' ? (
+                <span className="media-item__thumb media-item__thumb--audio">
+                  <Music size={22} />
+                </span>
+              ) : m.thumbnail ? (
                 <img className="media-item__thumb" src={m.thumbnail} alt="" />
               ) : (
                 <span className="media-item__thumb" />
@@ -38,6 +45,7 @@ export function MediaLibrary() {
                 <span className="media-item__meta">
                   {m.status === 'loading' && 'Leyendo…'}
                   {m.status === 'ready' && m.kind === 'image' && m.image && `Imagen · ${m.image.width}×${m.image.height}`}
+                  {m.status === 'ready' && m.audio && `Audio · ${formatTime(m.audio.duration)} · ${m.audio.codec}`}
                   {m.status === 'ready' &&
                     m.info &&
                     `${formatTime(m.info.duration)} · ${m.info.codec}${m.info.hasAudio ? '' : ' · sin audio'}`}

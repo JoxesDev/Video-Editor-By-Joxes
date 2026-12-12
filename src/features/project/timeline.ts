@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Lógica pura de la pista principal (sin React ni estado): fácil de probar.
+import { audioEnd, type AudioClip } from './audio';
 import { MIN_TRANSITION, type Composition, type FilterSettings, type Transition } from '@/engine';
 import { overlayEnd, type Overlay } from './overlays';
 
@@ -127,7 +128,7 @@ export function trimClip(
 }
 
 /** Convierte los clips del proyecto en la composición que entienden el reproductor y el exportador. */
-export function buildComposition(clips: Clip[], overlays: Overlay[] = []): Composition {
+export function buildComposition(clips: Clip[], overlays: Overlay[] = [], audioClips: AudioClip[] = []): Composition {
   const placed = layoutClips(clips);
   const videoEnd = placed.at(-1)?.end ?? 0;
   return {
@@ -143,12 +144,22 @@ export function buildComposition(clips: Clip[], overlays: Overlay[] = []): Compo
       filter: c.filter ?? null,
       transition: c.transitionDuration > 0 ? { type: c.transition!.type, duration: c.transitionDuration } : null,
     })),
-    // Si una capa termina después del último clip, el video dura hasta ahí (con fondo negro).
-    duration: Math.max(videoEnd, ...overlays.map(overlayEnd)),
+    audio: audioClips.map((a) => ({
+      id: a.id,
+      sourceId: a.mediaId,
+      start: a.start,
+      in: a.in,
+      out: a.out,
+      volume: a.volume,
+      fadeIn: a.fadeIn,
+      fadeOut: a.fadeOut,
+    })),
+    // Si una capa o un audio termina después del último clip, el video dura hasta ahí (fondo negro).
+    duration: Math.max(videoEnd, ...overlays.map(overlayEnd), ...audioClips.map(audioEnd)),
   };
 }
 
-/** Duración total del proyecto (clips y capas). */
-export function projectDuration(clips: Clip[], overlays: Overlay[]): number {
-  return Math.max(totalDuration(clips), ...overlays.map(overlayEnd), 0);
+/** Duración total del proyecto (clips, capas y audio). */
+export function projectDuration(clips: Clip[], overlays: Overlay[], audioClips: AudioClip[] = []): number {
+  return Math.max(totalDuration(clips), ...overlays.map(overlayEnd), ...audioClips.map(audioEnd), 0);
 }

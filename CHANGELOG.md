@@ -10,6 +10,14 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
+## [0.12.0-alpha.0] - 2026-12-12
+
+### Agregado
+- Pista de audio: importar música, efectos o voz (MP3, M4A/AAC, WAV, OGG, FLAC…) desde "Audio" en la rueda, la biblioteca de medios o arrastrando el archivo. También se puede elegir un video para usar solo su sonido.
+- Los audios van en su propia pista bajo el video, con forma de onda; se mueven manteniendo presionado (o arrastrando en escritorio), se recortan con las manijas y se pueden dividir, duplicar y eliminar.
+- Volumen (0–200 %) y fundidos de entrada y salida por cada audio. Si la música es más larga que el video, se corta donde termina el video (se puede alargar).
+- La música se mezcla con el sonido de los clips al reproducir y al exportar. Atajos de escritorio (Ctrl+B, Ctrl+D, Supr) también para el audio seleccionado.
+
 ## [0.11.0-alpha.2] - 2026-12-12
 
 ### Agregado

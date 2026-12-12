@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import { AudioControls } from '@/features/audio-track';
 import { FilterControl, SpeedControl, TransitionControl } from '@/features/effects';
 import { Copy, MousePointerClick, Scissors, Trash2, Volume2, VolumeX } from 'lucide-react';
 import { Button } from '@/shared/ui';
@@ -16,10 +17,13 @@ interface InspectorProps {
 export function Inspector({ focusKey = 0 }: InspectorProps) {
   const selectedId = useProjectStore((s) => s.selectedClipId);
   const selectedOverlayId = useProjectStore((s) => s.selectedOverlayId);
+  const selectedAudioId = useProjectStore((s) => s.selectedAudioId);
   return (
     <div className="inspector">
       <h2 className="panel-title">Propiedades</h2>
-      {selectedOverlayId ? (
+      {selectedAudioId ? (
+        <AudioProperties audioId={selectedAudioId} />
+      ) : selectedOverlayId ? (
         <OverlayProperties key={`${selectedOverlayId}-${focusKey}`} overlayId={selectedOverlayId} autoFocus={focusKey > 0} />
       ) : selectedId ? (
         <ClipProperties clipId={selectedId} />
@@ -165,6 +169,35 @@ function ClipProperties({ clipId }: { clipId: string }) {
         <p className="muted">Este clip no tiene audio.</p>
       )}
 
+    </div>
+  );
+}
+
+function AudioProperties({ audioId }: { audioId: string }) {
+  const a = useProjectStore((s) => s.audioClips.find((x) => x.id === audioId));
+  const name = useProjectStore((s) => s.media.find((m) => m.id === a?.mediaId)?.name);
+  const currentTime = usePlaybackStore((s) => s.currentTime);
+  if (!a) return null;
+  const { splitAudioAt, duplicateAudio, deleteAudio } = useProjectStore.getState();
+  return (
+    <div className="inspector__body">
+      <h3 className="inspector__section">Audio</h3>
+      <Row label="Archivo" value={name ?? '—'} />
+      <Row label="Empieza" value={`${a.start.toFixed(2)} s`} />
+      <Row label="Duración" value={`${(a.out - a.in).toFixed(2)} s`} />
+      <h3 className="inspector__section">Volumen y fundidos</h3>
+      <AudioControls audioId={audioId} />
+      <div className="inspector__actions">
+        <button className="chip" onClick={() => splitAudioAt(audioId, currentTime)}>
+          Dividir en el cursor
+        </button>
+        <button className="chip" onClick={() => duplicateAudio(audioId)}>
+          Duplicar
+        </button>
+        <button className="chip" onClick={() => deleteAudio(audioId)}>
+          Eliminar
+        </button>
+      </div>
     </div>
   );
 }

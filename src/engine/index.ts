@@ -46,3 +46,5 @@ export {
   type TransitionType,
 } from './render/transitions';
 export { mixAudio } from './export/exportComposition';
+export { AudioSource, type AudioInfo } from './decode/AudioSource';
+export type { CompositionAudio, AudioProvider, AudioResolver } from './playback/TimelinePlayer';

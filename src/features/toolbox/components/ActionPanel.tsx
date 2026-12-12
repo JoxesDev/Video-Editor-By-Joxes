@@ -28,6 +28,7 @@ import { usePlaybackStore } from '@/features/preview';
 import { useImportMedia } from '@/features/media-library';
 import { FilterControl, SpeedControl, TransitionControl } from '@/features/effects';
 import { useToolView, type ClipToolView } from '../store';
+import { AudioControls } from '@/features/audio-track';
 
 interface ActionPanelProps {
   onOpenLibrary: () => void;
@@ -44,19 +45,20 @@ interface ActionPanelProps {
 export function ActionPanel({ onOpenLibrary, onOpenExport, onOpenSubtitles, onEditOverlay }: ActionPanelProps) {
   const selectedId = useProjectStore((s) => s.selectedClipId);
   const selectedOverlayId = useProjectStore((s) => s.selectedOverlayId);
+  const selectedAudioId = useProjectStore((s) => s.selectedAudioId);
   const player = usePlaybackStore((s) => s.player);
   const playing = usePlaybackStore((s) => s.playing);
-  const isEmpty = useProjectStore((s) => s.clips.length === 0 && s.overlays.length === 0);
+  const isEmpty = useProjectStore((s) => s.clips.length === 0 && s.overlays.length === 0 && s.audioClips.length === 0);
   const importMedia = useImportMedia();
   const openPicker = useFilePicker(importMedia);
   const openImagePicker = useFilePicker(importMedia, 'image/*');
+  // Música, efectos o el sonido de un video (se usa solo su audio).
+  const openAudioPicker = useFilePicker((files) => void importMedia(files, { asAudio: true }), 'audio/*,video/*');
 
   const addText = () => {
     const id = useProjectStore.getState().addTextOverlay(usePlaybackStore.getState().currentTime);
     onEditOverlay(id);
   };
-
-  const soon = (what: string) => () => toast(`${what}: próximamente`);
 
   return (
     <div className="action-panel">
@@ -72,13 +74,15 @@ export function ActionPanel({ onOpenLibrary, onOpenExport, onOpenSubtitles, onEd
       <div className="action-panel__body">
         {selectedOverlayId ? (
           <OverlayTools overlayId={selectedOverlayId} onEdit={() => onEditOverlay(selectedOverlayId)} />
+        ) : selectedAudioId ? (
+          <AudioTools audioId={selectedAudioId} />
         ) : selectedId ? (
           <ClipTools clipId={selectedId} />
         ) : (
           <RadialMenu
             top={{ label: 'Medios', icon: <Film size={30} />, onClick: onOpenLibrary }}
             left={{ label: 'Capa', icon: <Layers size={30} />, onClick: openImagePicker }}
-            right={{ label: 'Audio', icon: <AudioLines size={30} />, soon: true, onClick: soon('Música y sonidos') }}
+            right={{ label: 'Audio', icon: <AudioLines size={30} />, onClick: openAudioPicker }}
             bottom={{ label: 'Texto', icon: <Type size={30} />, onClick: addText }}
             center={{ label: 'Agregar video', icon: <Plus size={44} strokeWidth={2.5} />, onClick: openPicker }}
           />
@@ -212,6 +216,51 @@ function ClipTools({ clipId }: { clipId: string }) {
         </button>
       </div>
       <p className="clip-tools__hint">Arrastra los bordes celestes para recortar</p>
+    </div>
+  );
+}
+
+/** Herramientas de un clip de la pista de audio. */
+function AudioTools({ audioId }: { audioId: string }) {
+  const toolView = useToolView();
+  const view = toolView.clipId === audioId ? toolView.view : 'main';
+  const a = useProjectStore((s) => s.audioClips.find((x) => x.id === audioId));
+  const currentTime = usePlaybackStore((s) => s.currentTime);
+  const { splitAudioAt, duplicateAudio, deleteAudio } = useProjectStore.getState();
+  if (!a) return null;
+  const canSplit = currentTime > a.start + 0.2 && currentTime < a.start + (a.out - a.in) - 0.2;
+
+  if (view === 'volume')
+    return (
+      <SubTool title="Volumen y fundidos" onBack={() => toolView.open('main', audioId)}>
+        <AudioControls audioId={audioId} />
+      </SubTool>
+    );
+
+  return (
+    <div className="clip-tools">
+      <p className="clip-tools__title">Audio</p>
+      <div className="clip-tools__grid clip-tools__grid--3">
+        <button className="tool" disabled={!canSplit} onClick={() => splitAudioAt(audioId, currentTime)}>
+          <Scissors size={26} />
+          <span>Dividir</span>
+        </button>
+        <button className="tool" onClick={() => toolView.open('volume', audioId)}>
+          <Volume2 size={26} />
+          <span className="tool__text">
+            <span>Volumen</span>
+            <small className="tool__value">{Math.round(a.volume * 100)}%</small>
+          </span>
+        </button>
+        <button className="tool" onClick={() => duplicateAudio(audioId)}>
+          <Copy size={26} />
+          <span>Duplicar</span>
+        </button>
+        <button className="tool tool--danger" onClick={() => deleteAudio(audioId)}>
+          <Trash2 size={26} />
+          <span>Eliminar</span>
+        </button>
+      </div>
     </div>
   );
 }

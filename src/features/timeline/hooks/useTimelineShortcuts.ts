@@ -24,7 +24,8 @@ export function useTimelineShortcuts() {
         project.redo();
       } else if (mod && key === 'd') {
         e.preventDefault();
-        if (project.selectedOverlayId) project.duplicateOverlay(project.selectedOverlayId);
+        if (project.selectedAudioId) project.duplicateAudio(project.selectedAudioId);
+        else if (project.selectedOverlayId) project.duplicateOverlay(project.selectedOverlayId);
         else if (project.selectedClipId) project.duplicateClip(project.selectedClipId);
       } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
         e.preventDefault();
@@ -37,7 +38,12 @@ export function useTimelineShortcuts() {
         void player?.seek(e.key === 'Home' ? 0 : duration);
       } else if (mod && key === 'b') {
         e.preventDefault();
-        project.splitAt(usePlaybackStore.getState().currentTime);
+        const t = usePlaybackStore.getState().currentTime;
+        if (project.selectedAudioId) project.splitAudioAt(project.selectedAudioId, t);
+        else project.splitAt(t);
+      } else if ((e.key === 'Delete' || e.key === 'Backspace') && project.selectedAudioId) {
+        e.preventDefault();
+        project.deleteAudio(project.selectedAudioId);
       } else if ((e.key === 'Delete' || e.key === 'Backspace') && project.selectedOverlayId) {
         e.preventDefault();
         project.deleteOverlay(project.selectedOverlayId);
@@ -47,6 +53,7 @@ export function useTimelineShortcuts() {
       } else if (e.key === 'Escape') {
         project.selectClip(null);
         project.selectOverlay(null);
+        project.selectAudio(null);
       }
     };
     window.addEventListener('keydown', onKey);

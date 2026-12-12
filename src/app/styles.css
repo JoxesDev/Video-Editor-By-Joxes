@@ -1069,3 +1069,39 @@ a { color: var(--accent); }
   .install__steps { display: grid; grid-template-columns: repeat(3, 1fr); }
   .install__step { flex-direction: column; text-align: center; font-size: 13px; }
 }
+
+/* Pista de audio (música, efectos) */
+.audio-lanes { position: relative; flex-shrink: 0; margin-top: 4px; }
+.audio-bar {
+  position: absolute;
+  overflow: hidden;
+  border: 1.5px solid transparent;
+  border-radius: 5px;
+  background: #1f6f4a;
+  color: #fff;
+  font-size: 11px;
+  cursor: pointer;
+  touch-action: none;
+}
+.audio-bar.is-selected { border-color: var(--accent); }
+.audio-bar.is-dragging { opacity: 0.8; z-index: 5; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5); }
+.audio-bar.is-muted { background: #2f3a35; }
+.audio-bar__wave { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.audio-bar__label {
+  position: absolute;
+  left: 6px;
+  top: 2px;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  max-width: calc(100% - 12px);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+  pointer-events: none;
+}
+.audio-bar .overlay-bar__handle { z-index: 2; }
+.media-item__thumb--audio { display: grid; place-items: center; background: #1f6f4a; color: #fff; }
+.audio-controls { font-size: 13px; }
+.audio-bar.is-selected .audio-bar__label { left: 16px; }

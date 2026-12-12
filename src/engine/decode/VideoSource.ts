@@ -114,23 +114,31 @@ export class VideoSource {
    * Devuelve null si el archivo no tiene audio.
    */
   async waveform(perSecond = WAVEFORM_RATE): Promise<Float32Array | null> {
-    if (!this.audio) return null;
-    const peaks = new Float32Array(Math.ceil(this.info.duration * perSecond));
-    for await (const { buffer, timestamp } of this.audio.buffers()) {
-      const data = buffer.getChannelData(0);
-      const rate = buffer.sampleRate;
-      // Se mira 1 de cada 32 muestras: suficiente para dibujar y mucho más rápido.
-      for (let i = 0; i < data.length; i += 32) {
-        const index = Math.floor((timestamp + i / rate) * perSecond);
-        if (index < 0 || index >= peaks.length) continue;
-        const v = Math.abs(data[i]);
-        if (v > peaks[index]) peaks[index] = v;
-      }
-    }
-    return peaks;
+    return this.audio ? computeWaveform(this.audio, this.info.duration, perSecond) : null;
   }
 
   dispose(): void {
     this.input.dispose();
   }
+}
+
+/** Picos de volumen (`perSecond` por segundo) para dibujar la forma de onda. */
+export async function computeWaveform(
+  sink: AudioBufferSink,
+  duration: number,
+  perSecond = WAVEFORM_RATE,
+): Promise<Float32Array> {
+  const peaks = new Float32Array(Math.ceil(duration * perSecond));
+  for await (const { buffer, timestamp } of sink.buffers()) {
+    const data = buffer.getChannelData(0);
+    const rate = buffer.sampleRate;
+    // Se mira 1 de cada 32 muestras: suficiente para dibujar y mucho más rápido.
+    for (let i = 0; i < data.length; i += 32) {
+      const index = Math.floor((timestamp + i / rate) * perSecond);
+      if (index < 0 || index >= peaks.length) continue;
+      const v = Math.abs(data[i]);
+      if (v > peaks[index]) peaks[index] = v;
+    }
+  }
+  return peaks;
 }

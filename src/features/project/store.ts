@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { create } from 'zustand';
-import type { VideoInfo } from '@/engine';
+import type { AudioInfo, VideoInfo } from '@/engine';
 import { createId } from '@/shared/lib/time';
 import {
   MAX_VOLUME,
@@ -8,19 +8,22 @@ import {
   layoutClips,
   moveClip,
   splitClip,
+  totalDuration,
   trimClip,
   type Clip,
 } from './timeline';
 import { MIN_OVERLAY, newImageOverlay, newTextOverlay, type Overlay } from './overlays';
+import { MIN_AUDIO, audioDuration, type AudioClip } from './audio';
 
 export interface MediaItem {
   id: string;
   name: string;
   file: File;
-  kind: 'video' | 'image';
+  kind: 'video' | 'image' | 'audio';
   status: 'loading' | 'ready' | 'unsupported';
   info?: VideoInfo; // videos
   image?: { width: number; height: number }; // imágenes
+  audio?: AudioInfo; // archivos de audio
   thumbnail?: string;
   /** Picos de audio (WAVEFORM_RATE por segundo); se calcula cuando se necesita mostrarla. */
   waveform?: Float32Array;
@@ -33,6 +36,7 @@ export interface MediaItem {
 interface Snapshot {
   clips: Clip[];
   overlays: Overlay[];
+  audioClips: AudioClip[];
 }
 
 const HISTORY_LIMIT = 100;
@@ -45,9 +49,11 @@ interface ProjectState {
   media: MediaItem[];
   clips: Clip[];
   overlays: Overlay[];
-  /** Se selecciona un clip o una capa, nunca los dos a la vez. */
+  audioClips: AudioClip[];
+  /** Se selecciona un clip, una capa o un audio: uno solo a la vez. */
   selectedClipId: string | null;
   selectedOverlayId: string | null;
+  selectedAudioId: string | null;
   past: Snapshot[];
   future: Snapshot[];
 
@@ -80,6 +86,16 @@ interface ProjectState {
   moveOverlay: (id: string, start: number) => void;
   trimOverlayLive: (id: string, range: { start: number; duration: number }) => void;
 
+  // Pista de audio
+  addAudioClip: (mediaId: string, start: number) => void;
+  selectAudio: (id: string | null) => void;
+  /** Cambio en vivo (volumen, fundidos, recortar): sin historial; llamar antes a beginEdit. */
+  updateAudioLive: (id: string, patch: Partial<AudioClip>) => void;
+  deleteAudio: (id: string) => void;
+  duplicateAudio: (id: string) => void;
+  moveAudio: (id: string, start: number) => void;
+  splitAudioAt: (id: string, time: number) => void;
+
   /** Guarda un punto de deshacer antes de una edición continua (arrastrar, escribir, deslizar). */
   beginEdit: () => void;
   undo: () => void;
@@ -87,7 +103,7 @@ interface ProjectState {
 }
 
 export const useProjectStore = create<ProjectState>((set, get) => {
-  const snapshot = (s: ProjectState): Snapshot => ({ clips: s.clips, overlays: s.overlays });
+  const snapshot = (s: ProjectState): Snapshot => ({ clips: s.clips, overlays: s.overlays, audioClips: s.audioClips });
 
   /** Aplica un cambio guardando el estado anterior en el historial. */
   const commit = (change: Partial<Snapshot>, patch: Partial<ProjectState> = {}) =>
@@ -103,9 +119,25 @@ export const useProjectStore = create<ProjectState>((set, get) => {
   const restore = (snap: Snapshot, s: ProjectState) => ({
     clips: snap.clips,
     overlays: snap.overlays,
+    audioClips: snap.audioClips,
     selectedClipId: keep(snap.clips, s.selectedClipId),
     selectedOverlayId: keep(snap.overlays, s.selectedOverlayId),
+    selectedAudioId: keep(snap.audioClips, s.selectedAudioId),
   });
+
+  const mapAudio = (id: string, fn: (a: AudioClip) => AudioClip) =>
+    get().audioClips.map((a) => (a.id === id ? fn(a) : a));
+  /** Al seleccionar algo, se deselecciona lo demás. */
+  const only = (kind: 'clip' | 'overlay' | 'audio', id: string | null) =>
+    id
+      ? {
+          selectedClipId: kind === 'clip' ? id : null,
+          selectedOverlayId: kind === 'overlay' ? id : null,
+          selectedAudioId: kind === 'audio' ? id : null,
+        }
+      : {
+          [kind === 'clip' ? 'selectedClipId' : kind === 'overlay' ? 'selectedOverlayId' : 'selectedAudioId']: null,
+        };
 
   const mapOverlay = (id: string, fn: (o: Overlay) => Overlay) =>
     get().overlays.map((o) => (o.id === id ? fn(o) : o));
@@ -114,8 +146,10 @@ export const useProjectStore = create<ProjectState>((set, get) => {
     media: [],
     clips: [],
     overlays: [],
+    audioClips: [],
     selectedClipId: null,
     selectedOverlayId: null,
+    selectedAudioId: null,
     past: [],
     future: [],
 
@@ -135,7 +169,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       commit({ clips: [...get().clips, clip] });
     },
 
-    selectClip: (id) => set({ selectedClipId: id, selectedOverlayId: id ? null : get().selectedOverlayId }),
+    selectClip: (id) => set(only('clip', id)),
 
     splitAt: (time) => {
       const { clips, selectedClipId } = get();
@@ -199,7 +233,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       return overlay.id;
     },
 
-    selectOverlay: (id) => set({ selectedOverlayId: id, selectedClipId: id ? null : get().selectedClipId }),
+    selectOverlay: (id) => set(only('overlay', id)),
 
     updateOverlayLive: (id, patch) => set({ overlays: mapOverlay(id, (o) => ({ ...o, ...patch }) as Overlay) }),
 
@@ -229,6 +263,59 @@ export const useProjectStore = create<ProjectState>((set, get) => {
           return { ...o, start, duration: Math.max(MIN_OVERLAY, range.duration - (start - range.start)) };
         }),
       }),
+
+    // ── Pista de audio ─────────────────────────────────────────────────────
+    addAudioClip: (mediaId, start) => {
+      const media = get().media.find((m) => m.id === mediaId);
+      if (!media?.audio) return;
+      let out = media.audio.duration;
+      // Si hay video y la música es más larga, se corta donde termina el video (se puede alargar).
+      const videoEnd = totalDuration(get().clips);
+      if (videoEnd > start + 1 && start + out > videoEnd) out = videoEnd - start;
+      const clip: AudioClip = { id: createId(), mediaId, start, in: 0, out, volume: 1, fadeIn: 0, fadeOut: 0 };
+      commit({ audioClips: [...get().audioClips, clip] }, only('audio', clip.id));
+    },
+
+    selectAudio: (id) => set(only('audio', id)),
+
+    updateAudioLive: (id, patch) =>
+      set({
+        audioClips: mapAudio(id, (a) => {
+          const media = get().media.find((m) => m.id === a.mediaId);
+          const max = media?.audio?.duration ?? Infinity;
+          const next = { ...a, ...patch };
+          // Recorte dentro del archivo y con un largo mínimo
+          next.in = Math.max(0, Math.min(next.in, max - MIN_AUDIO));
+          next.out = Math.min(max, Math.max(next.out, next.in + MIN_AUDIO));
+          next.start = Math.max(0, next.start);
+          return next;
+        }),
+      }),
+
+    deleteAudio: (id) =>
+      commit({ audioClips: get().audioClips.filter((a) => a.id !== id) }, { selectedAudioId: null }),
+
+    duplicateAudio: (id) => {
+      const source = get().audioClips.find((a) => a.id === id);
+      if (!source) return;
+      const copy: AudioClip = { ...source, id: createId(), start: source.start + audioDuration(source) };
+      commit({ audioClips: [...get().audioClips, copy] }, only('audio', copy.id));
+    },
+
+    moveAudio: (id, start) => commit({ audioClips: mapAudio(id, (a) => ({ ...a, start: Math.max(0, start) })) }),
+
+    splitAudioAt: (id, time) => {
+      const a = get().audioClips.find((x) => x.id === id);
+      if (!a) return;
+      const cut = a.in + (time - a.start);
+      if (cut - a.in < MIN_AUDIO || a.out - cut < MIN_AUDIO) return;
+      const left: AudioClip = { ...a, out: cut, fadeOut: 0 };
+      const right: AudioClip = { ...a, id: createId(), start: time, in: cut, fadeIn: 0 };
+      commit(
+        { audioClips: get().audioClips.flatMap((x) => (x.id === id ? [left, right] : [x])) },
+        only('audio', right.id),
+      );
+    },
 
     // ── Historial ──────────────────────────────────────────────────────────
     beginEdit: () => set((s) => ({ past: [...s.past, snapshot(s)].slice(-HISTORY_LIMIT), future: [] })),

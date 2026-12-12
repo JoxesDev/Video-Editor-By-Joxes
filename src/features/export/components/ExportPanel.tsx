@@ -12,7 +12,7 @@ const formatSize = (bytes: number) =>
 /** Contenido de la hoja Exportar: opciones, progreso y resultado. */
 export function ExportPanel() {
   const state = useExportStore();
-  const duration = useProjectStore((s) => projectDuration(s.clips, s.overlays));
+  const duration = useProjectStore((s) => projectDuration(s.clips, s.overlays, s.audioClips));
   const clips = useProjectStore((s) => s.clips);
   const media = useProjectStore((s) => s.media);
   const sources = media.filter((m) => m.info && clips.some((c) => c.mediaId === m.id)).map((m) => m.info!);

@@ -10,6 +10,7 @@ import { usePlaybackStore } from '@/features/preview';
 import { useTimelineShortcuts } from '../hooks/useTimelineShortcuts';
 import { useTimelineGestures } from '../hooks/useTimelineGestures';
 import { ClipView } from './ClipView';
+import { AudioLanes } from '@/features/audio-track';
 import { Blend } from 'lucide-react';
 import { useToolView } from '@/features/toolbox/store';
 import { TimeRuler } from './TimeRuler';
@@ -56,7 +57,8 @@ export function Timeline({ variant = 'mobile', onAddText, onAddImage }: Timeline
   const openPicker = useFilePicker(importMedia);
 
   const placed = useMemo(() => layoutClips(clips), [clips]);
-  const duration = projectDuration(clips, overlays);
+  const audioTrack = useProjectStore((s) => s.audioClips);
+  const duration = projectDuration(clips, overlays, audioTrack);
   const laneCount = Math.max(overlayLanes(overlays).count, desktop ? 1 : 0);
   const mediaById = useMemo(() => new Map(media.map((m) => [m.id, m])), [media]);
 
@@ -127,6 +129,13 @@ export function Timeline({ variant = 'mobile', onAddText, onAddImage }: Timeline
     },
     onDrop: (target, clientX, offsetPx) => {
       const project = useProjectStore.getState();
+      if (target.type === 'audio') {
+        // El audio también se mueve libremente en el tiempo.
+        const a = project.audioClips.find((x) => x.id === target.id);
+        if (a) project.moveAudio(target.id, a.start + offsetPx / pxPerSecond);
+        project.selectAudio(target.id);
+        return;
+      }
       if (target.type === 'overlay') {
         // Las capas se mueven libremente en el tiempo.
         const overlay = project.overlays.find((o) => o.id === target.id);
@@ -282,6 +291,8 @@ export function Timeline({ variant = 'mobile', onAddText, onAddImage }: Timeline
                     })}
                   </div>
                 )}
+
+                <AudioLanes pxPerSecond={pxPerSecond} drag={gestures.drag} />
 
                 {desktop && (
                   <div className="timeline__playhead timeline__playhead--moving" style={{ left: currentTime * pxPerSecond }} />

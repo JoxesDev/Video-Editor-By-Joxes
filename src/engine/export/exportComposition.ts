@@ -18,12 +18,10 @@ import { Renderer2D } from '../render/Renderer2D';
 import { overlaysAt, type ImageResolver } from '../render/overlays';
 import {
   activeAt,
-  clipLength,
-  clipSpeed,
-  gainPoints,
+  audioItems,
+  itemEnd,
   scheduleGain,
-  toSourceTime,
-  toTimelineTime,
+  type AudioResolver,
   type Composition,
   type CompositionClip,
   type SourceResolver,
@@ -38,6 +36,8 @@ export interface ExportOptions {
   signal?: AbortSignal;
   /** Imágenes de las capas de imagen. */
   getImage?: ImageResolver;
+  /** Audio de la pista de música (si no se da, se busca con el mismo resolver de video). */
+  resolveAudio?: AudioResolver;
 }
 
 export interface ExportResult {
@@ -90,7 +90,7 @@ async function pickFormat(width: number, height: number) {
  */
 export async function mixAudio(
   comp: Composition,
-  resolve: SourceResolver,
+  resolve: AudioResolver,
   from: number,
   to: number,
   sampleRate = SAMPLE_RATE,
@@ -99,18 +99,17 @@ export async function mixAudio(
   const length = Math.max(1, Math.round((to - from) * sampleRate));
   const ctx = new OfflineAudioContext(channels, length, sampleRate);
 
-  for (const [index, clip] of comp.clips.entries()) {
-    const clipEnd = clip.start + clipLength(clip);
-    if (clipEnd <= from || clip.start >= to || clip.volume <= 0) continue;
-    const sink = resolve(clip.sourceId)?.audio;
+  for (const it of audioItems(comp)) {
+    if (itemEnd(it) <= from || it.start >= to) continue;
+    const sink = resolve(it.sourceId)?.audio;
     if (!sink) continue;
 
     // Parte del archivo que cae dentro del bloque
-    const srcFrom = toSourceTime(clip, Math.max(clip.start, from));
-    const srcTo = Math.min(clip.out, toSourceTime(clip, to));
+    const srcFrom = it.in + (Math.max(it.start, from) - it.start) * it.speed;
+    const srcTo = Math.min(it.out, it.in + (to - it.start) * it.speed);
     const gain = ctx.createGain();
-    // Volumen con subida/bajada en las transiciones (audio en cruce)
-    scheduleGain(gain.gain, gainPoints(comp, index), from, (t) => t - from);
+    // Volumen con subidas/bajadas (transiciones y fundidos de la música)
+    scheduleGain(gain.gain, it.gain, from, (t) => t - from);
     gain.connect(ctx.destination);
 
     for await (const { buffer, timestamp } of sink.buffers(srcFrom, srcTo)) {
@@ -118,10 +117,10 @@ export async function mixAudio(
       const end = Math.min(timestamp + buffer.duration, srcTo);
       const duration = end - (timestamp + offset);
       if (duration <= 0) continue;
-      const when = toTimelineTime(clip, timestamp + offset) - from;
+      const when = it.start + (timestamp + offset - it.in) / it.speed - from;
       const node = ctx.createBufferSource();
       node.buffer = buffer;
-      node.playbackRate.value = clipSpeed(clip);
+      node.playbackRate.value = it.speed;
       node.connect(gain);
       node.start(Math.max(0, when), offset, duration);
     }
@@ -211,7 +210,8 @@ export async function exportComposition(
   output.addVideoTrack(videoSource, { frameRate: fps });
 
   // Audio: solo si algún clip suena. AAC en MP4 (Opus como alternativa).
-  const hasAudio = comp.clips.some((c) => c.volume > 0 && resolve(c.sourceId)?.audio);
+  const resolveAudio: AudioResolver = options.resolveAudio ?? resolve;
+  const hasAudio = audioItems(comp).some((it) => resolveAudio(it.sourceId)?.audio);
   let audioCodec: AudioCodec | null = null;
   let audioSource: AudioBufferSource | null = null;
   if (hasAudio) {
@@ -257,7 +257,7 @@ export async function exportComposition(
       // Antes de los cuadros de un bloque nuevo, se codifica el audio de ese bloque.
       if (audioSource && t >= audioUntil - 1e-9 && audioUntil < comp.duration) {
         const to = Math.min(comp.duration, audioUntil + CHUNK_SECONDS);
-        await audioSource.add(await mixAudio(comp, resolve, audioUntil, to));
+        await audioSource.add(await mixAudio(comp, resolveAudio, audioUntil, to));
         audioUntil = to;
       }
       renderer.setOverlays(overlaysAt(comp.overlays, t));

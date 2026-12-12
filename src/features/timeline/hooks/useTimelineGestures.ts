@@ -15,7 +15,7 @@ interface Point {
 
 /** Lo que se puede arrastrar: un clip de la pista principal o una capa (texto/imagen). */
 export interface DragTarget {
-  type: 'clip' | 'overlay';
+  type: 'clip' | 'overlay' | 'audio';
   id: string;
 }
 

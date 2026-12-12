@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { SourcePool } from '@/engine';
+import { AudioSource, SourcePool, type AudioProvider } from '@/engine';
 import { useProjectStore } from './store';
 
 /** Archivos abiertos del proyecto (uno por medio importado), compartidos por todas las features. */
@@ -32,6 +32,18 @@ export async function loadImage(id: string, file: File): Promise<{ width: number
   return { width: img.naturalWidth, height: img.naturalHeight, thumbnail };
 }
 
+/** Archivos de audio importados (música, efectos). */
+export const audioPool = new Map<string, AudioSource>();
+
+export async function loadAudio(id: string, file: File): Promise<AudioSource> {
+  const source = await AudioSource.open(file);
+  audioPool.set(id, source);
+  return source;
+}
+
+/** Para el motor: audio de un medio (de un video o de un archivo de audio). */
+export const resolveAudio = (id: string): AudioProvider | undefined => sourcePool.get(id) ?? audioPool.get(id);
+
 /** Para el motor: imagen de una capa por su id de medio. */
 export const getImage = (id: string) => imagePool.get(id);
 
@@ -43,8 +55,8 @@ const waveformsRequested = new Set<string>();
  */
 export function ensureWaveform(mediaId: string): void {
   if (waveformsRequested.has(mediaId)) return;
-  const source = sourcePool.get(mediaId);
-  if (!source?.info.hasAudio) return;
+  const source = sourcePool.get(mediaId) ?? audioPool.get(mediaId);
+  if (!source || ('hasAudio' in source.info && !source.info.hasAudio)) return;
   waveformsRequested.add(mediaId);
   void source.waveform().then((waveform) => {
     if (waveform) useProjectStore.getState().updateMedia(mediaId, { waveform });

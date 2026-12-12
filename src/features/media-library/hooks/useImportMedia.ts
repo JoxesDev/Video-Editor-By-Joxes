@@ -2,8 +2,12 @@
 import { useCallback } from 'react';
 import { createProxy, needsProxy, UnsupportedMediaError } from '@/engine';
 import { toast } from '@/shared/lib/toast';
-import { loadImage, sourcePool, useProjectStore } from '@/features/project';
+import { loadAudio, loadImage, sourcePool, useProjectStore } from '@/features/project';
 import { usePlaybackStore } from '@/features/preview';
+
+/** Por tipo o por extensión (algunos teléfonos no informan el tipo de los .m4a o .opus). */
+const isAudioFile = (f: File) =>
+  f.type.startsWith('audio/') || /\.(mp3|m4a|aac|wav|ogg|oga|opus|flac|weba)$/i.test(f.name);
 
 // Las copias livianas se crean de a una, en segundo plano: mientras tanto se edita con el original.
 let proxyQueue: Promise<void> = Promise.resolve();
@@ -45,10 +49,26 @@ export function useImportMedia() {
   const updateMedia = useProjectStore((s) => s.updateMedia);
   const addClip = useProjectStore((s) => s.addClip);
   const addImageOverlay = useProjectStore((s) => s.addImageOverlay);
+  const addAudioClip = useProjectStore((s) => s.addAudioClip);
 
   return useCallback(
-    async (files: File[]) => {
+    /** `asAudio`: usar solo el sonido (música, o el audio de un video). */
+    async (files: File[], { asAudio = false }: { asAudio?: boolean } = {}) => {
       for (const file of files) {
+        if (asAudio || isAudioFile(file)) {
+          const id = addMedia(file, 'audio');
+          try {
+            const source = await loadAudio(id, file);
+            updateMedia(id, { status: 'ready', audio: source.info });
+            addAudioClip(id, usePlaybackStore.getState().currentTime);
+          } catch (err) {
+            const message =
+              err instanceof UnsupportedMediaError ? err.message : 'No se pudo leer el audio.';
+            updateMedia(id, { status: 'unsupported', error: message });
+            toast(`${file.name}: ${message}`);
+          }
+          continue;
+        }
         if (file.type.startsWith('image/')) {
           const id = addMedia(file, 'image');
           try {
@@ -76,6 +96,6 @@ export function useImportMedia() {
         }
       }
     },
-    [addMedia, updateMedia, addClip, addImageOverlay],
+    [addMedia, updateMedia, addClip, addImageOverlay, addAudioClip],
   );
 }
