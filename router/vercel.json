@@ -1,18 +1,9 @@
 {
+  "trailingSlash": true,
   "redirects": [
     {
       "source": "/",
       "destination": "/beta/",
-      "permanent": false
-    },
-    {
-      "source": "/beta",
-      "destination": "/beta/",
-      "permanent": false
-    },
-    {
-      "source": "/alpha",
-      "destination": "/alpha/",
       "permanent": false
     }
   ],
