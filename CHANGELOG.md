@@ -10,6 +10,11 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
+## [0.12.0-alpha.2] - 2026-12-12
+
+### Agregado
+- Canales de versiones: Ajustes → Canal permite elegir entre Beta (más estable) y Alpha (novedades primero). Cada canal tiene su propia dirección y solo avisa de sus propias actualizaciones.
+
 ## [0.12.0-alpha.1] - 2026-12-12
 
 ### Corregido

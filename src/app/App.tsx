@@ -11,7 +11,7 @@ import { MediaLibrary } from '@/features/media-library';
 import { Preview } from '@/features/preview';
 import { Timeline } from '@/features/timeline';
 import { ActionPanel } from '@/features/toolbox';
-import { UpdateBanner, VersionBadge } from '@/features/app-update';
+import { ChannelPicker, UpdateBanner, VersionBadge } from '@/features/app-update';
 import { ExportPanel, useExportStore } from '@/features/export';
 import { OverlayForm } from '@/features/overlays';
 import { overlayLabel, useProjectStore } from '@/features/project';
@@ -94,6 +94,8 @@ export function App() {
       <Sheet title="Ajustes" open={sheet === 'settings'} onClose={close}>
         <h3 className="sheet__section">Versión</h3>
         <VersionBadge />
+        <h3 className="sheet__section">Canal</h3>
+        <ChannelPicker />
         <h3 className="sheet__section">App</h3>
         {isInstalled() ? (
           <p className="muted">Estás usando la app instalada.</p>

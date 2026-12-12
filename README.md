@@ -2,7 +2,7 @@
 
 Editor de video online de código abierto, estilo CapCut. Todo el procesamiento ocurre en el navegador: los videos nunca se suben a un servidor.
 
-**Estado:** alpha (v0.12.0-alpha.1) — editar (dividir, recortar, mover, duplicar, deshacer), texto e imágenes, filtros de color, velocidad, transiciones, subtítulos automáticos, pista de música, audio con volumen y exportar a MP4. Interfaz estilo editor móvil en el celular y de escritorio en el computador. Ver el [CHANGELOG](CHANGELOG.md).
+**Estado:** alpha (v0.12.0-alpha.2) — editar (dividir, recortar, mover, duplicar, deshacer), texto e imágenes, filtros de color, velocidad, transiciones, subtítulos automáticos, pista de música, audio con volumen y exportar a MP4. Interfaz estilo editor móvil en el celular y de escritorio en el computador. Ver el [CHANGELOG](CHANGELOG.md).
 
 ## Empezar
 
@@ -56,11 +56,28 @@ El proyecto usa [versionado semántico](https://semver.org/lang/es/) y registra 
 
 | Etapa | Versiones | Qué significa |
 |---|---|---|
-| **Alpha** (actual) | `0.x.y-alpha.N` | Faltan funciones importantes; puede tener errores y cambiar mucho. |
-| **Beta** | `0.x.y-beta.N` | Funciones completas para un uso normal; se pulen detalles y errores. |
+| **Alpha** | `X.Y.Z-alpha.N` | Las novedades apenas se hacen; puede tener errores y cambiar mucho. |
+| **Beta** | `X.Y.Z-beta.N` | Funciones completas para un uso normal; se pulen detalles y errores. |
 | **Estable** | `1.0.0` en adelante | Lista para usar; los cambios que rompen algo suben el número mayor. |
 
 La app muestra una insignia **Alpha** o **Beta** junto a la versión mientras no sea estable.
+
+### Canales
+
+Cada canal vive en su propia dirección y solo avisa las actualizaciones de su canal (quien usa la beta nunca recibe una alpha). Se cambia desde **Ajustes → Canal**.
+
+| Canal | Dirección | Rama de git |
+|---|---|---|
+| Beta | https://video-editor-by-joxes.vercel.app | `main` |
+| Alpha | https://video-editor-by-joxes-alpha.vercel.app | `alpha` |
+
+El trabajo nuevo va primero a `alpha`. Cuando está probado, se une a `main` y se publica como beta:
+
+```bash
+git checkout main && git merge alpha   # deja en package.json la versión beta (X.Y.Z-beta.N)
+```
+
+Lo guardado en el navegador queda separado por dirección: un proyecto de la beta no se ve en la alpha.
 
 ### Publicar una versión
 
