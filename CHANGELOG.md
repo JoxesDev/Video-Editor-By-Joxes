@@ -10,15 +10,31 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
+## [1.1.0-alpha.0] - 2026-12-12
+
+### Cambiado
+- El canal Alpha sigue desde la 1.0.0-beta.1: aquí llegarán primero guardar el proyecto, quitar el fondo y las plantillas.
+
 ## [1.0.0-alpha.2] - 2026-12-12
 
 ### Cambiado
 - Canal Alpha en joxes-editor.vercel.app/alpha (se instala como "Editor α").
 
-## [1.0.0-alpha.1] - 2026-12-12
+## [1.0.0-beta.1] - 2026-12-12
 
-### Cambiado
-- Primera versión del canal Alpha (rama `alpha`), camino a la 1.0.0-beta.1.
+Primera beta. Reúne todo lo hecho en las versiones alpha 0.1–0.12:
+
+- Importar video, imagen y audio; copias livianas para editar videos pesados.
+- Línea de tiempo: dividir, recortar, mover, duplicar, deshacer/rehacer, zoom con dos dedos.
+- Texto e imágenes como capas, con estilos, posición, tamaño y tiempo.
+- Filtros de color (WebGL), velocidad 0.25x–4x y transiciones con audio en cruce.
+- Pista de audio con volumen, fundidos y "Extraer audio".
+- Subtítulos automáticos con Whisper en el navegador.
+- Exportar a MP4 (o WebM) con audio.
+- App instalable (guía para iPhone y Android), interfaz de celular en horizontal y de escritorio.
+- Canales: joxes-editor.vercel.app/beta y /alpha, cada uno con sus propias actualizaciones.
+
+Pendiente para próximas versiones: guardar el proyecto, quitar el fondo y plantillas.
 
 ## [0.12.0-alpha.3] - 2026-12-12
 
