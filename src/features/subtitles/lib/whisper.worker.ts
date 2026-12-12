@@ -5,7 +5,7 @@
  * Corre en un Worker para no congelar la interfaz. El modelo se descarga la primera vez desde
  * Hugging Face y el navegador lo guarda en caché para las siguientes.
  */
-import { pipeline, type AutomaticSpeechRecognitionPipeline } from '@huggingface/transformers';
+import { env, pipeline, type AutomaticSpeechRecognitionPipeline } from '@huggingface/transformers';
 
 export type WhisperModel = 'tiny' | 'base';
 
@@ -14,6 +14,8 @@ export type WorkerRequest = {
   audio: Float32Array; // 16 kHz, mono
   model: WhisperModel;
   language: string | null; // null = detectar
+  /** Celular/tablet: modo liviano (un solo hilo, sin tarjeta gráfica) para no quedarse sin memoria. */
+  lowMemory: boolean;
 };
 
 export type WorkerMessage =
@@ -31,13 +33,21 @@ const MODEL_IDS: Record<WhisperModel, string> = {
 let loaded: { model: WhisperModel; asr: AutomaticSpeechRecognitionPipeline; device: string } | null = null;
 const post = (m: WorkerMessage) => (self as unknown as Worker).postMessage(m);
 
-async function load(model: WhisperModel) {
+async function load(model: WhisperModel, lowMemory: boolean) {
   if (loaded?.model === model) return loaded;
   await loaded?.asr.dispose();
   loaded = null;
 
-  // WebGPU si existe (mucho más rápido); si no, WebAssembly.
-  const gpu = 'gpu' in navigator && (await (navigator as Navigator & { gpu: { requestAdapter(): Promise<unknown> } }).gpu.requestAdapter().catch(() => null));
+  // En iPhone, ONNX Runtime con varios hilos reserva un bloque de memoria compartida enorme
+  // y WebGPU suma más: Safari cierra la página. En celulares: un hilo y WebAssembly.
+  if (lowMemory) env.backends.onnx.wasm!.numThreads = 1;
+  // WebGPU si existe (mucho más rápido, solo en computador); si no, WebAssembly.
+  const gpu =
+    !lowMemory &&
+    'gpu' in navigator &&
+    (await (navigator as Navigator & { gpu: { requestAdapter(): Promise<unknown> } }).gpu
+      .requestAdapter()
+      .catch(() => null));
   const device = gpu ? 'webgpu' : 'wasm';
   post({ type: 'status', status: 'loading', device });
 
@@ -65,7 +75,7 @@ async function load(model: WhisperModel) {
 self.onmessage = async (e: MessageEvent<WorkerRequest>) => {
   const req = e.data;
   try {
-    const { asr, device } = await load(req.model);
+    const { asr, device } = await load(req.model, req.lowMemory);
     post({ type: 'status', status: 'transcribing', device });
 
     // De a 30 s (lo que Whisper procesa de una vez), para informar el avance.

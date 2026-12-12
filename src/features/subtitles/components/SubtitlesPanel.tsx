@@ -5,7 +5,7 @@ import { useProjectStore } from '@/features/project';
 import { LANGUAGES, useSubtitlesStore } from '../store';
 
 const MODELS = [
-  { id: 'base', label: 'Preciso', note: 'descarga de unos 80 MB la primera vez' },
+  { id: 'base', label: 'Preciso', note: 'descarga de unos 80 MB la primera vez; en celulares puede no caber en la memoria' },
   { id: 'tiny', label: 'Rápido', note: 'descarga de unos 40 MB; se equivoca más' },
 ] as const;
 

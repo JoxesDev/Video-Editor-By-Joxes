@@ -11,6 +11,11 @@ export interface TranscribeEvents {
 
 let worker: Worker | null = null;
 
+/** Celular o tablet (incluye iPad, que se presenta como Mac). */
+export const isLowMemoryDevice = () =>
+  /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) ||
+  (navigator.userAgent.includes('Macintosh') && navigator.maxTouchPoints > 1);
+
 /** Reconoce el habla de `audio` (16 kHz mono). Devuelve frases con su tiempo. */
 export function transcribe(
   audio: Float32Array,
@@ -36,6 +41,11 @@ export function transcribe(
       else if (m.type === 'chunk') events.onProgress?.(m.time);
       else {
         signal?.removeEventListener('abort', onAbort);
+        // En celulares se libera el modelo apenas termina, para devolverle la memoria al editor.
+        if (isLowMemoryDevice()) {
+          w.terminate();
+          worker = null;
+        }
         if (m.type === 'done') resolve(m.chunks);
         else reject(new Error(m.message));
       }
@@ -44,7 +54,7 @@ export function transcribe(
       signal?.removeEventListener('abort', onAbort);
       reject(new Error(e.message || 'No se pudo iniciar el reconocimiento de voz.'));
     };
-    const req: WorkerRequest = { type: 'transcribe', audio, model, language };
+    const req: WorkerRequest = { type: 'transcribe', audio, model, language, lowMemory: isLowMemoryDevice() };
     w.postMessage(req, [audio.buffer]);
   });
 }

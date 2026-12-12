@@ -10,6 +10,11 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
+## [0.11.0-alpha.1] - 2026-12-12
+
+### Corregido
+- La app se reiniciaba en iPhone al cargar el modelo de subtítulos (falta de memoria). En celulares y tablets ahora usa un modo liviano: un solo hilo, sin WebGPU, modelo "Rápido" por defecto, pausa la reproducción mientras trabaja y libera el modelo al terminar.
+
 ## [0.11.0-alpha.0] - 2026-12-12
 
 ### Agregado

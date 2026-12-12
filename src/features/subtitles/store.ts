@@ -4,7 +4,8 @@ import { mixAudio, type TextOverlay } from '@/engine';
 import { buildComposition, newTextOverlay, sourcePool, useProjectStore } from '@/features/project';
 import { createId } from '@/shared/lib/time';
 import { toCaptions } from './lib/captions';
-import { transcribe, type WhisperModel } from './lib/transcribe';
+import { isLowMemoryDevice, transcribe, type WhisperModel } from './lib/transcribe';
+import { usePlaybackStore } from '@/features/preview';
 
 export type SubtitleStatus = 'idle' | 'audio' | 'download' | 'loading' | 'transcribing' | 'done' | 'error';
 
@@ -38,7 +39,8 @@ export const useSubtitlesStore = create<SubtitlesState>((set, get) => ({
   device: null,
   count: 0,
   error: null,
-  model: 'base',
+  // En celulares, el modelo chico por defecto: el grande puede no caber en la memoria.
+  model: isLowMemoryDevice() ? 'tiny' : 'base',
   language: 'es',
   setModel: (model) => set({ model }),
   setLanguage: (language) => set({ language }),
@@ -61,6 +63,8 @@ export const useSubtitlesStore = create<SubtitlesState>((set, get) => ({
     controller = new AbortController();
     const signal = controller.signal;
     set({ status: 'audio', progress: 0, error: null, count: 0 });
+    // Pausar libera los decodificadores de la reproducción mientras trabaja Whisper.
+    usePlaybackStore.getState().player?.pause();
 
     try {
       // Whisper trabaja con audio a 16 kHz en mono: se mezcla así el audio del proyecto.
