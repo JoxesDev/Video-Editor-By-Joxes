@@ -10,6 +10,12 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
+## [0.12.0-alpha.3] - 2026-12-12
+
+### Cambiado
+- Nueva dirección única: joxes-editor.vercel.app/beta y joxes-editor.vercel.app/alpha. La dirección anterior redirige a /beta.
+- Cada canal se instala como app aparte ("Joxes Editor" y "Editor α") y sigue avisando solo de sus propias actualizaciones.
+
 ## [0.12.0-alpha.2] - 2026-12-12
 
 ### Agregado

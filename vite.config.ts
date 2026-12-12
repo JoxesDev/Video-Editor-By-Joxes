@@ -25,13 +25,23 @@ function gitCommit(): string {
   }
 }
 
+// --- Canal (beta o alpha) ---------------------------------------------------------------------
+// Cada canal vive en su carpeta: joxes-editor.vercel.app/beta (rama main) y /alpha (rama alpha).
+const channel: 'alpha' | 'beta' =
+  (process.env.APP_CHANNEL as 'alpha' | 'beta' | undefined) ??
+  (process.env.VERCEL_GIT_COMMIT_REF === 'alpha' ? 'alpha' : 'beta');
+
 const buildInfo = {
   version: pkg.version,
+  channel,
   commit: gitCommit().slice(0, 7),
   builtAt: new Date().toISOString(),
 };
 
-/** Publica /version.json junto al build; la app lo consulta para saber si hay una versión nueva. */
+/**
+ * Publica version.json junto al build (la app lo consulta para saber si hay una versión nueva)
+ * y el manifiesto de la app, con el nombre del canal para poder instalar las dos.
+ */
 function versionFile(): Plugin {
   return {
     name: 'version-file',
@@ -41,13 +51,48 @@ function versionFile(): Plugin {
         fileName: 'version.json',
         source: JSON.stringify(buildInfo, null, 2),
       });
+      const name = channel === 'alpha' ? 'Joxes Editor Alpha' : 'Joxes Editor';
+      this.emitFile({
+        type: 'asset',
+        fileName: 'manifest.webmanifest',
+        source: JSON.stringify(
+          {
+            name,
+            short_name: channel === 'alpha' ? 'Editor α' : 'Joxes Editor',
+            description: 'Editor de video online de código abierto, estilo CapCut',
+            lang: 'es',
+            id: `/${channel}/`,
+            start_url: './',
+            scope: './',
+            display: 'fullscreen',
+            display_override: ['fullscreen', 'standalone'],
+            orientation: 'landscape',
+            background_color: '#111214',
+            theme_color: '#111214',
+            icons: [
+              { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+              { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+              { src: 'icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+            ],
+          },
+          null,
+          2,
+        ),
+      });
+    },
+    transformIndexHtml(html) {
+      return html.replaceAll('%APP_TITLE%', channel === 'alpha' ? 'Editor α' : 'Joxes Editor');
     },
   };
 }
 
-export default defineConfig({
+export default defineConfig(({ command, isPreview }) => ({
+  // En el build, cada canal va en su carpeta (/beta/ o /alpha/); en desarrollo, en la raíz.
+  base: command === 'build' || isPreview ? `/${channel}/` : '/',
+  build: { outDir: `dist/${channel}`, emptyOutDir: true },
   plugins: [react(), versionFile()],
   define: {
+    __APP_CHANNEL__: JSON.stringify(channel),
     __APP_VERSION__: JSON.stringify(buildInfo.version),
     __APP_COMMIT__: JSON.stringify(buildInfo.commit),
     __APP_BUILT_AT__: JSON.stringify(buildInfo.builtAt),
@@ -57,4 +102,4 @@ export default defineConfig({
   },
   server: { headers: crossOriginIsolation },
   preview: { headers: crossOriginIsolation },
-});
+}));

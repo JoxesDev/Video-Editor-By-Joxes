@@ -1,4 +1,14 @@
 {
+  "outputDirectory": "dist",
+  "redirects": [
+    {
+      "source": "/",
+      "has": [{ "type": "host", "value": "video-editor-by-joxes-alpha.vercel.app" }],
+      "destination": "https://joxes-editor.vercel.app/alpha/",
+      "permanent": false
+    },
+    { "source": "/", "destination": "https://joxes-editor.vercel.app/beta/", "permanent": false }
+  ],
   "headers": [
     {
       "source": "/(.*)",
@@ -8,15 +18,19 @@
       ]
     },
     {
-      "source": "/version.json",
+      "source": "/(alpha|beta)/version.json",
       "headers": [{ "key": "Cache-Control", "value": "no-store" }]
     },
     {
-      "source": "/",
+      "source": "/(alpha|beta)/",
       "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
     },
     {
-      "source": "/index.html",
+      "source": "/(alpha|beta)/index.html",
+      "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
+    },
+    {
+      "source": "/(alpha|beta)/manifest.webmanifest",
       "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
     }
   ]

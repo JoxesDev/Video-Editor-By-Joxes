@@ -2,7 +2,7 @@
 
 Editor de video online de código abierto, estilo CapCut. Todo el procesamiento ocurre en el navegador: los videos nunca se suben a un servidor.
 
-**Estado:** alpha (v0.12.0-alpha.2) — editar (dividir, recortar, mover, duplicar, deshacer), texto e imágenes, filtros de color, velocidad, transiciones, subtítulos automáticos, pista de música, audio con volumen y exportar a MP4. Interfaz estilo editor móvil en el celular y de escritorio en el computador. Ver el [CHANGELOG](CHANGELOG.md).
+**Estado:** alpha (v0.12.0-alpha.3) — editar (dividir, recortar, mover, duplicar, deshacer), texto e imágenes, filtros de color, velocidad, transiciones, subtítulos automáticos, pista de música, audio con volumen y exportar a MP4. Interfaz estilo editor móvil en el celular y de escritorio en el computador. Ver el [CHANGELOG](CHANGELOG.md).
 
 ## Empezar
 
@@ -68,8 +68,8 @@ Cada canal vive en su propia dirección y solo avisa las actualizaciones de su c
 
 | Canal | Dirección | Rama de git |
 |---|---|---|
-| Beta | https://video-editor-by-joxes.vercel.app | `main` |
-| Alpha | https://video-editor-by-joxes-alpha.vercel.app | `alpha` |
+| Beta | https://joxes-editor.vercel.app/beta/ | `main` |
+| Alpha | https://joxes-editor.vercel.app/alpha/ | `alpha` |
 
 El trabajo nuevo va primero a `alpha`. Cuando está probado, se une a `main` y se publica como beta:
 
@@ -77,7 +77,7 @@ El trabajo nuevo va primero a `alpha`. Cuando está probado, se une a `main` y s
 git checkout main && git merge alpha   # deja en package.json la versión beta (X.Y.Z-beta.N)
 ```
 
-Lo guardado en el navegador queda separado por dirección: un proyecto de la beta no se ve en la alpha.
+Las dos versiones comparten la dirección `joxes-editor.vercel.app` (la carpeta `router/` es un proyecto de Vercel aparte que reparte `/beta` y `/alpha`). Cada build se compila para su carpeta; el canal sale de la rama (`VERCEL_GIT_COMMIT_REF`) o de la variable `APP_CHANNEL`.
 
 ### Publicar una versión
 

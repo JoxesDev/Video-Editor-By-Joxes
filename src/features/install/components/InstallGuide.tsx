@@ -16,7 +16,7 @@ export function InstallGuide() {
         <button className="install__close" aria-label="Cerrar" onClick={dismiss}>
           <X size={20} />
         </button>
-        <img className="install__icon" src="/icons/apple-touch-icon.png" alt="" />
+        <img className="install__icon" src={`${import.meta.env.BASE_URL}icons/apple-touch-icon.png`} alt="" />
         <h2 id="install-title" className="install__title">
           {installed ? 'Ya tienes la app instalada' : 'Instala el editor en tu celular'}
         </h2>
