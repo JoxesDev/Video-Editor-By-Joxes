@@ -10,6 +10,11 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
+## [0.11.0-alpha.2] - 2026-12-12
+
+### Agregado
+- Guía para instalar la app: aparece al abrir el editor desde el navegador de un celular, con los pasos para iPhone (Compartir → Agregar a inicio) o Android (botón "Instalar app" directo en Chrome, o los pasos del menú ⋮). No aparece si ya se usa la app instalada; "Ahora no" la oculta hasta la próxima visita, y también se abre desde Ajustes → "Cómo instalar la app".
+
 ## [0.11.0-alpha.1] - 2026-12-12
 
 ### Corregido

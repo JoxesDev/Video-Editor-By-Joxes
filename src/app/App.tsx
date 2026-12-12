@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useState } from 'react';
 import { SubtitlesPanel } from '@/features/subtitles';
+import { InstallGuide, isInstalled, useInstallStore } from '@/features/install';
 import { EditorLayout, RotateDeviceOverlay, Sheet, Toaster } from '@/shared/ui';
 import { useIsPhonePortrait } from '@/shared/hooks/useOrientation';
 import { useFullscreen } from '@/shared/hooks/useFullscreen';
@@ -93,6 +94,20 @@ export function App() {
       <Sheet title="Ajustes" open={sheet === 'settings'} onClose={close}>
         <h3 className="sheet__section">Versión</h3>
         <VersionBadge />
+        <h3 className="sheet__section">App</h3>
+        {isInstalled() ? (
+          <p className="muted">Estás usando la app instalada.</p>
+        ) : (
+          <button
+            className="chip"
+            onClick={() => {
+              close();
+              useInstallStore.getState().show();
+            }}
+          >
+            Cómo instalar la app
+          </button>
+        )}
         <h3 className="sheet__section">Pantalla</h3>
         <ScreenInfo />
         <h3 className="sheet__section">Proyecto</h3>
@@ -109,6 +124,7 @@ export function App() {
       {!isDesktop && isPhonePortrait && (
         <RotateDeviceOverlay canFullscreen={fullscreen.supported} onFullscreen={fullscreen.toggle} />
       )}
+      <InstallGuide />
     </>
   );
 }
