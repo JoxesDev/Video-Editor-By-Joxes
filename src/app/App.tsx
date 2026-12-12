@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useState } from 'react';
+import { SubtitlesPanel } from '@/features/subtitles';
 import { EditorLayout, RotateDeviceOverlay, Sheet, Toaster } from '@/shared/ui';
 import { useIsPhonePortrait } from '@/shared/hooks/useOrientation';
 import { useFullscreen } from '@/shared/hooks/useFullscreen';
@@ -16,7 +17,7 @@ import { overlayLabel, useProjectStore } from '@/features/project';
 import { EditorRail } from './EditorRail';
 import { DesktopEditor } from './DesktopEditor';
 
-type OpenSheet = 'library' | 'settings' | 'export' | 'overlay' | null;
+type OpenSheet = 'library' | 'settings' | 'export' | 'overlay' | 'subtitles' | null;
 
 /** "Página" del atomic design: ensambla las features sobre el template. */
 export function App() {
@@ -42,7 +43,11 @@ export function App() {
     <>
       {/* Computador (mouse + pantalla ancha) y celular tienen distribuciones distintas */}
       {isDesktop ? (
-        <DesktopEditor onOpenExport={() => setSheet('export')} onOpenSettings={() => setSheet('settings')} />
+        <DesktopEditor
+          onOpenExport={() => setSheet('export')}
+          onOpenSettings={() => setSheet('settings')}
+          onOpenSubtitles={() => setSheet('subtitles')}
+        />
       ) : (
         <EditorLayout
           rail={<EditorRail onOpenSettings={() => setSheet('settings')} />}
@@ -51,6 +56,7 @@ export function App() {
             <ActionPanel
               onOpenLibrary={() => setSheet('library')}
               onOpenExport={() => setSheet('export')}
+              onOpenSubtitles={() => setSheet('subtitles')}
               onEditOverlay={editOverlay}
             />
           }
@@ -80,6 +86,9 @@ export function App() {
         }}
       >
         <ExportPanel />
+      </Sheet>
+      <Sheet title="Subtítulos automáticos" open={sheet === 'subtitles'} onClose={close}>
+        <SubtitlesPanel />
       </Sheet>
       <Sheet title="Ajustes" open={sheet === 'settings'} onClose={close}>
         <h3 className="sheet__section">Versión</h3>

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import {
   AudioLines,
+  Captions,
   ChevronLeft,
   Copy,
   Film,
@@ -31,6 +32,7 @@ import { useToolView, type ClipToolView } from '../store';
 interface ActionPanelProps {
   onOpenLibrary: () => void;
   onOpenExport: () => void;
+  onOpenSubtitles: () => void;
   /** Abrir la edición de una capa (texto/imagen). */
   onEditOverlay: (id: string) => void;
 }
@@ -39,7 +41,7 @@ interface ActionPanelProps {
  * Panel derecho. Sin selección: menú circular para agregar cosas al proyecto.
  * Con un clip o una capa seleccionados: sus herramientas.
  */
-export function ActionPanel({ onOpenLibrary, onOpenExport, onEditOverlay }: ActionPanelProps) {
+export function ActionPanel({ onOpenLibrary, onOpenExport, onOpenSubtitles, onEditOverlay }: ActionPanelProps) {
   const selectedId = useProjectStore((s) => s.selectedClipId);
   const selectedOverlayId = useProjectStore((s) => s.selectedOverlayId);
   const player = usePlaybackStore((s) => s.player);
@@ -89,6 +91,13 @@ export function ActionPanel({ onOpenLibrary, onOpenExport, onEditOverlay }: Acti
         label="Biblioteca de medios"
         icon={<Library size={24} />}
         onClick={onOpenLibrary}
+      />
+      <IconButton
+        className="action-panel__subs"
+        variant="round"
+        label="Subtítulos automáticos"
+        icon={<Captions size={24} />}
+        onClick={() => (isEmpty ? toast('Agrega un video con voz primero') : onOpenSubtitles())}
       />
       <IconButton
         className="action-panel__play"

@@ -10,6 +10,13 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
+## [0.11.0-alpha.0] - 2026-12-12
+
+### Agregado
+- Fase 6 (primera parte): subtítulos automáticos con Whisper, que corre en el navegador (transformers.js + ONNX Runtime, WebGPU si está disponible y si no WebAssembly). El audio no sale del equipo. Idiomas: español, inglés, portugués o detección automática; calidad "Preciso" (whisper-base, ~80 MB) o "Rápido" (whisper-tiny, ~40 MB). El modelo se descarga la primera vez y queda en caché.
+- Los subtítulos se crean como textos editables, en frases cortas de hasta ~42 caracteres, abajo del video. Se pueden volver a generar o quitar todos de una vez.
+- Botón de subtítulos en el panel del celular y "Insertar → Subtítulos automáticos…" en escritorio.
+
 ## [0.10.0-alpha.0] - 2026-12-12
 
 ### Agregado

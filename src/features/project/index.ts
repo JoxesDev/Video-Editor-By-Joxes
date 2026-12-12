@@ -19,6 +19,7 @@ export {
   DEFAULT_OVERLAY_DURATION,
   MIN_OVERLAY,
   TEXT_COLORS,
+  newTextOverlay,
   overlayEnd,
   overlayLabel,
   overlayLanes,

@@ -31,6 +31,8 @@ export interface TextOverlay extends OverlayBase {
   outline: boolean;
   background: boolean;
   align: 'left' | 'center' | 'right';
+  /** Creado por los subtítulos automáticos (se reemplaza al volver a generarlos). */
+  subtitle?: boolean;
 }
 
 export interface ImageOverlay extends OverlayBase {

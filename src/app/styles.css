@@ -1014,3 +1014,14 @@ a { color: var(--accent); }
 .timeline__junction.has-transition { background: var(--accent); }
 .transition-control { display: flex; flex-direction: column; gap: 8px; }
 .transition-control__note { font-size: 12px; margin: 0; }
+
+/* Subtítulos automáticos */
+.subtitles { display: flex; flex-direction: column; gap: 10px; }
+.subtitles__intro, .subtitles__note { font-size: 13px; margin: 0; }
+.subtitles__progress { display: flex; flex-direction: column; gap: 8px; }
+.subtitles__progress p { margin: 0; }
+.subtitles__ok { color: #6ee7a8; margin: 0; }
+.subtitles__error { color: #ff8a8a; margin: 0; }
+.subtitles .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.action-panel__subs { position: absolute; z-index: 2; top: 8px; left: 8px; }
+.action-panel:has(.clip-tools) .action-panel__subs { display: none; }

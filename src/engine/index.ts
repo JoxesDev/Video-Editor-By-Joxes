@@ -45,3 +45,4 @@ export {
   type Transition,
   type TransitionType,
 } from './render/transitions';
+export { mixAudio } from './export/exportComposition';

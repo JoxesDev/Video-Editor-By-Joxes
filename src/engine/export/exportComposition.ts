@@ -88,14 +88,16 @@ async function pickFormat(width: number, height: number) {
  * Mezcla el audio de todos los clips en el intervalo [from, to) de la línea de tiempo,
  * respetando recortes y volumen. Usa un OfflineAudioContext (renderiza más rápido que tiempo real).
  */
-async function mixAudio(
+export async function mixAudio(
   comp: Composition,
   resolve: SourceResolver,
   from: number,
   to: number,
+  sampleRate = SAMPLE_RATE,
+  channels = CHANNELS,
 ): Promise<AudioBuffer> {
-  const length = Math.max(1, Math.round((to - from) * SAMPLE_RATE));
-  const ctx = new OfflineAudioContext(CHANNELS, length, SAMPLE_RATE);
+  const length = Math.max(1, Math.round((to - from) * sampleRate));
+  const ctx = new OfflineAudioContext(channels, length, sampleRate);
 
   for (const [index, clip] of comp.clips.entries()) {
     const clipEnd = clip.start + clipLength(clip);

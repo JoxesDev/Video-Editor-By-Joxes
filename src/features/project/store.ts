@@ -68,6 +68,8 @@ interface ProjectState {
 
   // Capas
   addTextOverlay: (start: number) => string;
+  /** Reemplaza los subtítulos automáticos por estos (un solo paso de deshacer). */
+  setSubtitles: (subtitles: Overlay[]) => void;
   addImageOverlay: (mediaId: string, start: number) => string | null;
   selectOverlay: (id: string | null) => void;
   /** Cambio en vivo (arrastrar, escribir): sin historial; llamar antes a beginEdit. */
@@ -182,6 +184,11 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       const overlay = newTextOverlay(createId(), Math.max(0, start));
       commit({ overlays: [...get().overlays, overlay] }, { selectedOverlayId: overlay.id, selectedClipId: null });
       return overlay.id;
+    },
+
+    setSubtitles: (subtitles) => {
+      const rest = get().overlays.filter((o) => !(o.kind === 'text' && o.subtitle));
+      commit({ overlays: [...rest, ...subtitles] }, { selectedOverlayId: null });
     },
 
     addImageOverlay: (mediaId, start) => {

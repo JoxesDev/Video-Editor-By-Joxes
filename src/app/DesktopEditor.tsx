@@ -14,10 +14,11 @@ import { Inspector } from '@/features/inspector';
 interface DesktopEditorProps {
   onOpenExport: () => void;
   onOpenSettings: () => void;
+  onOpenSubtitles: () => void;
 }
 
 /** Página de escritorio: barra de menús, medios, vista previa, propiedades y línea de tiempo ancha. */
-export function DesktopEditor({ onOpenExport, onOpenSettings }: DesktopEditorProps) {
+export function DesktopEditor({ onOpenExport, onOpenSettings, onOpenSubtitles }: DesktopEditorProps) {
   const importMedia = useImportMedia();
   const openPicker = useFilePicker(importMedia, 'video/*,image/*');
   const openImagePicker = useFilePicker(importMedia, 'image/*');
@@ -118,6 +119,7 @@ export function DesktopEditor({ onOpenExport, onOpenSettings }: DesktopEditorPro
       items: [
         { label: 'Texto', shortcut: 'T', onSelect: addText },
         { label: 'Imagen o sticker…', onSelect: openImagePicker },
+        { label: 'Subtítulos automáticos…', onSelect: onOpenSubtitles },
         { label: 'Video…', onSelect: openPicker, separatorBefore: true },
       ],
     },
