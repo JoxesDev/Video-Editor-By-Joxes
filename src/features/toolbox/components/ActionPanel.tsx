@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { useEffect, useState } from 'react';
 import {
   AudioLines,
   ChevronLeft,
@@ -26,7 +25,8 @@ import { toast } from '@/shared/lib/toast';
 import { MAX_VOLUME, findSplitTarget, layoutClips, overlayLabel, useProjectStore } from '@/features/project';
 import { usePlaybackStore } from '@/features/preview';
 import { useImportMedia } from '@/features/media-library';
-import { FilterControl, SpeedControl } from '@/features/effects';
+import { FilterControl, SpeedControl, TransitionControl } from '@/features/effects';
+import { useToolView, type ClipToolView } from '../store';
 
 interface ActionPanelProps {
   onOpenLibrary: () => void;
@@ -135,7 +135,9 @@ function OverlayTools({ overlayId, onEdit }: { overlayId: string; onEdit: () => 
 
 /** Herramientas del clip seleccionado. */
 function ClipTools({ clipId }: { clipId: string }) {
-  const [view, setView] = useState<'main' | 'volume' | 'speed' | 'filter'>('main');
+  const toolView = useToolView();
+  const view = toolView.clipId === clipId ? toolView.view : 'main';
+  const setView = (v: ClipToolView) => toolView.open(v, clipId);
   const clips = useProjectStore((s) => s.clips);
   const { splitAt, deleteClip, duplicateClip } = useProjectStore.getState();
   const currentTime = usePlaybackStore((s) => s.currentTime);
@@ -145,13 +147,17 @@ function ClipTools({ clipId }: { clipId: string }) {
   const speed = clip?.speed ?? 1;
 
   // Al seleccionar otro clip se vuelve a la vista principal.
-  useEffect(() => setView('main'), [clipId]);
-
   if (view === 'volume') return <VolumeTool clipId={clipId} onBack={() => setView('main')} />;
   if (view === 'speed')
     return (
       <SubTool title="Velocidad" onBack={() => setView('main')}>
         <SpeedControl clipId={clipId} />
+      </SubTool>
+    );
+  if (view === 'transition')
+    return (
+      <SubTool title="Transición" onBack={() => setView('main')}>
+        <TransitionControl clipId={clipId} />
       </SubTool>
     );
   if (view === 'filter')

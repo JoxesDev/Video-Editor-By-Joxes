@@ -17,8 +17,11 @@ import {
 import { Renderer2D } from '../render/Renderer2D';
 import { overlaysAt, type ImageResolver } from '../render/overlays';
 import {
+  activeAt,
   clipLength,
   clipSpeed,
+  gainPoints,
+  scheduleGain,
   toSourceTime,
   toTimelineTime,
   type Composition,
@@ -94,7 +97,7 @@ async function mixAudio(
   const length = Math.max(1, Math.round((to - from) * SAMPLE_RATE));
   const ctx = new OfflineAudioContext(CHANNELS, length, SAMPLE_RATE);
 
-  for (const clip of comp.clips) {
+  for (const [index, clip] of comp.clips.entries()) {
     const clipEnd = clip.start + clipLength(clip);
     if (clipEnd <= from || clip.start >= to || clip.volume <= 0) continue;
     const sink = resolve(clip.sourceId)?.audio;
@@ -104,7 +107,8 @@ async function mixAudio(
     const srcFrom = toSourceTime(clip, Math.max(clip.start, from));
     const srcTo = Math.min(clip.out, toSourceTime(clip, to));
     const gain = ctx.createGain();
-    gain.gain.value = clip.volume;
+    // Volumen con subida/bajada en las transiciones (audio en cruce)
+    scheduleGain(gain.gain, gainPoints(comp, index), from, (t) => t - from);
     gain.connect(ctx.destination);
 
     for await (const { buffer, timestamp } of sink.buffers(srcFrom, srcTo)) {
@@ -226,15 +230,21 @@ export async function exportComposition(
   let audioUntil = 0; // hasta dónde se ha codificado el audio
 
   const totalFrames = Math.max(1, Math.round(comp.duration * fps));
-  // Estado del recorrido del clip actual
-  let clipIndex = -1;
-  let reader: ClipReader | null = null;
-
-  const openClip = async (clip: CompositionClip) => {
-    await reader?.close();
-    const source = resolve(clip.sourceId);
-    if (!source) throw new Error('Falta un archivo del proyecto.');
-    reader = ClipReader.open(source.samples, clip.in, clip.out);
+  // Un lector por clip visible (dos durante una transición).
+  const readers = new Map<string, ClipReader>();
+  const reader = (clip: CompositionClip) => {
+    let r = readers.get(clip.id);
+    if (!r) {
+      const source = resolve(clip.sourceId);
+      if (!source) throw new Error('Falta un archivo del proyecto.');
+      r = ClipReader.open(source.samples, clip.in, clip.out);
+      readers.set(clip.id, r);
+    }
+    return r;
+  };
+  const closeAll = async () => {
+    await Promise.all([...readers.values()].map((r) => r.close().catch(() => {})));
+    readers.clear();
   };
 
   try {
@@ -248,28 +258,27 @@ export async function exportComposition(
         await audioSource.add(await mixAudio(comp, resolve, audioUntil, to));
         audioUntil = to;
       }
-      // Clip que corresponde a este cuadro (los clips están ordenados).
-      let index = clipIndex < 0 ? 0 : clipIndex;
-      while (index < comp.clips.length - 1) {
-        const c = comp.clips[index];
-        if (t < c.start + clipLength(c)) break;
-        index++;
-      }
-      const clip = comp.clips[index] as CompositionClip | undefined;
       renderer.setOverlays(overlaysAt(comp.overlays, t));
+      const hit = activeAt(comp, t);
 
-      if (!clip || t >= clip.start + clipLength(clip)) {
+      // Los clips que ya no se ven liberan su decodificador.
+      for (const [id, r] of readers) {
+        if (id !== hit?.main.id && id !== hit?.prev?.id) {
+          readers.delete(id);
+          await r.close();
+        }
+      }
+
+      if (!hit) {
         // Después del último clip (quedan capas de texto/imagen): fondo negro.
         renderer.clear();
       } else {
-        if (index !== clipIndex) {
-          clipIndex = index;
-          await openClip(clip);
-        }
-        // Cuadro del archivo que se ve en este instante.
-        const frame = await reader!.frameAt(toSourceTime(clip, t));
-        renderer.setFilter(clip.filter);
-        if (frame) renderer.drawSample(frame);
+        const b = await reader(hit.main).frameAt(hit.mainTime);
+        const a = hit.prev ? await reader(hit.prev).frameAt(hit.prevTime!) : null;
+        const lb = b ? { frame: b, filter: hit.main.filter } : null;
+        const la = a ? { frame: a, filter: hit.prev!.filter } : null;
+        if (la && lb) renderer.render({ a: la, b: lb, transition: hit.transition, progress: hit.progress });
+        else if (lb ?? la) renderer.render({ a: (lb ?? la)! });
         else renderer.clear();
       }
 
@@ -277,10 +286,10 @@ export async function exportComposition(
       onProgress?.((i + 1) / totalFrames);
     }
 
-    await (reader as ClipReader | null)?.close();
+    await closeAll();
     await output.finalize();
   } catch (err) {
-    await (reader as ClipReader | null)?.close().catch(() => {});
+    await closeAll();
     await output.cancel().catch(() => {});
     throw err;
   }

@@ -37,3 +37,11 @@ export {
   type FilterSettings,
 } from './render/filters';
 export { clipLength, toSourceTime } from './playback/TimelinePlayer';
+export {
+  TRANSITION_TYPES,
+  MIN_TRANSITION,
+  MAX_TRANSITION,
+  DEFAULT_TRANSITION,
+  type Transition,
+  type TransitionType,
+} from './render/transitions';

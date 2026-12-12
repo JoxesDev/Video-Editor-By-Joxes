@@ -10,6 +10,15 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
+## [0.10.0-alpha.0] - 2026-12-12
+
+### Agregado
+- Fase 5 completa: transiciones entre clips (Fundido, A negro, Deslizar, Barrido y Zoom) de 0.2 a 2 s. Se agregan con el botón "+" en la unión de dos clips; los clips se superponen durante la transición y el audio pasa de uno a otro en cruce. Se ven al reproducir, en pausa y en el video exportado.
+- Sección "Transición de entrada" en el inspector de escritorio.
+
+### Cambiado
+- El reproductor y el exportador leen dos clips a la vez durante una transición.
+
 ## [0.9.0-alpha.1] - 2026-12-11
 
 ### Corregido

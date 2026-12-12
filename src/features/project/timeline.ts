@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Lógica pura de la pista principal (sin React ni estado): fácil de probar.
-import type { Composition, FilterSettings } from '@/engine';
+import { MIN_TRANSITION, type Composition, type FilterSettings, type Transition } from '@/engine';
 import { overlayEnd, type Overlay } from './overlays';
 
 /** Duración mínima de un clip, en segundos. */
@@ -18,6 +18,8 @@ export interface Clip {
   speed?: number;
   /** Filtro de color (sin filtro si falta). */
   filter?: FilterSettings;
+  /** Transición desde el clip anterior (no aplica al primer clip). */
+  transition?: Transition;
 }
 
 export const MAX_VOLUME = 2;
@@ -27,6 +29,8 @@ export const SPEED_OPTIONS = [0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4];
 export interface PlacedClip extends Clip {
   start: number;
   end: number;
+  /** Duración real de la transición de entrada (0 si no tiene): el clip empieza ese tiempo antes. */
+  transitionDuration: number;
 }
 
 export const clipDuration = (clip: Clip) => (clip.out - clip.in) / (clip.speed ?? 1);
@@ -36,16 +40,23 @@ export const clipDuration = (clip: Clip) => (clip.out - clip.in) / (clip.speed ?
  * La posición de cada clip se deduce del orden y de la duración de los anteriores.
  */
 export function layoutClips(clips: Clip[]): PlacedClip[] {
-  let t = 0;
-  return clips.map((clip) => {
-    const start = t;
-    t += clipDuration(clip);
-    return { ...clip, start, end: t };
+  let end = 0;
+  let prevLen = 0;
+  return clips.map((clip, i) => {
+    const len = clipDuration(clip);
+    // Con transición, el clip se superpone al anterior (como en CapCut): el video se acorta.
+    // Nunca más de la mitad de cualquiera de los dos clips.
+    let d = i > 0 && clip.transition ? Math.min(clip.transition.duration, prevLen / 2, len / 2) : 0;
+    if (d < MIN_TRANSITION / 2) d = 0;
+    const start = Math.max(0, end - d);
+    end = start + len;
+    prevLen = len;
+    return { ...clip, start, end, transitionDuration: d };
   });
 }
 
 export function totalDuration(clips: Clip[]): number {
-  return clips.reduce((sum, clip) => sum + clipDuration(clip), 0);
+  return layoutClips(clips).at(-1)?.end ?? 0;
 }
 
 export function clipAtTime(placed: PlacedClip[], t: number): PlacedClip | undefined {
@@ -81,9 +92,10 @@ export function splitClip(
   if (!target || t - target.start < MIN_CLIP || target.end - t < MIN_CLIP) return null;
 
   const cut = target.in + (t - target.start) * (target.speed ?? 1);
-  const { start: _s, end: _e, ...base } = target;
+  const { start: _s, end: _e, transitionDuration: _d, ...base } = target;
   const left: Clip = { ...base, out: cut };
-  const right: Clip = { ...base, id: newId, in: cut };
+  // La transición de entrada queda en la primera parte; entre las dos partes, corte directo.
+  const right: Clip = { ...base, id: newId, in: cut, transition: undefined };
   const next = [...clips];
   next.splice(index, 1, left, right);
   return { clips: next, rightId: newId };
@@ -129,6 +141,7 @@ export function buildComposition(clips: Clip[], overlays: Overlay[] = []): Compo
       volume: c.volume,
       speed: c.speed ?? 1,
       filter: c.filter ?? null,
+      transition: c.transitionDuration > 0 ? { type: c.transition!.type, duration: c.transitionDuration } : null,
     })),
     // Si una capa termina después del último clip, el video dura hasta ahí (con fondo negro).
     duration: Math.max(videoEnd, ...overlays.map(overlayEnd)),

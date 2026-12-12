@@ -4,6 +4,8 @@ import type { VideoSource } from '../decode/VideoSource';
 import type { Renderer2D } from '../render/Renderer2D';
 import { overlaysAt, type CompositionOverlay } from '../render/overlays';
 import type { FilterSettings } from '../render/filters';
+import type { Transition, TransitionType } from '../render/transitions';
+import type { Layer, Scene } from '../render/Renderer2D';
 
 /** Un clip ya ubicado en la línea de tiempo. Todos los tiempos en segundos. */
 export interface CompositionClip {
@@ -15,6 +17,8 @@ export interface CompositionClip {
   volume: number; // 1 = original, 0 = silencio, hasta 2
   speed?: number; // 1 = normal, 0.5 = cámara lenta, 2 = el doble de rápido
   filter?: FilterSettings | null;
+  /** Transición desde el clip anterior (los dos se superponen `duration` segundos). */
+  transition?: Transition | null;
 }
 
 /** Velocidad del clip (1 si no tiene). */
@@ -23,6 +27,78 @@ export const clipSpeed = (c: CompositionClip) => c.speed ?? 1;
 export const clipLength = (c: CompositionClip) => (c.out - c.in) / clipSpeed(c);
 /** Tiempo de la línea de tiempo → tiempo dentro del archivo. */
 export const toSourceTime = (c: CompositionClip, t: number) => c.in + (t - c.start) * clipSpeed(c);
+/** Clips visibles en un instante: uno, o dos durante una transición. */
+export interface ActiveClips {
+  main: CompositionClip;
+  mainTime: number; // tiempo en el archivo del clip principal
+  prev?: CompositionClip; // el clip que se va (durante una transición)
+  prevTime?: number;
+  transition?: TransitionType;
+  progress?: number;
+}
+
+export function activeAt(comp: Composition, t: number): ActiveClips | null {
+  const { clips } = comp;
+  // El último clip que contiene t (durante una transición, el que entra).
+  for (let i = clips.length - 1; i >= 0; i--) {
+    const main = clips[i];
+    if (t < main.start || t >= main.start + clipLength(main)) continue;
+    const hit: ActiveClips = { main, mainTime: toSourceTime(main, t) };
+    const prev = clips[i - 1];
+    const tr = main.transition;
+    if (tr && prev && t < main.start + tr.duration && t < prev.start + clipLength(prev)) {
+      hit.prev = prev;
+      hit.prevTime = toSourceTime(prev, t);
+      hit.transition = tr.type;
+      hit.progress = (t - main.start) / tr.duration;
+    }
+    return hit;
+  }
+  // Justo al final: el último cuadro del último clip.
+  const last = clips.at(-1);
+  if (last && t >= comp.duration - 1e-6 && t >= last.start) return { main: last, mainTime: last.out - 0.001 };
+  return null;
+}
+
+/**
+ * Volumen del clip a lo largo del tiempo (puntos [tiempo, ganancia]): sube al entrar con una
+ * transición y baja si el siguiente clip entra con una. Sirve para mezclar el audio en cruce.
+ */
+export function gainPoints(comp: Composition, index: number): [number, number][] {
+  const clip = comp.clips[index];
+  const next = comp.clips[index + 1];
+  const start = clip.start;
+  const end = clip.start + clipLength(clip);
+  const v = clip.volume;
+  const fadeIn = index > 0 ? (clip.transition?.duration ?? 0) : 0;
+  const fadeOut = next?.transition?.duration ?? 0;
+  const pts: [number, number][] = fadeIn > 0 ? [[start, 0], [start + fadeIn, v]] : [[start, v]];
+  if (fadeOut > 0) pts.push([end - fadeOut, v], [end, 0]);
+  else pts.push([end, v]);
+  return pts;
+}
+
+/** Programa los puntos de volumen en un AudioParam a partir del instante `fromT`. */
+export function scheduleGain(
+  param: AudioParam,
+  pts: [number, number][],
+  fromT: number,
+  toCtx: (t: number) => number,
+): void {
+  let value = pts[0][1];
+  for (let i = 0; i < pts.length; i++) {
+    const [t, v] = pts[i];
+    if (t <= fromT) value = v;
+    else {
+      const [t0, v0] = pts[i - 1] ?? [t, v];
+      if (t0 < fromT) value = v0 + ((v - v0) * (fromT - t0)) / (t - t0);
+      break;
+    }
+  }
+  param.setValueAtTime(value, Math.max(0, toCtx(fromT)));
+  for (const [t, v] of pts) if (t > fromT) param.linearRampToValueAtTime(v, Math.max(0, toCtx(t)));
+}
+
 /** Tiempo dentro del archivo → tiempo de la línea de tiempo. */
 export const toTimelineTime = (c: CompositionClip, src: number) => c.start + (src - c.in) / clipSpeed(c);
 
@@ -35,10 +111,6 @@ export interface Composition {
 export type SourceResolver = (sourceId: string) => VideoSource | undefined;
 export type PlayerListener = (state: { currentTime: number; playing: boolean }) => void;
 
-interface ClipHit {
-  clip: CompositionClip;
-  sourceTime: number;
-}
 
 /** Margen para programar el audio antes de que suene (evita cortes al empezar). */
 const AUDIO_LEAD = 0.08;
@@ -70,10 +142,9 @@ export class TimelinePlayer {
   private timeStart = 0;
   private rafId = 0;
 
-  private iterator: AsyncGenerator<VideoSample, void, unknown> | null = null;
-  private iteratorClip: CompositionClip | null = null;
-  private nextFrame: VideoSample | null = null;
-  private fetching = false;
+  /** Un lector de cuadros por clip visible (dos durante una transición). */
+  private readonly streams = new Map<string, FrameStream>();
+  private pausedCopy: HTMLCanvasElement | null = null;
   private generation = 0; // invalida dibujos viejos tras un seek
   private seeking = false;
   private seekTarget: number | null = null;
@@ -222,33 +293,44 @@ export class TimelinePlayer {
 
   // --- interno -------------------------------------------------------------------------------
 
-  private clipAt(t: number): ClipHit | null {
-    const { clips } = this.comp;
-    for (const clip of clips) {
-      const end = clip.start + clipLength(clip);
-      if (t >= clip.start && t < end) return { clip, sourceTime: toSourceTime(clip, t) };
-    }
-    // Justo al final: mostrar el último frame del último clip.
-    const last = clips.at(-1);
-    if (last && t >= this.comp.duration) return { clip: last, sourceTime: last.out - 0.001 };
-    return null;
-  }
-
   private async drawAt(t: number, gen: number): Promise<void> {
     this.renderer.setOverlays(overlaysAt(this.comp.overlays, t));
-    const hit = this.clipAt(t);
+    const hit = activeAt(this.comp, t);
     if (!hit) {
       this.showingClip = false;
       this.renderer.clear();
       return;
     }
-    const source = this.resolve(hit.clip.sourceId);
-    if (!source) return;
-    const frame = await source.sink.getCanvas(hit.sourceTime);
-    if (gen !== this.generation) return; // llegó otro seek mientras tanto
-    this.renderer.setFilter(hit.clip.filter);
-    if (frame) this.renderer.drawFrame(frame.canvas);
+    const grab = async (clip: CompositionClip, time: number): Promise<Layer | null> => {
+      const frame = await this.resolve(clip.sourceId)?.sink.getCanvas(time);
+      return frame ? { frame: frame.canvas, filter: clip.filter } : null;
+    };
+    // De a uno: el CanvasSink reutiliza pocos lienzos (poolSize), así cada uno se dibuja antes
+    // de pedir el siguiente.
+    if (hit.prev) {
+      const a = await grab(hit.prev, hit.prevTime!);
+      if (gen !== this.generation) return;
+      const copy = a ? this.copyLayer(a) : null;
+      const b = await grab(hit.main, hit.mainTime);
+      if (gen !== this.generation) return;
+      if (copy && b) this.renderer.render({ a: copy, b, transition: hit.transition, progress: hit.progress });
+      else if (b ?? copy) this.renderer.render({ a: (b ?? copy)! });
+    } else {
+      const a = await grab(hit.main, hit.mainTime);
+      if (gen !== this.generation) return; // llegó otro seek mientras tanto
+      if (a) this.renderer.render({ a });
+    }
     this.showingClip = true;
+  }
+
+  /** Copia el cuadro a un lienzo propio (el del CanvasSink se reutiliza en el próximo pedido). */
+  private copyLayer(layer: Layer): Layer {
+    const src = layer.frame as HTMLCanvasElement | OffscreenCanvas;
+    this.pausedCopy ??= document.createElement('canvas');
+    this.pausedCopy.width = src.width;
+    this.pausedCopy.height = src.height;
+    this.pausedCopy.getContext('2d')!.drawImage(src, 0, 0);
+    return { frame: this.pausedCopy, filter: layer.filter };
   }
 
   private ensureAudio(): AudioContext | null {
@@ -264,7 +346,7 @@ export class TimelinePlayer {
   private startLoop(): void {
     this.playing = true;
     this.generation++;
-    this.closeIterator();
+    this.closeStreams();
     this.wallStart = performance.now();
     this.timeStart = this.time;
 
@@ -293,7 +375,7 @@ export class TimelinePlayer {
    */
   private async pumpAudio(session: number, ctx: AudioContext): Promise<void> {
     const startT = this.timeStart;
-    for (const clip of this.comp.clips) {
+    for (const [index, clip] of this.comp.clips.entries()) {
       const clipEnd = clip.start + clipLength(clip);
       if (clipEnd <= startT || clip.volume <= 0) continue;
       const speed = clipSpeed(clip);
@@ -302,7 +384,8 @@ export class TimelinePlayer {
 
       const from = toSourceTime(clip, Math.max(clip.start, startT)); // tiempo en el archivo
       const gain = ctx.createGain();
-      gain.gain.value = clip.volume;
+      // Volumen del clip, con subida/bajada en las transiciones (audio en cruce)
+      scheduleGain(gain.gain, gainPoints(this.comp, index), startT, (t) => this.ctxStart + (t - startT));
       gain.connect(ctx.destination);
 
       for await (const { buffer, timestamp } of sink.buffers(from, clip.out)) {
@@ -357,7 +440,7 @@ export class TimelinePlayer {
     this.playing = false;
     this.generation++;
     cancelAnimationFrame(this.rafId);
-    this.closeIterator();
+    this.closeStreams();
     this.stopAudio();
     this.emit();
   }
@@ -375,92 +458,141 @@ export class TimelinePlayer {
     this.time = t;
     this.renderer.setOverlays(overlaysAt(this.comp.overlays, t));
 
-    const hit = this.clipAt(t);
+    const hit = activeAt(this.comp, t);
     if (!hit && this.showingClip) {
       // Pasado el último clip (quedan capas): fondo negro.
       this.showingClip = false;
       this.renderer.clear();
     }
     if (hit) {
-      // Al entrar a otro clip, se abre un iterador nuevo desde el punto correspondiente.
-      if (this.iteratorClip?.id !== hit.clip.id) this.openIterator(hit.clip, hit.sourceTime);
-
-      if (this.nextFrame && this.nextFrame.timestamp <= hit.sourceTime) {
-        const now = performance.now();
-        if (now - this.lastDrawAt >= PREVIEW_MIN_FRAME_MS) {
-          this.renderer.setFilter(hit.clip.filter);
-          this.renderer.drawSampleLive(this.nextFrame);
-          this.lastDrawAt = now;
+      // Lectores solo para los clips visibles; al entrar a otro clip se abre uno nuevo.
+      const main = this.stream(hit.main, hit.mainTime);
+      const prev = hit.prev ? this.stream(hit.prev, hit.prevTime!) : null;
+      for (const [id, st] of this.streams) {
+        if (st !== main && st !== prev) {
+          st.close();
+          this.streams.delete(id);
         }
-        this.showingClip = true;
-        this.nextFrame.close();
-        this.nextFrame = null;
       }
-      if (!this.nextFrame) this.fetchNext();
+      let changed = main.advance(hit.mainTime);
+      if (prev && prev.advance(hit.prevTime!)) changed = true;
+
+      const now = performance.now();
+      if (changed && now - this.lastDrawAt >= PREVIEW_MIN_FRAME_MS) {
+        const scene = this.liveScene(hit, main, prev);
+        if (scene) {
+          this.renderer.renderLive(scene);
+          this.lastDrawAt = now;
+          this.showingClip = true;
+        }
+      }
     }
 
     this.emit();
     this.rafId = requestAnimationFrame(this.tick);
   };
 
-  private openIterator(clip: CompositionClip, from: number): void {
-    this.closeIterator();
-    const source = this.resolve(clip.sourceId);
-    if (!source) return;
-    this.iteratorClip = clip;
-    this.iterator = source.samples.samples(from, clip.out);
+  private stream(clip: CompositionClip, from: number): FrameStream {
+    let st = this.streams.get(clip.id);
+    if (!st || st.clip !== clip) {
+      st?.close();
+      const source = this.resolve(clip.sourceId);
+      st = new FrameStream(clip, source ? source.samples.samples(from, clip.out) : null, () =>
+        this.playing ? toSourceTime(clip, this.clockTime()) : -Infinity,
+      );
+      this.streams.set(clip.id, st);
+    }
+    return st;
   }
 
-  /**
-   * Pide el siguiente cuadro. Si el decodificador va atrasado (video de 60 fps, celular lento,
-   * pantalla a 30 Hz), descarta los cuadros cuyo momento ya pasó en vez de mostrarlos todos:
-   * así el video sigue al reloj (y al audio) en lugar de quedarse en cámara lenta.
-   */
-  private fetchNext(): void {
-    const it = this.iterator;
-    const clip = this.iteratorClip;
-    if (this.fetching || !it || !clip) return;
-    this.fetching = true;
-    void (async () => {
-      let dropped = 0;
-      for (;;) {
-        const result = await it.next();
-        if (it !== this.iterator) {
-          if (!result.done) result.value.close(); // el iterador cambió (otro clip o seek)
-          return;
-        }
-        if (result.done) {
-          this.nextFrame = null;
-          break;
-        }
-        const sample = result.value;
-        const now = toSourceTime(clip, this.clockTime()); // tiempo actual en el archivo
-        // Atrasado: se descarta sin dibujarlo. Si el equipo ni siquiera alcanza a decodificar a
-        // velocidad real, cada tanto se muestra uno igual para que la imagen no se congele.
-        if (this.playing && sample.timestamp + sample.duration <= now && dropped < 12) {
-          sample.close();
-          dropped++;
-          continue;
-        }
-        this.nextFrame = sample;
-        break;
-      }
-      this.fetching = false;
-    })();
+  private liveScene(hit: ActiveClips, main: FrameStream, prev: FrameStream | null): Scene | null {
+    const b: Layer | null = main.current ? { frame: main.current, filter: hit.main.filter } : null;
+    const a: Layer | null = prev?.current ? { frame: prev.current, filter: hit.prev!.filter } : null;
+    if (a && b) return { a, b, transition: hit.transition, progress: hit.progress };
+    // Mientras el clip que entra decodifica su primer cuadro, se sigue viendo el que sale.
+    const only = b ?? a;
+    return only ? { a: only } : null;
   }
 
-  private closeIterator(): void {
-    const it = this.iterator;
-    this.iterator = null;
-    this.iteratorClip = null;
-    this.nextFrame?.close();
-    this.nextFrame = null;
-    this.fetching = false;
-    void it?.return();
+  private closeStreams(): void {
+    for (const st of this.streams.values()) st.close();
+    this.streams.clear();
   }
 
   private emit(): void {
     const state = { currentTime: this.time, playing: this.playing };
     this.listeners.forEach((listener) => listener(state));
+  }
+}
+
+/**
+ * Lee los cuadros de un clip durante la reproducción. Guarda el cuadro que se ve (`current`)
+ * y pide el siguiente por adelantado. Si el decodificador va atrasado (video de 60 fps, celular
+ * lento), descarta los cuadros cuyo momento ya pasó en vez de mostrarlos todos: así el video
+ * sigue al reloj (y al audio) en lugar de quedarse en cámara lenta.
+ */
+class FrameStream {
+  current: VideoSample | null = null;
+  private next: VideoSample | null = null;
+  private fetching = false;
+  private closed = false;
+
+  constructor(
+    readonly clip: CompositionClip,
+    private readonly it: AsyncGenerator<VideoSample, void, unknown> | null,
+    private readonly sourceNow: () => number,
+  ) {}
+
+  /** Avanza al cuadro de `time` (tiempo del archivo). Devuelve true si cambió el cuadro. */
+  advance(time: number): boolean {
+    let changed = false;
+    if (this.next && (this.next.timestamp <= time || !this.current)) {
+      this.current?.close();
+      this.current = this.next;
+      this.next = null;
+      changed = true;
+    }
+    if (!this.next) this.fetch();
+    return changed;
+  }
+
+  private fetch(): void {
+    const it = this.it;
+    if (this.fetching || this.closed || !it) return;
+    this.fetching = true;
+    void (async () => {
+      let dropped = 0;
+      try {
+        for (;;) {
+          const result = await it.next();
+          if (this.closed) {
+            if (!result.done) result.value.close();
+            return;
+          }
+          if (result.done) break;
+          const sample = result.value;
+          // Atrasado: se descarta sin dibujarlo. Si el equipo ni siquiera alcanza a decodificar
+          // a velocidad real, cada tanto se muestra uno igual para que la imagen no se congele.
+          if (this.current && sample.timestamp + sample.duration <= this.sourceNow() && dropped < 12) {
+            sample.close();
+            dropped++;
+            continue;
+          }
+          this.next = sample;
+          break;
+        }
+      } finally {
+        this.fetching = false;
+      }
+    })();
+  }
+
+  close(): void {
+    if (this.closed) return;
+    this.closed = true;
+    this.current?.close();
+    this.next?.close();
+    this.current = this.next = null;
+    void this.it?.return();
   }
 }

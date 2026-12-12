@@ -2,8 +2,26 @@
 import type { VideoSample } from 'mediabunny';
 import { drawOverlay, type CompositionOverlay, type ImageResolver } from './overlays';
 import { FilterPass, isNeutralFilter, type FilterSettings } from './filters';
+import { ease, type TransitionType } from './transitions';
 
 type Drawable = HTMLCanvasElement | OffscreenCanvas;
+
+/** Un cuadro de un clip: decodificado (VideoSample) o ya en un canvas, con su filtro. */
+export interface Layer {
+  frame: VideoSample | Drawable;
+  filter?: FilterSettings | null;
+}
+
+/** Lo que se ve en un instante: un clip, o dos en medio de una transición. */
+export interface Scene {
+  a: Layer;
+  b?: Layer;
+  transition?: TransitionType;
+  /** Avance de la transición, 0–1. */
+  progress?: number;
+}
+
+const isSample = (f: Layer['frame']): f is VideoSample => 'drawWithFit' in f;
 
 /**
  * Compositor con Canvas 2D.
@@ -22,9 +40,8 @@ export class Renderer2D {
   private overlays: CompositionOverlay[] = [];
   /** El lienzo visible se está dibujando directo (reproducción): la base no está al día. */
   private live = false;
-  /** Filtro de color del clip que se está dibujando (null = sin filtro). */
-  private filter: FilterSettings | null = null;
   private filterPass: FilterPass | null = null;
+  private readonly scratches: (HTMLCanvasElement | undefined)[] = [];
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -62,29 +79,6 @@ export class Renderer2D {
     this.clear();
   }
 
-  /** Filtro para los próximos cuadros de video (el del clip actual). */
-  setFilter(filter: FilterSettings | null | undefined): void {
-    this.filter = isNeutralFilter(filter) ? null : filter!;
-  }
-
-  /** Dibuja el cuadro ajustado al lienzo (letterbox) y le aplica el filtro del clip. */
-  private drawVideo(ctx: CanvasRenderingContext2D, sample: VideoSample): void {
-    const { width: W, height: H } = ctx.canvas;
-    sample.drawWithFit(ctx, { fit: 'contain' });
-    if (this.filter) {
-      const scale = Math.min(W / sample.displayWidth, H / sample.displayHeight);
-      const w = sample.displayWidth * scale;
-      const h = sample.displayHeight * scale;
-      this.applyFilter(ctx, (W - w) / 2, (H - h) / 2, w, h);
-    }
-  }
-
-  private applyFilter(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number): void {
-    if (!this.filter) return;
-    this.filterPass ??= new FilterPass();
-    this.filterPass.apply(ctx, this.filter, x, y, w, h);
-  }
-
   /** Base en negro (por ejemplo, donde no hay video) y presenta. */
   clear(): void {
     this.live = false;
@@ -94,44 +88,130 @@ export class Renderer2D {
   }
 
   /**
-   * Reproducción: dibuja el cuadro y las capas directo en el lienzo visible, sin pasar por la
+   * Reproducción: dibuja la escena y las capas directo en el lienzo visible, sin pasar por la
    * base (una copia completa menos por cuadro). La base queda desactualizada: al pausar hay que
-   * volver a dibujar el cuadro con drawFrame/drawSample.
+   * volver a dibujar con render().
    */
-  drawSampleLive(sample: VideoSample): void {
+  renderLive(scene: Scene): void {
     if (this.direct) {
-      this.drawSample(sample);
+      this.render(scene);
       return;
     }
     const { width: W, height: H } = this.canvas;
     this.live = true;
-    this.ctx.fillStyle = '#000';
-    this.ctx.fillRect(0, 0, W, H);
-    this.drawVideo(this.ctx, sample);
+    this.paint(this.ctx, scene);
     for (const o of this.overlays) drawOverlay(this.ctx, o, W, H, this.getImage);
   }
 
-  /** Dibuja un cuadro decodificado (respeta la rotación de los videos de celular). */
-  drawSample(sample: VideoSample): void {
+  /** Dibuja la escena en la base y presenta (vista previa en pausa y exportación). */
+  render(scene: Scene): void {
     this.live = false;
-    this.baseCtx.fillStyle = '#000';
-    this.baseCtx.fillRect(0, 0, this.base.width, this.base.height);
-    this.drawVideo(this.baseCtx, sample);
+    this.paint(this.baseCtx, scene);
     this.present();
   }
 
-  /** Dibuja un cuadro ya convertido a canvas, centrado y ajustado (letterbox). */
-  drawFrame(frame: Drawable): void {
-    this.live = false;
-    const { width: cw, height: ch } = this.base;
-    const scale = Math.min(cw / frame.width, ch / frame.height);
-    const w = frame.width * scale;
-    const h = frame.height * scale;
-    this.baseCtx.fillStyle = '#000';
-    this.baseCtx.fillRect(0, 0, cw, ch);
-    this.baseCtx.drawImage(frame, (cw - w) / 2, (ch - h) / 2, w, h);
-    this.applyFilter(this.baseCtx, (cw - w) / 2, (ch - h) / 2, w, h);
-    this.present();
+  // --- dibujo de la escena -------------------------------------------------------------------
+
+  private paint(ctx: CanvasRenderingContext2D, scene: Scene): void {
+    const { width: W, height: H } = ctx.canvas;
+    const { a, b, transition } = scene;
+    if (!b || !transition) {
+      this.drawLayer(ctx, a);
+      return;
+    }
+    const p = ease(scene.progress ?? 0);
+    switch (transition) {
+      case 'black': {
+        // Primera mitad: el clip A se oscurece; segunda: el B aparece desde negro.
+        this.drawLayer(ctx, p < 0.5 ? a : b);
+        ctx.fillStyle = `rgba(0,0,0,${p < 0.5 ? p * 2 : (1 - p) * 2})`;
+        ctx.fillRect(0, 0, W, H);
+        break;
+      }
+      case 'slide': {
+        // El clip B empuja al A hacia la izquierda.
+        const sa = this.scratch(0);
+        const sb = this.scratch(1);
+        this.drawLayer(sa.getContext('2d')!, a);
+        this.drawLayer(sb.getContext('2d')!, b);
+        ctx.fillStyle = '#000';
+        ctx.fillRect(0, 0, W, H);
+        ctx.drawImage(sa, -p * W, 0);
+        ctx.drawImage(sb, (1 - p) * W, 0);
+        break;
+      }
+      case 'wipe': {
+        // El clip B se descubre de izquierda a derecha.
+        this.drawLayer(ctx, a);
+        const sb = this.scratch(1);
+        this.drawLayer(sb.getContext('2d')!, b);
+        const w = Math.round(p * W);
+        if (w > 0) ctx.drawImage(sb, 0, 0, w, H, 0, 0, w, H);
+        break;
+      }
+      case 'zoom': {
+        // El clip A se acerca y desaparece sobre el B.
+        this.drawLayer(ctx, b);
+        const sa = this.scratch(0);
+        this.drawLayer(sa.getContext('2d')!, a);
+        const s = 1 + 0.35 * p;
+        ctx.globalAlpha = 1 - p;
+        ctx.drawImage(sa, (W - W * s) / 2, (H - H * s) / 2, W * s, H * s);
+        ctx.globalAlpha = 1;
+        break;
+      }
+      default: {
+        // Fundido cruzado
+        this.drawLayer(ctx, a);
+        const sb = this.scratch(1);
+        this.drawLayer(sb.getContext('2d')!, b);
+        ctx.globalAlpha = p;
+        ctx.drawImage(sb, 0, 0);
+        ctx.globalAlpha = 1;
+      }
+    }
+  }
+
+  /** Fondo negro + cuadro ajustado (letterbox) + filtro del clip. */
+  private drawLayer(ctx: CanvasRenderingContext2D, layer: Layer): void {
+    const { width: W, height: H } = ctx.canvas;
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, W, H);
+    const f = layer.frame;
+    let fw: number;
+    let fh: number;
+    if (isSample(f)) {
+      f.drawWithFit(ctx, { fit: 'contain' }); // respeta la rotación de los videos de celular
+      fw = f.displayWidth;
+      fh = f.displayHeight;
+    } else {
+      fw = f.width;
+      fh = f.height;
+    }
+    const scale = Math.min(W / fw, H / fh);
+    const w = fw * scale;
+    const h = fh * scale;
+    const x = (W - w) / 2;
+    const y = (H - h) / 2;
+    if (!isSample(f)) ctx.drawImage(f, x, y, w, h);
+    if (layer.filter && !isNeutralFilter(layer.filter)) {
+      this.filterPass ??= new FilterPass();
+      this.filterPass.apply(ctx, layer.filter, x, y, w, h);
+    }
+  }
+
+  /** Lienzos auxiliares para las transiciones (se crean al usarse por primera vez). */
+  private scratch(i: 0 | 1): HTMLCanvasElement {
+    let c = this.scratches[i];
+    if (!c) {
+      c = document.createElement('canvas');
+      this.scratches[i] = c;
+    }
+    if (c.width !== this.canvas.width || c.height !== this.canvas.height) {
+      c.width = this.canvas.width;
+      c.height = this.canvas.height;
+    }
+    return c;
   }
 
   /** Cambia las capas visibles y redibuja la composición (sin tocar el video). */

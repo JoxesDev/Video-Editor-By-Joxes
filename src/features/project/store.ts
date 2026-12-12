@@ -64,7 +64,7 @@ interface ProjectState {
   trimClipLive: (id: string, range: { in: number; out: number }) => void;
   setClipVolumeLive: (id: string, volume: number) => void;
   /** Velocidad o filtro del clip, en vivo (sin historial; llamar antes a beginEdit). */
-  updateClipLive: (id: string, patch: Partial<Pick<Clip, 'speed' | 'filter'>>) => void;
+  updateClipLive: (id: string, patch: Partial<Pick<Clip, 'speed' | 'filter' | 'transition'>>) => void;
 
   // Capas
   addTextOverlay: (start: number) => string;
@@ -149,7 +149,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       const { clips } = get();
       const index = clips.findIndex((c) => c.id === id);
       if (index < 0) return;
-      const copy: Clip = { ...clips[index], id: createId() };
+      const copy: Clip = { ...clips[index], id: createId(), transition: undefined };
       const next = [...clips];
       next.splice(index + 1, 0, copy);
       commit({ clips: next }, { selectedClipId: copy.id });

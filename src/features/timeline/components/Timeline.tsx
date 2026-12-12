@@ -10,6 +10,8 @@ import { usePlaybackStore } from '@/features/preview';
 import { useTimelineShortcuts } from '../hooks/useTimelineShortcuts';
 import { useTimelineGestures } from '../hooks/useTimelineGestures';
 import { ClipView } from './ClipView';
+import { Blend } from 'lucide-react';
+import { useToolView } from '@/features/toolbox/store';
 import { TimeRuler } from './TimeRuler';
 import { TimelineToolbar } from './TimelineToolbar';
 import { Waveform } from './Waveform';
@@ -226,6 +228,21 @@ export function Timeline({ variant = 'mobile', onAddText, onAddImage }: Timeline
                       selected={clip.id === selectedId}
                       dragOffset={gestures.drag?.type === 'clip' && gestures.drag.id === clip.id ? gestures.drag.offset : null}
                     />
+                  ))}
+                  {placed.slice(1).map((clip) => (
+                    <button
+                      key={`j-${clip.id}`}
+                      className={`timeline__junction${clip.transitionDuration > 0 ? ' has-transition' : ''}`}
+                      style={{ left: (clip.start + clip.transitionDuration / 2) * pxPerSecond }}
+                      aria-label={clip.transitionDuration > 0 ? 'Editar transición' : 'Agregar transición'}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        selectClip(clip.id);
+                        useToolView.getState().open('transition', clip.id);
+                      }}
+                    >
+                      {clip.transitionDuration > 0 ? <Blend size={14} /> : <Plus size={14} />}
+                    </button>
                   ))}
                 </div>
 
