@@ -14,7 +14,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ### Agregado
 - Ventana para elegir la fuente: muestra tu texto escrito con cada fuente, con buscador y categorías (Todas, Modernas, Títulos, Elegantes, A mano, Divertidas, Retro y Del sistema). Cada fuente se descarga cuando aparece en pantalla.
-- 52 fuentes libres más (78 en total, además de las del sistema), entre ellas Inter, Lato, Raleway, Teko, Cinzel, Lora, Kaushan Script, Amatic SC, Titan One, Orbitron, VT323 y Monoton.
+- 53 fuentes libres más (79 en total, además de las del sistema), entre ellas Inter, Lato, Raleway, Teko, Cinzel, Lora, Kaushan Script, Amatic SC, Titan One, Orbitron, VT323 y Monoton.
 
 ### Cambiado
 - Negrita, cursiva y alineación pasan a su propia fila «Estilo» en la lista.
