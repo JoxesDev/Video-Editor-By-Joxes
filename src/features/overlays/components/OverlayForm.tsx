@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Blend,
+  Bold,
   ChevronLeft,
   ChevronRight,
   Droplet,
@@ -18,12 +19,13 @@ import { ANIM_IN_OUT, ANIM_LOOP, BLEND_MODES, FONTS } from '@/engine';
 import { formatTime } from '@/shared/lib/time';
 import { useProjectStore, type Overlay, type TextOverlay } from '@/features/project';
 import { Dot } from './controls';
+import { FontPicker } from './FontPicker';
 import {
   AnimationSection,
   BackgroundSection,
   BlendSection,
   ColorSection,
-  FontSection,
+  StyleSection,
   GlowSection,
   OpacitySection,
   ShadowSection,
@@ -37,7 +39,7 @@ interface OverlayFormProps {
   autoFocus?: boolean;
 }
 
-type SectionId = 'font' | 'color' | 'size' | 'opacity' | 'blend' | 'stroke' | 'shadow' | 'glow' | 'bg' | 'anim';
+type SectionId = 'font' | 'style' | 'color' | 'size' | 'opacity' | 'blend' | 'stroke' | 'shadow' | 'glow' | 'bg' | 'anim';
 
 interface Item {
   id: SectionId;
@@ -67,10 +69,16 @@ function animSummary(o: Overlay): string {
   return parts.length ? parts.join(' · ') : 'Ninguna';
 }
 
+const ALIGN = { left: 'Izquierda', center: 'Centro', right: 'Derecha' } as const;
+function styleSummary(t: TextOverlay): string {
+  return [t.bold && 'Negrita', t.italic && 'Cursiva', ALIGN[t.align]].filter(Boolean).join(' · ');
+}
+
 function items(o: Overlay): Item[] {
   const t = o.kind === 'text' ? o : null;
   const list: Item[] = [
     { id: 'font', label: 'Fuente', icon: <Type size={18} />, summary: t && FONTS[t.font]?.label, textOnly: true },
+    { id: 'style', label: 'Estilo', icon: <Bold size={18} />, summary: t && styleSummary(t), textOnly: true },
     { id: 'color', label: 'Color', icon: <Palette size={18} />, summary: t && <Dot color={t.color} />, textOnly: true },
     { id: 'size', label: 'Tamaño', icon: <Maximize2 size={18} />, summary: pct(o.scale) },
     { id: 'opacity', label: 'Opacidad', icon: <Droplet size={18} />, summary: pct(o.opacity) },
@@ -91,8 +99,19 @@ function items(o: Overlay): Item[] {
 export function OverlayForm({ overlayId, autoFocus }: OverlayFormProps) {
   const overlay = useProjectStore((s) => s.overlays.find((o) => o.id === overlayId));
   const [section, setSection] = useState<SectionId | null>(null);
+  const [fontsOpen, setFontsOpen] = useState(false);
+  const formRef = useRef<HTMLDivElement>(null);
+  // Al entrar o salir de un ajuste, el panel vuelve arriba.
+  useEffect(() => {
+    let el: HTMLElement | null = formRef.current?.parentElement ?? null;
+    while (el && el.scrollHeight <= el.clientHeight) el = el.parentElement;
+    el?.scrollTo({ top: 0 });
+  }, [section]);
   // Otra capa: se vuelve a la lista.
-  useEffect(() => setSection(null), [overlayId]);
+  useEffect(() => {
+    setSection(null);
+    setFontsOpen(false);
+  }, [overlayId]);
   if (!overlay) return null;
 
   const list = items(overlay);
@@ -100,7 +119,7 @@ export function OverlayForm({ overlayId, autoFocus }: OverlayFormProps) {
 
   if (current) {
     return (
-      <div className="overlay-form">
+      <div className="overlay-form" ref={formRef}>
         <button className="overlay-form__back" onClick={() => setSection(null)}>
           <ChevronLeft size={18} />
           <span>{current.label}</span>
@@ -111,12 +130,15 @@ export function OverlayForm({ overlayId, autoFocus }: OverlayFormProps) {
   }
 
   return (
-    <div className="overlay-form">
+    <div className="overlay-form" ref={formRef}>
       {overlay.kind === 'text' && <TextInput overlay={overlay} autoFocus={autoFocus} />}
       <ul className="prop-list">
         {list.map((i) => (
           <li key={i.id}>
-            <button className="prop-list__item" onClick={() => setSection(i.id)}>
+            <button
+              className="prop-list__item"
+              onClick={() => (i.id === 'font' ? setFontsOpen(true) : setSection(i.id))}
+            >
               <span className="prop-list__icon">{i.icon}</span>
               <span className="prop-list__label">{i.label}</span>
               <span className="prop-list__value">{i.summary}</span>
@@ -125,6 +147,14 @@ export function OverlayForm({ overlayId, autoFocus }: OverlayFormProps) {
           </li>
         ))}
       </ul>
+      {fontsOpen && overlay.kind === 'text' && (
+        <FontPicker
+          sample={overlay.text}
+          value={overlay.font}
+          onPick={(font) => useProjectStore.getState().updateOverlay(overlay.id, { font })}
+          onClose={() => setFontsOpen(false)}
+        />
+      )}
       <p className="muted overlay-form__time">
         Se ve desde {formatTime(overlay.start)} durante {overlay.duration.toFixed(1)} s · cambia el tiempo desde sus
         bordes en la línea de tiempo, y la posición arrastrándolo en la vista previa.
@@ -147,8 +177,8 @@ function SectionBody({ id, overlay }: { id: SectionId; overlay: Overlay }) {
   if (overlay.kind !== 'text') return null;
   const t: TextOverlay = overlay;
   switch (id) {
-    case 'font':
-      return <FontSection overlay={t} />;
+    case 'style':
+      return <StyleSection overlay={t} />;
     case 'color':
       return <ColorSection overlay={t} />;
     case 'stroke':

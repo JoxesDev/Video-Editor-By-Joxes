@@ -14,7 +14,7 @@ const FILES = import.meta.glob('/node_modules/@fontsource/*/files/*-latin-{400,7
   eager: true,
 }) as Record<string, string>;
 
-export type FontCategory = 'system' | 'modern' | 'impact' | 'elegant' | 'script' | 'fun';
+export type FontCategory = 'system' | 'modern' | 'impact' | 'elegant' | 'script' | 'fun' | 'retro';
 
 export const FONT_CATEGORIES: { id: FontCategory; label: string }[] = [
   { id: 'modern', label: 'Modernas' },
@@ -22,6 +22,7 @@ export const FONT_CATEGORIES: { id: FontCategory; label: string }[] = [
   { id: 'elegant', label: 'Elegantes' },
   { id: 'script', label: 'A mano' },
   { id: 'fun', label: 'Divertidas' },
+  { id: 'retro', label: 'Retro' },
   { id: 'system', label: 'Del sistema' },
 ];
 
@@ -86,7 +87,66 @@ export const FONTS = {
   lilita: web('Lilita One', 'lilita-one', 'fun', SANS),
   luckiest: web('Luckiest Guy', 'luckiest-guy', 'fun', SANS),
   creepster: web('Creepster', 'creepster', 'fun', CURSIVE),
-  pixel: web('Press Start 2P', 'press-start-2p', 'fun', 'monospace'),
+  // Más modernas
+  inter: web('Inter', 'inter', 'modern', SANS, true),
+  lato: web('Lato', 'lato', 'modern', SANS, true),
+  openSans: web('Open Sans', 'open-sans', 'modern', SANS, true),
+  raleway: web('Raleway', 'raleway', 'modern', SANS, true),
+  nunito: web('Nunito', 'nunito', 'modern', SANS, true),
+  quicksand: web('Quicksand', 'quicksand', 'modern', SANS, true),
+  rubik: web('Rubik', 'rubik', 'modern', SANS, true),
+  workSans: web('Work Sans', 'work-sans', 'modern', SANS, true),
+  josefin: web('Josefin Sans', 'josefin-sans', 'modern', SANS, true),
+  comfortaa: web('Comfortaa', 'comfortaa', 'modern', SANS, true),
+  leagueSpartan: web('League Spartan', 'league-spartan', 'modern', SANS, true),
+  baloo: web('Baloo 2', 'baloo-2', 'modern', SANS, true),
+  // Más títulos
+  teko: web('Teko', 'teko', 'impact', SANS, true),
+  staatliches: web('Staatliches', 'staatliches', 'impact', SANS),
+  fjalla: web('Fjalla One', 'fjalla-one', 'impact', SANS),
+  barlowCondensed: web('Barlow Condensed', 'barlow-condensed', 'impact', SANS, true),
+  archivoNarrow: web('Archivo Narrow', 'archivo-narrow', 'impact', SANS, true),
+  passion: web('Passion One', 'passion-one', 'impact', SANS, true),
+  russo: web('Russo One', 'russo-one', 'impact', SANS),
+  alfaSlab: web('Alfa Slab One', 'alfa-slab-one', 'impact', SERIF),
+  delaGothic: web('Dela Gothic One', 'dela-gothic-one', 'impact', SANS),
+  blackOps: web('Black Ops One', 'black-ops-one', 'impact', SANS),
+  // Más elegantes
+  lora: web('Lora', 'lora', 'elegant', SERIF, true),
+  cinzel: web('Cinzel', 'cinzel', 'elegant', SERIF, true),
+  cormorant: web('Cormorant Garamond', 'cormorant-garamond', 'elegant', SERIF, true),
+  baskerville: web('Libre Baskerville', 'libre-baskerville', 'elegant', SERIF, true),
+  dmSerif: web('DM Serif Display', 'dm-serif-display', 'elegant', SERIF),
+  // Más a mano
+  satisfy: web('Satisfy', 'satisfy', 'script', CURSIVE),
+  sacramento: web('Sacramento', 'sacramento', 'script', CURSIVE),
+  kaushan: web('Kaushan Script', 'kaushan-script', 'script', CURSIVE),
+  yellowtail: web('Yellowtail', 'yellowtail', 'script', CURSIVE),
+  allura: web('Allura', 'allura', 'script', CURSIVE),
+  indieFlower: web('Indie Flower', 'indie-flower', 'script', CURSIVE),
+  amatic: web('Amatic SC', 'amatic-sc', 'script', CURSIVE, true),
+  gloria: web('Gloria Hallelujah', 'gloria-hallelujah', 'script', CURSIVE),
+  patrickHand: web('Patrick Hand', 'patrick-hand', 'script', CURSIVE),
+  rockSalt: web('Rock Salt', 'rock-salt', 'script', CURSIVE),
+  // Más divertidas
+  titan: web('Titan One', 'titan-one', 'fun', SANS),
+  chewy: web('Chewy', 'chewy', 'fun', SANS),
+  cherryBomb: web('Cherry Bomb One', 'cherry-bomb-one', 'fun', SANS),
+  bungeeShade: web('Bungee Shade', 'bungee-shade', 'fun', SANS),
+  nosifer: web('Nosifer', 'nosifer', 'fun', SANS),
+  metalMania: web('Metal Mania', 'metal-mania', 'fun', SERIF),
+  pirata: web('Pirata One', 'pirata-one', 'fun', SERIF),
+  rye: web('Rye', 'rye', 'fun', SERIF),
+  // Retro
+  pixel: web('Press Start 2P', 'press-start-2p', 'retro', 'monospace'),
+  vt323: web('VT323', 'vt323', 'retro', 'monospace'),
+  silkscreen: web('Silkscreen', 'silkscreen', 'retro', 'monospace', true),
+  spaceMono: web('Space Mono', 'space-mono', 'retro', 'monospace', true),
+  orbitron: web('Orbitron', 'orbitron', 'retro', SANS, true),
+  audiowide: web('Audiowide', 'audiowide', 'retro', SANS),
+  exo2: web('Exo 2', 'exo-2', 'retro', SANS, true),
+  monoton: web('Monoton', 'monoton', 'retro', SANS),
+  rubikMono: web('Rubik Mono One', 'rubik-mono-one', 'retro', SANS),
 } satisfies Record<string, FontDef>;
 
 export type FontId = keyof typeof FONTS;

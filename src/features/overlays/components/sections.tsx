@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Ajustes de cada función de la lista de una capa (fuente, color, borde, sombra…).
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { AlignCenter, AlignLeft, AlignRight, Play } from 'lucide-react';
 import {
   ANIM_IN_OUT,
@@ -8,14 +8,8 @@ import {
   BLEND_MODES,
   DEFAULT_IN_OUT_DURATION,
   DEFAULT_LOOP_DURATION,
-  FONT_CATEGORIES,
-  FONTS,
-  fontCss,
   inOutDurations,
-  loadFont,
   type BlendMode,
-  type FontCategory,
-  type FontId,
   type OverlayAnimations,
   type TextBackground,
   type TextGlow,
@@ -196,45 +190,10 @@ export function AnimationSection({ overlay }: { overlay: Overlay }) {
 
 // --- Solo texto ---------------------------------------------------------------------------------
 
-export function FontSection({ overlay }: { overlay: TextOverlay }) {
+export function StyleSection({ overlay }: { overlay: TextOverlay }) {
   const { set } = edit(overlay);
-  const currentDef = FONTS[overlay.font];
-  const [category, setCategory] = useState<FontCategory>(currentDef?.category ?? 'modern');
-  const fonts = (Object.keys(FONTS) as FontId[]).filter((f) => FONTS[f].category === category);
-
-  // Se descargan solo las fuentes de la categoría a la vista (para mostrar cada nombre con su letra).
-  const [, rerender] = useState(0);
-  useEffect(() => {
-    let alive = true;
-    void Promise.all(fonts.map(loadFont)).then(() => alive && rerender((n) => n + 1));
-    return () => {
-      alive = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [category]);
-
   return (
     <>
-      <div className="chips chips--scroll">
-        {FONT_CATEGORIES.map((c) => (
-          <button key={c.id} className={`chip ${category === c.id ? 'is-active' : ''}`} onClick={() => setCategory(c.id)}>
-            {c.label}
-          </button>
-        ))}
-      </div>
-      <div className="font-grid">
-        {fonts.map((f) => (
-          <button
-            key={f}
-            className={`font-grid__item ${overlay.font === f ? 'is-active' : ''}`}
-            style={{ fontFamily: fontCss(f) }}
-            onClick={() => set({ font: f })}
-          >
-            {FONTS[f].label}
-          </button>
-        ))}
-      </div>
-      <div className="overlay-form__label">Estilo</div>
       <div className="chips">
         <button className={`chip ${overlay.bold ? 'is-active' : ''}`} onClick={() => set({ bold: !overlay.bold })}>
           <b>Negrita</b>
@@ -261,7 +220,6 @@ export function FontSection({ overlay }: { overlay: TextOverlay }) {
           </button>
         ))}
       </div>
-      <p className="muted overlay-form__hint">Fuentes libres de Google Fonts (licencia OFL o Apache).</p>
     </>
   );
 }
