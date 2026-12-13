@@ -39,10 +39,10 @@ interface OverlayFormProps {
   autoFocus?: boolean;
 }
 
-type SectionId = 'font' | 'style' | 'color' | 'size' | 'opacity' | 'blend' | 'stroke' | 'shadow' | 'glow' | 'bg' | 'anim';
+export type OverlaySectionId = 'font' | 'style' | 'color' | 'size' | 'opacity' | 'blend' | 'stroke' | 'shadow' | 'glow' | 'bg' | 'anim';
 
-interface Item {
-  id: SectionId;
+export interface Item {
+  id: OverlaySectionId;
   label: string;
   icon: ReactNode;
   /** Valor actual, para verlo sin entrar. */
@@ -74,7 +74,8 @@ function styleSummary(t: TextOverlay): string {
   return [t.bold && 'Negrita', t.italic && 'Cursiva', ALIGN[t.align]].filter(Boolean).join(' · ');
 }
 
-function items(o: Overlay): Item[] {
+/** Funciones de una capa, en el orden de la lista. */
+export function overlayItems(o: Overlay): Item[] {
   const t = o.kind === 'text' ? o : null;
   const list: Item[] = [
     { id: 'font', label: 'Fuente', icon: <Type size={18} />, summary: t && FONTS[t.font]?.label, textOnly: true },
@@ -98,7 +99,7 @@ function items(o: Overlay): Item[] {
  */
 export function OverlayForm({ overlayId, autoFocus }: OverlayFormProps) {
   const overlay = useProjectStore((s) => s.overlays.find((o) => o.id === overlayId));
-  const [section, setSection] = useState<SectionId | null>(null);
+  const [section, setSection] = useState<OverlaySectionId | null>(null);
   const [fontsOpen, setFontsOpen] = useState(false);
   const formRef = useRef<HTMLDivElement>(null);
   // Al entrar o salir de un ajuste, el panel vuelve arriba.
@@ -114,7 +115,7 @@ export function OverlayForm({ overlayId, autoFocus }: OverlayFormProps) {
   }, [overlayId]);
   if (!overlay) return null;
 
-  const list = items(overlay);
+  const list = overlayItems(overlay);
   const current = list.find((i) => i.id === section);
 
   if (current) {
@@ -132,21 +133,7 @@ export function OverlayForm({ overlayId, autoFocus }: OverlayFormProps) {
   return (
     <div className="overlay-form" ref={formRef}>
       {overlay.kind === 'text' && <TextInput overlay={overlay} autoFocus={autoFocus} />}
-      <ul className="prop-list">
-        {list.map((i) => (
-          <li key={i.id}>
-            <button
-              className="prop-list__item"
-              onClick={() => (i.id === 'font' ? setFontsOpen(true) : setSection(i.id))}
-            >
-              <span className="prop-list__icon">{i.icon}</span>
-              <span className="prop-list__label">{i.label}</span>
-              <span className="prop-list__value">{i.summary}</span>
-              <ChevronRight size={16} className="prop-list__chevron" />
-            </button>
-          </li>
-        ))}
-      </ul>
+      <OverlayFunctionList overlay={overlay} onOpen={(id) => (id === 'font' ? setFontsOpen(true) : setSection(id))} />
       {fontsOpen && overlay.kind === 'text' && (
         <FontPicker
           sample={overlay.text}
@@ -163,7 +150,8 @@ export function OverlayForm({ overlayId, autoFocus }: OverlayFormProps) {
   );
 }
 
-function SectionBody({ id, overlay }: { id: SectionId; overlay: Overlay }) {
+/** El ajuste de una función (sin la lista). */
+export function SectionBody({ id, overlay }: { id: OverlaySectionId; overlay: Overlay }) {
   switch (id) {
     case 'size':
       return <SizeSection overlay={overlay} />;
@@ -192,7 +180,7 @@ function SectionBody({ id, overlay }: { id: SectionId; overlay: Overlay }) {
   }
 }
 
-function TextInput({ overlay, autoFocus }: { overlay: TextOverlay; autoFocus?: boolean }) {
+export function TextInput({ overlay, autoFocus }: { overlay: TextOverlay; autoFocus?: boolean }) {
   const { beginEdit, updateOverlayLive } = useProjectStore.getState();
   return (
     <textarea
@@ -207,5 +195,57 @@ function TextInput({ overlay, autoFocus }: { overlay: TextOverlay; autoFocus?: b
       }}
       onChange={(e) => updateOverlayLive(overlay.id, { text: e.target.value })}
     />
+  );
+}
+
+/** Lista de funciones de una capa: cada fila muestra el valor actual y abre su ajuste. */
+export function OverlayFunctionList({
+  overlay,
+  onOpen,
+  compact,
+}: {
+  overlay: Overlay;
+  onOpen: (id: OverlaySectionId) => void;
+  compact?: boolean;
+}) {
+  return (
+    <ul className={`prop-list ${compact ? 'prop-list--compact' : ''}`}>
+      {overlayItems(overlay).map((i) => (
+        <li key={i.id}>
+          <button className="prop-list__item" onClick={() => onOpen(i.id)}>
+            <span className="prop-list__icon">{i.icon}</span>
+            <span className="prop-list__label">{i.label}</span>
+            <span className="prop-list__value">{i.summary}</span>
+            <ChevronRight size={16} className="prop-list__chevron" />
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * Celular: un ajuste suelto en la hoja lateral (la lista está en el panel de herramientas),
+ * o solo el contenido del texto con section = 'text'.
+ */
+export function OverlaySectionPanel({
+  overlayId,
+  section,
+  autoFocus,
+}: {
+  overlayId: string;
+  section: OverlaySectionId | 'text';
+  autoFocus?: boolean;
+}) {
+  const overlay = useProjectStore((s) => s.overlays.find((o) => o.id === overlayId));
+  if (!overlay) return null;
+  return (
+    <div className="overlay-form">
+      {section === 'text' ? (
+        overlay.kind === 'text' && <TextInput overlay={overlay} autoFocus={autoFocus} />
+      ) : (
+        <SectionBody id={section} overlay={overlay} />
+      )}
+    </div>
   );
 }

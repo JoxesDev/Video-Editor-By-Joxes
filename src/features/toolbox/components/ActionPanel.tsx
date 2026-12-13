@@ -30,13 +30,15 @@ import { FilterControl, SpeedControl, TransitionControl } from '@/features/effec
 import { useToolView, type ClipToolView } from '../store';
 import { AUDIO_ACCEPT } from '@/shared/lib/media';
 import { AudioControls, extractAudio } from '@/features/audio-track';
+import { FontPicker, OverlayFunctionList, type OverlaySectionId } from '@/features/overlays';
+import { useState } from 'react';
 
 interface ActionPanelProps {
   onOpenLibrary: () => void;
   onOpenExport: () => void;
   onOpenSubtitles: () => void;
-  /** Abrir la edición de una capa (texto/imagen). */
-  onEditOverlay: (id: string) => void;
+  /** Abrir la edición de una capa: el contenido del texto ('text', por defecto) o una función. */
+  onEditOverlay: (id: string, section?: OverlaySectionId | 'text') => void;
 }
 
 /**
@@ -75,7 +77,7 @@ export function ActionPanel({ onOpenLibrary, onOpenExport, onOpenSubtitles, onEd
 
       <div className="action-panel__body">
         {selectedOverlayId ? (
-          <OverlayTools overlayId={selectedOverlayId} onEdit={() => onEditOverlay(selectedOverlayId)} />
+          <OverlayTools overlayId={selectedOverlayId} onEdit={(section) => onEditOverlay(selectedOverlayId, section)} />
         ) : selectedAudioId ? (
           <AudioTools audioId={selectedAudioId} />
         ) : selectedId ? (
@@ -118,32 +120,53 @@ export function ActionPanel({ onOpenLibrary, onOpenExport, onOpenSubtitles, onEd
   );
 }
 
-/** Herramientas de la capa seleccionada (texto o imagen). */
-function OverlayTools({ overlayId, onEdit }: { overlayId: string; onEdit: () => void }) {
+/**
+ * Herramientas de la capa seleccionada (texto o imagen), como en KineMaster: arriba las acciones
+ * y debajo la lista de funciones; cada una abre su ajuste en la hoja lateral. «Editar» solo
+ * cambia lo que dice el texto. La fuente se elige en su propia ventana.
+ */
+function OverlayTools({ overlayId, onEdit }: { overlayId: string; onEdit: (section: OverlaySectionId | 'text') => void }) {
   const overlay = useProjectStore((s) => s.overlays.find((o) => o.id === overlayId));
-  const { duplicateOverlay, deleteOverlay } = useProjectStore.getState();
+  const { duplicateOverlay, deleteOverlay, updateOverlay } = useProjectStore.getState();
+  const [fontsOpen, setFontsOpen] = useState(false);
   if (!overlay) return null;
 
   return (
-    <div className="clip-tools">
+    <div className="clip-tools overlay-tools">
       <p className="clip-tools__title">
         {overlay.kind === 'text' ? 'Texto' : 'Imagen'} · <span className="muted">{overlayLabel(overlay)}</span>
       </p>
-      <div className="clip-tools__grid">
-        <button className="tool" onClick={onEdit}>
-          <Pencil size={26} />
-          <span>{overlay.kind === 'text' ? 'Editar' : 'Ajustar'}</span>
-        </button>
-        <button className="tool" onClick={() => duplicateOverlay(overlayId)}>
-          <Copy size={26} />
+      <div className="overlay-tools__actions">
+        {overlay.kind === 'text' && (
+          <button className="tool tool--row" onClick={() => onEdit('text')}>
+            <Pencil size={18} />
+            <span>Editar</span>
+          </button>
+        )}
+        <button className="tool tool--row" onClick={() => duplicateOverlay(overlayId)} aria-label="Duplicar">
+          <Copy size={18} />
           <span>Duplicar</span>
         </button>
-        <button className="tool tool--danger" onClick={() => deleteOverlay(overlayId)}>
-          <Trash2 size={26} />
+        <button className="tool tool--row tool--danger" onClick={() => deleteOverlay(overlayId)} aria-label="Eliminar">
+          <Trash2 size={18} />
           <span>Eliminar</span>
         </button>
       </div>
-      <p className="clip-tools__hint">Arrástralo en la vista previa para moverlo</p>
+      <div className="overlay-tools__list">
+        <OverlayFunctionList
+          overlay={overlay}
+          compact
+          onOpen={(id) => (id === 'font' ? setFontsOpen(true) : onEdit(id))}
+        />
+      </div>
+      {fontsOpen && overlay.kind === 'text' && (
+        <FontPicker
+          sample={overlay.text}
+          value={overlay.font}
+          onPick={(font) => updateOverlay(overlayId, { font })}
+          onClose={() => setFontsOpen(false)}
+        />
+      )}
     </div>
   );
 }

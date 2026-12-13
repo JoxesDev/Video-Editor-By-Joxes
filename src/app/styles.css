@@ -1304,3 +1304,22 @@ a { color: var(--accent); }
 .channel-option.is-active .channel-option__icon { background: var(--accent); color: #000; }
 .channel-option__text { display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
 .channel-option__text span { color: var(--muted); }
+
+/* Capa seleccionada en el celular: acciones arriba y lista de funciones debajo (estilo KineMaster) */
+.overlay-tools { gap: 8px; }
+.overlay-tools__actions { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; flex: none; }
+.tool--row { flex-direction: row; gap: 6px; min-height: 40px; padding: 6px 8px; }
+.overlay-tools__list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  border-radius: 12px;
+}
+.prop-list--compact .prop-list__item { min-height: 44px; padding: 8px 10px; gap: 10px; font-size: 14px; }
+.prop-list--compact .prop-list__value { font-size: 12px; max-width: 45%; }
+@container (max-width: 300px) {
+  .tool--row span { display: none; }
+  .prop-list--compact .prop-list__value { display: none; }
+}

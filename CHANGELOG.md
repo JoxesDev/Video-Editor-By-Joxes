@@ -10,6 +10,12 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
+## [1.1.0-alpha.4] - 2026-12-13
+
+### Cambiado
+- Celular, estilo KineMaster: al seleccionar un texto, el panel de herramientas muestra arriba Editar, Duplicar y Eliminar, y debajo la lista de funciones (Fuente, Estilo, Color, Tamaño, Opacidad, Combinación, Borde, Sombra, Brillo, Fondo, Animación). Cada función abre solo su ajuste en la hoja lateral.
+- «Editar» ahora solo cambia lo que dice el texto. Las imágenes muestran la misma lista con sus funciones.
+
 ## [1.1.0-alpha.3] - 2026-12-13
 
 ### Agregado
