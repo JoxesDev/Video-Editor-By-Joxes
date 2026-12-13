@@ -3,14 +3,28 @@
 // Las posiciones y tamaños son relativos al lienzo, así se ven igual en la vista previa
 // y en la exportación a cualquier resolución.
 
-export const FONTS = {
-  sans: { label: 'Moderna', css: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif' },
-  serif: { label: 'Clásica', css: 'Georgia, "Times New Roman", serif' },
-  impact: { label: 'Impacto', css: 'Impact, "Arial Black", "Helvetica Neue", sans-serif' },
-  mono: { label: 'Máquina', css: '"Courier New", ui-monospace, monospace' },
-  hand: { label: 'A mano', css: '"Marker Felt", "Comic Sans MS", "Bradley Hand", cursive' },
+import { animStateAt, hasAnimation, type OverlayAnimations } from './animations';
+import { fontCss, fontWeight, isFontReady, loadFont, type FontId } from './fonts';
+
+export const BLEND_MODES = {
+  normal: 'Normal',
+  multiply: 'Multiplicar',
+  screen: 'Trama',
+  overlay: 'Superponer',
+  darken: 'Oscurecer',
+  lighten: 'Aclarar',
+  'color-dodge': 'Sobreexponer',
+  'color-burn': 'Subexponer',
+  'hard-light': 'Luz fuerte',
+  'soft-light': 'Luz suave',
+  difference: 'Diferencia',
+  exclusion: 'Exclusión',
+  hue: 'Tono',
+  saturation: 'Saturación',
+  color: 'Color',
+  luminosity: 'Luminosidad',
 } as const;
-export type FontId = keyof typeof FONTS;
+export type BlendMode = keyof typeof BLEND_MODES;
 
 interface OverlayBase {
   id: string;
@@ -20,6 +34,44 @@ interface OverlayBase {
   y: number; // centro, 0–1 del alto del lienzo
   scale: number; // 1 = tamaño normal
   opacity: number; // 0–1
+  /** Modo de fusión con lo que hay debajo (video y otras capas). */
+  blend?: BlendMode;
+  /** Animaciones de entrada, general (en bucle) y salida. */
+  anim?: OverlayAnimations;
+}
+
+/** Borde de las letras. width: fracción del tamaño de letra. */
+export interface TextStroke {
+  enabled: boolean;
+  color: string;
+  width: number;
+}
+
+/** Sombra. distance y blur: fracción del tamaño de letra; angle en grados (90 = hacia abajo). */
+export interface TextShadow {
+  enabled: boolean;
+  color: string;
+  opacity: number;
+  distance: number;
+  angle: number;
+  blur: number;
+}
+
+/** Brillo (resplandor alrededor de las letras). size e intensity: 0–1. */
+export interface TextGlow {
+  enabled: boolean;
+  color: string;
+  size: number;
+  intensity: number;
+}
+
+/** Fondo detrás del texto. radius y padding: fracción del tamaño de letra. */
+export interface TextBackground {
+  enabled: boolean;
+  color: string;
+  opacity: number;
+  radius: number;
+  padding: number;
 }
 
 export interface TextOverlay extends OverlayBase {
@@ -28,9 +80,12 @@ export interface TextOverlay extends OverlayBase {
   font: FontId;
   color: string;
   bold: boolean;
-  outline: boolean;
-  background: boolean;
+  italic?: boolean;
   align: 'left' | 'center' | 'right';
+  stroke: TextStroke;
+  shadow: TextShadow;
+  glow: TextGlow;
+  bg: TextBackground;
   /** Creado por los subtítulos automáticos (se reemplaza al volver a generarlos). */
   subtitle?: boolean;
 }
@@ -55,26 +110,23 @@ export interface OverlayBox {
   height: number;
 }
 
-const fontString = (o: TextOverlay, px: number) => `${o.bold ? 700 : 500} ${px}px ${FONTS[o.font].css}`;
+type Ctx2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
-function textMetrics(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, o: TextOverlay, H: number) {
+const fontString = (o: TextOverlay, px: number) =>
+  `${o.italic ? 'italic ' : ''}${fontWeight(o.font, o.bold)} ${px}px ${fontCss(o.font)}`;
+
+function textMetrics(ctx: Ctx2D, o: TextOverlay, H: number) {
   const fontPx = Math.max(4, o.scale * TEXT_BASE * H);
   ctx.font = fontString(o, fontPx);
   const lines = (o.text || ' ').split('\n');
   const textWidth = Math.max(...lines.map((l) => ctx.measureText(l || ' ').width));
   const lineHeight = fontPx * 1.2;
-  const pad = o.background ? fontPx * 0.35 : fontPx * 0.1;
+  const pad = o.bg.enabled ? fontPx * o.bg.padding : fontPx * 0.1;
   return { fontPx, lines, textWidth, lineHeight, pad, width: textWidth + pad * 2, height: lines.length * lineHeight + pad * 2 };
 }
 
-/** Caja que ocupa la capa en el lienzo (en px del lienzo). */
-export function measureOverlay(
-  ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
-  o: CompositionOverlay,
-  W: number,
-  H: number,
-  getImage?: ImageResolver,
-): OverlayBox {
+/** Caja que ocupa la capa en el lienzo (en px del lienzo), sin animación. */
+export function measureOverlay(ctx: Ctx2D, o: CompositionOverlay, W: number, H: number, getImage?: ImageResolver): OverlayBox {
   const cx = o.x * W;
   const cy = o.y * H;
   if (o.kind === 'text') {
@@ -87,23 +139,36 @@ export function measureOverlay(
   return { cx, cy, width, height };
 }
 
-/** Color de contorno que contrasta con el color del texto. */
-function contrastOf(hex: string): string {
-  const n = parseInt(hex.replace('#', ''), 16);
-  const lum = 0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255);
-  return lum > 140 ? '#000' : '#fff';
-}
+/** Alguna de las capas se mueve con el tiempo (hay que redibujarla aunque el video no cambie). */
+export const isAnimated = (o: CompositionOverlay): boolean => hasAnimation(o.anim);
 
+/**
+ * Dibuja una capa. t es el instante de la línea de tiempo (para las animaciones); sin t se
+ * dibuja quieta.
+ */
 export function drawOverlay(
-  ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
+  ctx: Ctx2D,
   o: CompositionOverlay,
   W: number,
   H: number,
   getImage?: ImageResolver,
+  t?: number,
 ): void {
   ctx.save();
   try {
-    ctx.globalAlpha = Math.max(0, Math.min(1, o.opacity));
+    const a = t === undefined ? null : animStateAt(o.anim, o.start, o.duration, t);
+    const alpha = Math.max(0, Math.min(1, o.opacity * (a?.alpha ?? 1)));
+    if (alpha <= 0.001) return;
+    ctx.globalAlpha = alpha;
+    ctx.globalCompositeOperation = !o.blend || o.blend === 'normal' ? 'source-over' : o.blend;
+    if (a && (a.dx || a.dy || a.scale !== 1 || a.rotate)) {
+      const cx = o.x * W;
+      const cy = o.y * H;
+      ctx.translate(cx + a.dx * H, cy + a.dy * H);
+      if (a.rotate) ctx.rotate(a.rotate);
+      if (a.scale !== 1) ctx.scale(a.scale, a.scale);
+      ctx.translate(-cx, -cy);
+    }
     if (o.kind === 'image') {
       const img = getImage?.(o.imageId);
       if (img && img.width > 0) {
@@ -111,7 +176,7 @@ export function drawOverlay(
         ctx.drawImage(img, box.cx - box.width / 2, box.cy - box.height / 2, box.width, box.height);
       }
     } else {
-      drawText(ctx, o, W, H);
+      drawText(ctx, o, W, H, a?.chars ?? 1);
     }
   } catch (err) {
     // Una capa que falla no debe impedir que se dibujen las demás ni el video.
@@ -121,50 +186,112 @@ export function drawOverlay(
   }
 }
 
+function hexToRgba(hex: string, alpha: number): string {
+  const n = parseInt(hex.replace('#', '').padEnd(6, '0').slice(0, 6), 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})`;
+}
+
+/** Recorta las líneas a los primeros caracteres visibles (máquina de escribir). */
+function visibleLines(lines: string[], chars: number): string[] {
+  if (chars >= 1) return lines;
+  const total = lines.reduce((n, l) => n + [...l].length, 0);
+  let left = Math.floor(total * chars);
+  return lines.map((l) => {
+    const cs = [...l];
+    const shown = cs.slice(0, Math.max(0, left)).join('');
+    left -= cs.length;
+    return shown;
+  });
+}
+
 /**
- * Dibuja el texto directo en el lienzo, en cada cuadro. Se evita la sombra difuminada
- * (shadowBlur), que es muy lenta en Safari: la sombra es una copia oscura desplazada.
+ * Dibuja el texto directo en el lienzo, en cada cuadro, por capas: fondo, brillo, sombra, borde
+ * y relleno. El brillo se hace con trazos anchos semitransparentes y la sombra es una copia
+ * desplazada; solo se usa shadowBlur (lento en Safari) si se pide una sombra difuminada.
  * No se guarda en caché a propósito: en iPhone, con poca memoria, el sistema puede borrar el
  * contenido de los lienzos que no están en pantalla y el texto aparecería en blanco.
  */
-function drawText(
-  ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
-  o: TextOverlay,
-  W: number,
-  H: number,
-): void {
+function drawText(ctx: Ctx2D, o: TextOverlay, W: number, H: number, chars: number): void {
+  if (!isFontReady(o.font)) void loadFont(o.font); // mientras tanto, la fuente de respaldo
   const m = textMetrics(ctx, o, H);
   const left = o.x * W - m.width / 2;
   const top = o.y * H - m.height / 2;
+  const alpha = ctx.globalAlpha;
 
-  if (o.background) {
-    ctx.fillStyle = contrastOf(o.color) === '#000' ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255,0.85)';
+  if (o.bg.enabled) {
+    ctx.fillStyle = hexToRgba(o.bg.color, o.bg.opacity);
     ctx.beginPath();
-    ctx.roundRect(left, top, m.width, m.height, m.fontPx * 0.25);
+    ctx.roundRect(left, top, m.width, m.height, Math.min(m.height / 2, m.fontPx * o.bg.radius));
     ctx.fill();
   }
 
   ctx.textBaseline = 'middle';
   ctx.textAlign = o.align;
+  ctx.lineJoin = 'round';
   const x = o.align === 'left' ? left + m.pad : o.align === 'right' ? left + m.width - m.pad : left + m.width / 2;
   const lineY = (i: number) => top + m.pad + m.lineHeight * (i + 0.5);
+  const lines = visibleLines(m.lines, chars);
+  const strokeW = o.stroke.enabled ? Math.max(0.5, m.fontPx * o.stroke.width) : 0;
+  const each = (fn: (line: string, y: number) => void) =>
+    lines.forEach((line, i) => {
+      if (line) fn(line, lineY(i));
+    });
 
-  if (o.outline) {
-    ctx.lineJoin = 'round';
-    ctx.lineWidth = m.fontPx * 0.14;
-    ctx.strokeStyle = contrastOf(o.color);
-    m.lines.forEach((line, i) => ctx.strokeText(line, x, lineY(i)));
-  } else if (!o.background) {
-    // Sombra simple para que el texto se lea sobre cualquier imagen
-    const offset = Math.max(1, m.fontPx * 0.05);
-    const alpha = ctx.globalAlpha;
-    ctx.globalAlpha = alpha * 0.55;
-    ctx.fillStyle = '#000';
-    m.lines.forEach((line, i) => ctx.fillText(line, x + offset * 0.5, lineY(i) + offset));
+  if (o.glow.enabled && o.glow.intensity > 0) {
+    // Tres trazos cada vez más finos: el centro queda más intenso y se desvanece hacia afuera.
+    ctx.strokeStyle = o.glow.color;
+    ctx.globalAlpha = alpha * Math.min(1, o.glow.intensity * 0.45);
+    for (const k of [1, 0.6, 0.3]) {
+      ctx.lineWidth = strokeW + m.fontPx * (0.08 + o.glow.size * 0.6) * k;
+      each((line, y) => ctx.strokeText(line, x, y));
+    }
     ctx.globalAlpha = alpha;
   }
+
+  if (o.shadow.enabled && o.shadow.opacity > 0) {
+    const rad = (o.shadow.angle * Math.PI) / 180;
+    const dist = m.fontPx * o.shadow.distance;
+    const sx = Math.cos(rad) * dist;
+    const sy = Math.sin(rad) * dist;
+    const color = hexToRgba(o.shadow.color, o.shadow.opacity);
+    if (o.shadow.blur > 0.01) {
+      // Sombra difuminada: el texto se dibuja fuera del lienzo y solo cae su sombra.
+      const t = ctx.getTransform();
+      // Lejos en pantalla aunque la capa esté achicada por una animación.
+      const far = (W + H + m.width * 2) / Math.max(0.01, Math.hypot(t.a, t.b));
+      ctx.shadowColor = color;
+      ctx.shadowBlur = m.fontPx * o.shadow.blur * 0.5 * Math.hypot(t.a, t.b);
+      ctx.shadowOffsetX = sx * t.a + sy * t.c + far * t.a;
+      ctx.shadowOffsetY = sx * t.b + sy * t.d + far * t.b;
+      ctx.fillStyle = '#000';
+      ctx.strokeStyle = '#000';
+      ctx.lineWidth = strokeW;
+      each((line, y) => {
+        if (strokeW) ctx.strokeText(line, x - far, y);
+        ctx.fillText(line, x - far, y);
+      });
+      ctx.shadowColor = 'transparent';
+      ctx.shadowBlur = 0;
+      ctx.shadowOffsetX = 0;
+      ctx.shadowOffsetY = 0;
+    } else {
+      ctx.fillStyle = color;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = strokeW;
+      each((line, y) => {
+        if (strokeW) ctx.strokeText(line, x + sx, y + sy);
+        ctx.fillText(line, x + sx, y + sy);
+      });
+    }
+  }
+
+  if (strokeW) {
+    ctx.lineWidth = strokeW;
+    ctx.strokeStyle = o.stroke.color;
+    each((line, y) => ctx.strokeText(line, x, y));
+  }
   ctx.fillStyle = o.color;
-  m.lines.forEach((line, i) => ctx.fillText(line, x, lineY(i)));
+  each((line, y) => ctx.fillText(line, x, y));
 }
 
 /** Capas visibles en el instante t, en orden de dibujo (las últimas quedan encima). */

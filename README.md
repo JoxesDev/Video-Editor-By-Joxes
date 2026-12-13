@@ -2,7 +2,7 @@
 
 Editor de video online de código abierto, estilo CapCut. Todo el procesamiento ocurre en el navegador: los videos nunca se suben a un servidor.
 
-**Estado:** alpha (v1.1.0-alpha.0) — editar (dividir, recortar, mover, duplicar, deshacer), texto e imágenes, filtros de color, velocidad, transiciones, subtítulos automáticos, pista de música, audio con volumen y exportar a MP4. Interfaz estilo editor móvil en el celular y de escritorio en el computador. Ver el [CHANGELOG](CHANGELOG.md).
+**Estado:** alpha (v1.1.0-alpha.1) — editar (dividir, recortar, mover, duplicar, deshacer), texto avanzado (26 fuentes de Google Fonts, borde, sombra, brillo, fondo, modos de fusión y animaciones) e imágenes, filtros de color, velocidad, transiciones, subtítulos automáticos, pista de música, audio con volumen y exportar a MP4. Interfaz estilo editor móvil en el celular y de escritorio en el computador. Ver el [CHANGELOG](CHANGELOG.md).
 
 ## Empezar
 
@@ -96,3 +96,5 @@ Vercel despliega solo. Cada build publica `/version.json` (versión + commit) y 
 ## Licencia
 
 [GPL-3.0-or-later](LICENSE)
+
+Las fuentes de los textos son de Google Fonts, distribuidas con [Fontsource](https://fontsource.org) bajo la SIL Open Font License 1.1 o la Apache License 2.0 (según cada fuente). La licencia de cada una se publica con la app en `fonts/licenses/`.

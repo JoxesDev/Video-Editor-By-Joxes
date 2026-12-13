@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import type { VideoSample } from 'mediabunny';
-import { drawOverlay, type CompositionOverlay, type ImageResolver } from './overlays';
+import { drawOverlay, isAnimated, type CompositionOverlay, type ImageResolver } from './overlays';
+import { onFontLoaded } from './fonts';
 import { FilterPass, isNeutralFilter, type FilterSettings } from './filters';
 import { ease, type TransitionType } from './transitions';
 
@@ -38,6 +39,9 @@ export class Renderer2D {
   private readonly base: HTMLCanvasElement;
   private readonly baseCtx: CanvasRenderingContext2D;
   private overlays: CompositionOverlay[] = [];
+  /** Instante de la línea de tiempo de las capas (para sus animaciones). */
+  private time = 0;
+  private animated = false;
   /** El lienzo visible se está dibujando directo (reproducción): la base no está al día. */
   private live = false;
   private filterPass: FilterPass | null = null;
@@ -59,6 +63,10 @@ export class Renderer2D {
       const baseCtx = this.base.getContext('2d');
       if (!baseCtx) throw new Error('Canvas 2D no disponible.');
       this.baseCtx = baseCtx;
+      // Al terminar de descargar una fuente, el texto se vuelve a dibujar con ella.
+      onFontLoaded(() => {
+        if (!this.live && this.overlays.some((o) => o.kind === 'text')) this.present();
+      });
     }
   }
 
@@ -97,10 +105,15 @@ export class Renderer2D {
       this.render(scene);
       return;
     }
+    if (this.animated) {
+      // Con capas animadas se pasa por la base: así se pueden redibujar entre cuadros de video.
+      this.render(scene);
+      return;
+    }
     const { width: W, height: H } = this.canvas;
     this.live = true;
     this.paint(this.ctx, scene);
-    for (const o of this.overlays) drawOverlay(this.ctx, o, W, H, this.getImage);
+    for (const o of this.overlays) drawOverlay(this.ctx, o, W, H, this.getImage, this.time);
   }
 
   /** Dibuja la escena en la base y presenta (vista previa en pausa y exportación). */
@@ -214,20 +227,38 @@ export class Renderer2D {
     return c;
   }
 
-  /** Cambia las capas visibles y redibuja la composición (sin tocar el video). */
-  setOverlays(overlays: CompositionOverlay[]): void {
+  /** Hay capas animadas a la vista: hay que redibujar aunque el video no cambie. */
+  get hasAnimatedOverlays(): boolean {
+    return this.animated;
+  }
+
+  /** Redibuja solo las capas animadas sobre el último cuadro (entre cuadros de video). */
+  presentIfAnimated(): boolean {
+    if (!this.animated || this.live || this.direct) return false;
+    this.present();
+    return true;
+  }
+
+  /**
+   * Cambia las capas visibles (y el instante, para sus animaciones) y redibuja la composición
+   * sin tocar el video.
+   */
+  setOverlays(overlays: CompositionOverlay[], time = this.time): void {
     const same =
       overlays.length === this.overlays.length && overlays.every((o, i) => o === this.overlays[i]);
+    const moved = time !== this.time;
     this.overlays = overlays;
+    this.time = time;
+    this.animated = overlays.some(isAnimated);
     // En modo directo o durante la reproducción, las capas se dibujan con el próximo cuadro
     // (la base no tiene el cuadro actual).
-    if (!same && !this.direct && !this.live) this.present();
+    if ((!same || (moved && this.animated)) && !this.direct && !this.live) this.present();
   }
 
   /** Combina la base con las capas en el lienzo visible. */
   present(): void {
     const { width: W, height: H } = this.canvas;
     if (!this.direct) this.ctx.drawImage(this.base, 0, 0);
-    for (const o of this.overlays) drawOverlay(this.ctx, o, W, H, this.getImage);
+    for (const o of this.overlays) drawOverlay(this.ctx, o, W, H, this.getImage, this.time);
   }
 }

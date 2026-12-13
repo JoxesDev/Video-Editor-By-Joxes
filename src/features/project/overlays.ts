@@ -25,9 +25,15 @@ export function newTextOverlay(id: string, start: number): TextOverlay {
     font: 'sans',
     color: '#ffffff',
     bold: true,
-    outline: false,
-    background: false,
+    italic: false,
     align: 'center',
+    stroke: { enabled: false, color: '#000000', width: 0.12 },
+    // Sombra suave por defecto para que el texto se lea sobre cualquier imagen
+    shadow: { enabled: true, color: '#000000', opacity: 0.55, distance: 0.06, angle: 60, blur: 0 },
+    glow: { enabled: false, color: '#22d3ee', size: 0.4, intensity: 0.8 },
+    bg: { enabled: false, color: '#000000', opacity: 0.6, radius: 0.25, padding: 0.35 },
+    blend: 'normal',
+    anim: {},
   };
 }
 

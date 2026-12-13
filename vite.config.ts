@@ -1,7 +1,7 @@
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { execSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath, URL } from 'node:url';
 
 // Los headers COOP/COEP activan SharedArrayBuffer (necesario para FFmpeg.wasm multihilo).
@@ -86,11 +86,30 @@ function versionFile(): Plugin {
   };
 }
 
+/**
+ * Las licencias OFL y Apache piden distribuir el aviso de licencia junto a las fuentes: se
+ * publica la de cada fuente de Fontsource en fonts/licenses/<fuente>.txt.
+ */
+function fontLicenses(): Plugin {
+  return {
+    name: 'font-licenses',
+    generateBundle() {
+      const dir = fileURLToPath(new URL('./node_modules/@fontsource/', import.meta.url));
+      if (!existsSync(dir)) return;
+      for (const pkg of readdirSync(dir)) {
+        const file = `${dir}${pkg}/LICENSE`;
+        if (!existsSync(file)) continue;
+        this.emitFile({ type: 'asset', fileName: `fonts/licenses/${pkg}.txt`, source: readFileSync(file, 'utf8') });
+      }
+    },
+  };
+}
+
 export default defineConfig(({ command, isPreview }) => ({
   // En el build, cada canal va en su carpeta (/beta/ o /alpha/); en desarrollo, en la raíz.
   base: command === 'build' || isPreview ? `/${channel}/` : '/',
   build: { outDir: `dist/${channel}`, emptyOutDir: true },
-  plugins: [react(), versionFile()],
+  plugins: [react(), versionFile(), fontLicenses()],
   define: {
     __APP_CHANNEL__: JSON.stringify(channel),
     __APP_VERSION__: JSON.stringify(buildInfo.version),

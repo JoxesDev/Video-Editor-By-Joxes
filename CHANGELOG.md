@@ -10,6 +10,19 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
+## [1.1.0-alpha.1] - 2026-12-13
+
+### Agregado
+- Edición avanzada de texto: al editar un texto, cada función aparece en una lista con su valor actual y se abre al tocarla (en el celular y en el inspector de escritorio).
+- 26 fuentes libres de Google Fonts (licencias OFL y Apache, vía Fontsource) en cinco categorías: modernas, títulos, elegantes, a mano y divertidas. Se sirven desde la app y solo se descargan al usarlas.
+- Negrita y cursiva.
+- Borde con color y grosor; sombra con color, opacidad, distancia, ángulo y difuminado; brillo (resplandor) con color, tamaño e intensidad; fondo con color, opacidad, redondeo y margen.
+- Combinación: 16 modos de fusión con el video (multiplicar, trama, superponer, diferencia…), también para imágenes.
+- Animaciones de entrada, general (en bucle) y salida, con su duración, para textos e imágenes. Al elegir una se reproduce para verla; también salen al exportar.
+
+### Cambiado
+- Los subtítulos automáticos usan el borde nuevo; los textos nuevos traen una sombra suave que se puede ajustar o quitar.
+
 ## [1.1.0-alpha.0] - 2026-12-12
 
 ### Cambiado

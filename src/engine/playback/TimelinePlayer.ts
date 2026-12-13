@@ -249,7 +249,7 @@ export class TimelinePlayer {
 
   setOverlays(overlays: CompositionOverlay[], duration: number): void {
     this.comp = { ...this.comp, overlays, duration };
-    this.renderer.setOverlays(overlaysAt(overlays, this.time));
+    this.renderer.setOverlays(overlaysAt(overlays, this.time), this.time);
   }
 
   /** Los archivos cambiaron (por ejemplo, ya está lista una copia liviana): se vuelven a abrir. */
@@ -356,7 +356,7 @@ export class TimelinePlayer {
   // --- interno -------------------------------------------------------------------------------
 
   private async drawAt(t: number, gen: number): Promise<void> {
-    this.renderer.setOverlays(overlaysAt(this.comp.overlays, t));
+    this.renderer.setOverlays(overlaysAt(this.comp.overlays, t), t);
     const hit = activeAt(this.comp, t);
     if (!hit) {
       this.showingClip = false;
@@ -526,7 +526,7 @@ export class TimelinePlayer {
       return;
     }
     this.time = t;
-    this.renderer.setOverlays(overlaysAt(this.comp.overlays, t));
+    this.renderer.setOverlays(overlaysAt(this.comp.overlays, t), t);
 
     const hit = activeAt(this.comp, t);
     if (!hit && this.showingClip) {
@@ -557,6 +557,9 @@ export class TimelinePlayer {
         }
       }
     }
+    // Capas animadas sobre un cuadro quieto (imagen, video a pocos fps o fondo negro).
+    const now = performance.now();
+    if (now - this.lastDrawAt >= PREVIEW_MIN_FRAME_MS && this.renderer.presentIfAnimated()) this.lastDrawAt = now;
 
     this.emit();
     this.rafId = requestAnimationFrame(this.tick);

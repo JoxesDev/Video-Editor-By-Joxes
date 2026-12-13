@@ -17,17 +17,43 @@ export {
   type ExportResult,
 } from './export/exportComposition';
 export {
-  FONTS,
+  BLEND_MODES,
   drawOverlay,
+  isAnimated,
   measureOverlay,
   overlaysAt,
+  type BlendMode,
   type CompositionOverlay,
-  type FontId,
+  type TextBackground,
+  type TextGlow,
+  type TextShadow,
+  type TextStroke,
   type ImageOverlay,
   type ImageResolver,
   type OverlayBox,
   type TextOverlay,
 } from './render/overlays';
+export {
+  FONTS,
+  FONT_CATEGORIES,
+  fontCss,
+  isFontReady,
+  loadFont,
+  onFontLoaded,
+  type FontCategory,
+  type FontId,
+} from './render/fonts';
+export {
+  ANIM_IN_OUT,
+  ANIM_LOOP,
+  DEFAULT_IN_OUT_DURATION,
+  DEFAULT_LOOP_DURATION,
+  inOutDurations,
+  type AnimInOutType,
+  type AnimLoopType,
+  type OverlayAnim,
+  type OverlayAnimations,
+} from './render/animations';
 export { createProxy, needsProxy, PROXY_SHORT_SIDE } from './decode/proxy';
 export {
   FILTER_PRESETS,

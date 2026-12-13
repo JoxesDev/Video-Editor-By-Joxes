@@ -16,6 +16,7 @@ import {
 } from 'mediabunny';
 import { Renderer2D } from '../render/Renderer2D';
 import { overlaysAt, type ImageResolver } from '../render/overlays';
+import { loadFonts } from '../render/fonts';
 import {
   activeAt,
   audioItems,
@@ -228,6 +229,8 @@ export async function exportComposition(
       output.addAudioTrack(audioSource);
     }
   }
+  // Las fuentes descargables tienen que estar listas antes del primer cuadro.
+  await loadFonts(comp.overlays.flatMap((o) => (o.kind === 'text' ? [o.font] : [])));
   await output.start();
   let audioUntil = 0; // hasta dónde se ha codificado el audio
 
@@ -260,7 +263,7 @@ export async function exportComposition(
         await audioSource.add(await mixAudio(comp, resolveAudio, audioUntil, to));
         audioUntil = to;
       }
-      renderer.setOverlays(overlaysAt(comp.overlays, t));
+      renderer.setOverlays(overlaysAt(comp.overlays, t), t);
       const hit = activeAt(comp, t);
 
       // Los clips que ya no se ven liberan su decodificador.
