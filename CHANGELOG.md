@@ -10,6 +10,11 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
+## [1.1.0-alpha.2] - 2026-12-13
+
+### Corregido
+- iPhone: al elegir una animación o tocar «Ver animación» no se reproducía. Ahora la reproducción arranca dentro del mismo toque y se detiene según el tiempo del video, no con un temporizador.
+
 ## [1.1.0-alpha.1] - 2026-12-13
 
 ### Agregado

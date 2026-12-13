@@ -70,11 +70,15 @@ export function BlendSection({ overlay }: { overlay: Overlay }) {
 
 type AnimSlot = 'in' | 'loop' | 'out';
 
-let previewTimer = 0;
+let stopPreview: (() => void) | null = null;
 
 /**
  * Reproduce el tramo de la capa donde se ve la animación (al elegirla o con «Ver») y se detiene
  * en un punto donde la capa queda visible.
+ *
+ * Saltar y reproducir van seguidos, sin esperar: en iPhone el audio (y con él la reproducción)
+ * solo puede arrancar dentro del mismo toque. El final se detecta con el tiempo del reproductor,
+ * no con un temporizador, porque en el celular decodificar el primer cuadro puede tardar.
  */
 function previewAnimation(o: Overlay, slot: AnimSlot): void {
   const { player } = usePlaybackStore.getState();
@@ -85,15 +89,32 @@ function previewAnimation(o: Overlay, slot: AnimSlot): void {
   const from = slot === 'out' ? Math.max(o.start, end - dout - 0.4) : o.start;
   const until = slot === 'in' ? o.start + din + 0.3 : slot === 'loop' ? Math.min(end, o.start + Math.max(din + 0.3, period * 2)) : end;
   const rest = slot === 'out' ? Math.max(o.start, end - dout - 0.05) : Math.min(until, end - dout - 0.05);
-  window.clearTimeout(previewTimer);
-  void player.seek(from).then(() => {
-    void player.play();
-    previewTimer = window.setTimeout(() => {
+
+  stopPreview?.();
+  let started = false;
+  const off = player.onChange(({ currentTime, playing }) => {
+    if (playing) started = true;
+    if (playing && currentTime >= until - 0.01) {
+      finish();
       player.pause();
       void player.seek(Math.max(o.start, rest));
-    }, (until - from) * 1000);
+    } else if (started && !playing) {
+      finish(); // se pausó a mano o terminó el video
+    }
   });
+  const safety = window.setTimeout(() => finish(), 15000);
+  const finish = () => {
+    off();
+    window.clearTimeout(safety);
+    if (stopPreview === finish) stopPreview = null;
+  };
+  stopPreview = finish;
+
+  if (usePlaybackStore.getState().playing) player.pause();
+  void player.seek(from);
+  void player.play();
 }
+
 const SLOTS: { id: AnimSlot; label: string }[] = [
   { id: 'in', label: 'Entrada' },
   { id: 'loop', label: 'General' },
