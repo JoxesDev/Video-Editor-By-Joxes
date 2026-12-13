@@ -22,6 +22,7 @@ export {
   isAnimated,
   measureOverlay,
   overlaysAt,
+  videoOverlayTime,
   type BlendMode,
   type CompositionOverlay,
   type TextBackground,
@@ -32,6 +33,7 @@ export {
   type ImageResolver,
   type OverlayBox,
   type TextOverlay,
+  type VideoOverlay,
 } from './render/overlays';
 export {
   FONTS,

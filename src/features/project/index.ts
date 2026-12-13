@@ -22,9 +22,11 @@ export {
   TEXT_COLORS,
   newTextOverlay,
   overlayEnd,
+  overlayKindLabel,
   overlayLabel,
   overlayLanes,
   type ImageOverlay,
   type Overlay,
   type TextOverlay,
+  type VideoOverlay,
 } from './overlays';

@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import type { VideoSample } from 'mediabunny';
-import { drawOverlay, isAnimated, type CompositionOverlay, type ImageResolver } from './overlays';
+import {
+  drawOverlay,
+  isAnimated,
+  type CompositionOverlay,
+  type ImageResolver,
+  type VideoFrameResolver,
+} from './overlays';
 import { onFontLoaded } from './fonts';
 import { FilterPass, isNeutralFilter, type FilterSettings } from './filters';
 import { ease, type TransitionType } from './transitions';
@@ -46,6 +52,8 @@ export class Renderer2D {
   private live = false;
   private filterPass: FilterPass | null = null;
   private readonly scratches: (HTMLCanvasElement | undefined)[] = [];
+  /** Cuadro actual de cada capa de video (lo entrega el reproductor o la exportación). */
+  private videoFrames?: VideoFrameResolver;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -68,6 +76,11 @@ export class Renderer2D {
         if (!this.live && this.overlays.some((o) => o.kind === 'text')) this.present();
       });
     }
+  }
+
+  /** De dónde sacar el cuadro actual de las capas de video. */
+  setVideoFrames(resolver: VideoFrameResolver): void {
+    this.videoFrames = resolver;
   }
 
   get width(): number {
@@ -113,7 +126,7 @@ export class Renderer2D {
     const { width: W, height: H } = this.canvas;
     this.live = true;
     this.paint(this.ctx, scene);
-    for (const o of this.overlays) drawOverlay(this.ctx, o, W, H, this.getImage, this.time);
+    for (const o of this.overlays) drawOverlay(this.ctx, o, W, H, this.getImage, this.time, this.videoFrames);
   }
 
   /** Dibuja la escena en la base y presenta (vista previa en pausa y exportación). */
@@ -259,6 +272,6 @@ export class Renderer2D {
   present(): void {
     const { width: W, height: H } = this.canvas;
     if (!this.direct) this.ctx.drawImage(this.base, 0, 0);
-    for (const o of this.overlays) drawOverlay(this.ctx, o, W, H, this.getImage, this.time);
+    for (const o of this.overlays) drawOverlay(this.ctx, o, W, H, this.getImage, this.time, this.videoFrames);
   }
 }

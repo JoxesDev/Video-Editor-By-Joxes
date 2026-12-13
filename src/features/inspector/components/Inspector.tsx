@@ -4,7 +4,7 @@ import { FilterControl, SpeedControl, TransitionControl } from '@/features/effec
 import { Copy, MousePointerClick, Scissors, Trash2, Volume2, VolumeX } from 'lucide-react';
 import { Button } from '@/shared/ui';
 import { formatTime } from '@/shared/lib/time';
-import { MAX_VOLUME, findSplitTarget, layoutClips, overlayLabel, useProjectStore } from '@/features/project';
+import { MAX_VOLUME, findSplitTarget, layoutClips, overlayKindLabel, overlayLabel, useProjectStore } from '@/features/project';
 import { OverlayForm } from '@/features/overlays';
 import { usePlaybackStore } from '@/features/preview';
 
@@ -41,7 +41,7 @@ function OverlayProperties({ overlayId, autoFocus }: { overlayId: string; autoFo
   return (
     <div className="inspector__body">
       <p className="inspector__name">
-        {overlay.kind === 'text' ? 'Texto' : 'Imagen'} · <span className="muted">{overlayLabel(overlay)}</span>
+        {overlayKindLabel(overlay)} · <span className="muted">{overlayLabel(overlay)}</span>
       </p>
       <div className="inspector__actions">
         <Button onClick={() => duplicateOverlay(overlayId)} title="Ctrl+D">

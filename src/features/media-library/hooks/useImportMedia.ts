@@ -43,17 +43,22 @@ function queueProxy(id: string, file: File): void {
  * - Videos: se abren con el camino rápido (WebCodecs) y se agregan al final de la pista principal.
  *   Si son pesados (más de 720p o de 30 fps), se crea una copia liviana para editar.
  * - Imágenes: se agregan como capa en el instante donde está el cursor.
+ * - Con `asOverlay`, los videos también se agregan como capa (video sobre video) en el cursor.
  */
 export function useImportMedia() {
   const addMedia = useProjectStore((s) => s.addMedia);
   const updateMedia = useProjectStore((s) => s.updateMedia);
   const addClip = useProjectStore((s) => s.addClip);
   const addImageOverlay = useProjectStore((s) => s.addImageOverlay);
+  const addVideoOverlay = useProjectStore((s) => s.addVideoOverlay);
   const addAudioClip = useProjectStore((s) => s.addAudioClip);
 
   return useCallback(
-    /** `asAudio`: usar solo el sonido (música, o el audio de un video). */
-    async (files: File[], { asAudio = false }: { asAudio?: boolean } = {}) => {
+    /**
+     * `asAudio`: usar solo el sonido (música, o el audio de un video).
+     * `asOverlay`: los videos van como capa sobre el video principal.
+     */
+    async (files: File[], { asAudio = false, asOverlay = false }: { asAudio?: boolean; asOverlay?: boolean } = {}) => {
       for (const file of files) {
         if (asAudio || isAudioFile(file)) {
           const id = addMedia(file, 'audio');
@@ -86,7 +91,8 @@ export function useImportMedia() {
           const source = await sourcePool.load(id, file);
           const thumbnail = (await source.thumbnail()) ?? undefined;
           updateMedia(id, { status: 'ready', info: source.info, thumbnail });
-          addClip(id);
+          if (asOverlay) addVideoOverlay(id, usePlaybackStore.getState().currentTime);
+          else addClip(id);
           if (needsProxy(source.info)) queueProxy(id, file);
         } catch (err) {
           // TODO (paso futuro): convertir a proxy con FFmpeg.wasm en vez de rechazarlo.
@@ -96,6 +102,6 @@ export function useImportMedia() {
         }
       }
     },
-    [addMedia, updateMedia, addClip, addImageOverlay, addAudioClip],
+    [addMedia, updateMedia, addClip, addImageOverlay, addVideoOverlay, addAudioClip],
   );
 }

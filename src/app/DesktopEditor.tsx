@@ -22,6 +22,7 @@ export function DesktopEditor({ onOpenExport, onOpenSettings, onOpenSubtitles }:
   const importMedia = useImportMedia();
   const openPicker = useFilePicker(importMedia, 'video/*,image/*');
   const openImagePicker = useFilePicker(importMedia, 'image/*');
+  const openLayerPicker = useFilePicker((files) => void importMedia(files, { asOverlay: true }), 'video/*,image/*');
   const [focusKey, setFocusKey] = useState(0);
   const selectedOverlayId = useProjectStore((s) => s.selectedOverlayId);
   // Agregar un texto en el cursor y enfocar su edición en el panel de propiedades.
@@ -119,6 +120,7 @@ export function DesktopEditor({ onOpenExport, onOpenSettings, onOpenSubtitles }:
       items: [
         { label: 'Texto', shortcut: 'T', onSelect: addText },
         { label: 'Imagen o sticker…', onSelect: openImagePicker },
+        { label: 'Video como capa…', onSelect: openLayerPicker },
         { label: 'Subtítulos automáticos…', onSelect: onOpenSubtitles },
         { label: 'Video…', onSelect: openPicker, separatorBefore: true },
       ],

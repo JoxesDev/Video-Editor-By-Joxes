@@ -37,8 +37,8 @@ export function App() {
     const isNew = project.past.length > 0 && !project.past.at(-1)!.overlays.some((o) => o.id === id);
     project.selectOverlay(id);
     const kind = project.overlays.find((o) => o.id === id)?.kind;
-    // Una imagen no tiene texto: «editar» abre su tamaño.
-    setEditingOverlay({ id, fresh: isNew, section: kind === 'image' && section === 'text' ? 'size' : section });
+    // Una imagen o un video no tienen texto: «editar» abre su tamaño.
+    setEditingOverlay({ id, fresh: isNew, section: kind !== 'text' && section === 'text' ? 'size' : section });
     setSheet('overlay');
   };
   const sectionLabel = editedOverlay && editingOverlay && editingOverlay.section !== 'text'

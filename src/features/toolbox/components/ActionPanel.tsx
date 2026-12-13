@@ -23,7 +23,7 @@ import {
 import { IconButton, RadialMenu } from '@/shared/ui';
 import { useFilePicker } from '@/shared/hooks/useFilePicker';
 import { toast } from '@/shared/lib/toast';
-import { MAX_VOLUME, findSplitTarget, layoutClips, overlayLabel, useProjectStore } from '@/features/project';
+import { MAX_VOLUME, findSplitTarget, layoutClips, overlayKindLabel, overlayLabel, useProjectStore } from '@/features/project';
 import { usePlaybackStore } from '@/features/preview';
 import { useImportMedia } from '@/features/media-library';
 import { FilterControl, SpeedControl, TransitionControl } from '@/features/effects';
@@ -54,7 +54,8 @@ export function ActionPanel({ onOpenLibrary, onOpenExport, onOpenSubtitles, onEd
   const isEmpty = useProjectStore((s) => s.clips.length === 0 && s.overlays.length === 0 && s.audioClips.length === 0);
   const importMedia = useImportMedia();
   const openPicker = useFilePicker(importMedia);
-  const openImagePicker = useFilePicker(importMedia, 'image/*');
+  // Capa: imagen, sticker o video (video sobre video).
+  const openLayerPicker = useFilePicker((files) => void importMedia(files, { asOverlay: true }), 'image/*,video/*');
   // Solo audio: si se aceptan videos, iOS muestra fotos/cámara en vez de los archivos de música.
   // (El sonido de un video se saca con "Extraer audio" en el clip.)
   const openAudioPicker = useFilePicker((files) => void importMedia(files, { asAudio: true }), AUDIO_ACCEPT);
@@ -85,7 +86,7 @@ export function ActionPanel({ onOpenLibrary, onOpenExport, onOpenSubtitles, onEd
         ) : (
           <RadialMenu
             top={{ label: 'Medios', icon: <Film size={30} />, onClick: onOpenLibrary }}
-            left={{ label: 'Capa', icon: <Layers size={30} />, onClick: openImagePicker }}
+            left={{ label: 'Capa', icon: <Layers size={30} />, onClick: openLayerPicker }}
             right={{ label: 'Audio', icon: <AudioLines size={30} />, onClick: openAudioPicker }}
             bottom={{ label: 'Texto', icon: <Type size={30} />, onClick: addText }}
             center={{ label: 'Agregar video', icon: <Plus size={44} strokeWidth={2.5} />, onClick: openPicker }}
@@ -121,7 +122,7 @@ export function ActionPanel({ onOpenLibrary, onOpenExport, onOpenSubtitles, onEd
 }
 
 /**
- * Herramientas de la capa seleccionada (texto o imagen), como en KineMaster: arriba las acciones
+ * Herramientas de la capa seleccionada (texto, imagen o video), como en KineMaster: arriba las acciones
  * y debajo la lista de funciones; cada una abre su ajuste en la hoja lateral. «Editar» solo
  * cambia lo que dice el texto. La fuente se elige en su propia ventana.
  */
@@ -134,7 +135,7 @@ function OverlayTools({ overlayId, onEdit }: { overlayId: string; onEdit: (secti
   return (
     <div className="clip-tools overlay-tools">
       <p className="clip-tools__title">
-        {overlay.kind === 'text' ? 'Texto' : 'Imagen'} · <span className="muted">{overlayLabel(overlay)}</span>
+        {overlayKindLabel(overlay)} · <span className="muted">{overlayLabel(overlay)}</span>
       </p>
       <div className="overlay-tools__actions">
         {overlay.kind === 'text' && (

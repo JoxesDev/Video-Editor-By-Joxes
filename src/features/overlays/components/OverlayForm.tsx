@@ -13,6 +13,8 @@ import {
   SquareDashed,
   Sun,
   Type,
+  Volume2,
+  VolumeX,
   Wand2,
 } from 'lucide-react';
 import { ANIM_IN_OUT, ANIM_LOOP, BLEND_MODES, FONTS } from '@/engine';
@@ -31,6 +33,7 @@ import {
   ShadowSection,
   SizeSection,
   StrokeSection,
+  VolumeSection,
 } from './sections';
 
 interface OverlayFormProps {
@@ -39,7 +42,19 @@ interface OverlayFormProps {
   autoFocus?: boolean;
 }
 
-export type OverlaySectionId = 'font' | 'style' | 'color' | 'size' | 'opacity' | 'blend' | 'stroke' | 'shadow' | 'glow' | 'bg' | 'anim';
+export type OverlaySectionId =
+  | 'font'
+  | 'style'
+  | 'color'
+  | 'size'
+  | 'opacity'
+  | 'blend'
+  | 'stroke'
+  | 'shadow'
+  | 'glow'
+  | 'bg'
+  | 'anim'
+  | 'volume';
 
 export interface Item {
   id: OverlaySectionId;
@@ -48,6 +63,7 @@ export interface Item {
   /** Valor actual, para verlo sin entrar. */
   summary: ReactNode;
   textOnly?: boolean;
+  videoOnly?: boolean;
 }
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
@@ -77,7 +93,15 @@ function styleSummary(t: TextOverlay): string {
 /** Funciones de una capa, en el orden de la lista. */
 export function overlayItems(o: Overlay): Item[] {
   const t = o.kind === 'text' ? o : null;
+  const v = o.kind === 'video' ? o : null;
   const list: Item[] = [
+    {
+      id: 'volume',
+      label: 'Volumen',
+      icon: v?.volume === 0 ? <VolumeX size={18} /> : <Volume2 size={18} />,
+      summary: v && pct(v.volume),
+      videoOnly: true,
+    },
     { id: 'font', label: 'Fuente', icon: <Type size={18} />, summary: t && FONTS[t.font]?.label, textOnly: true },
     { id: 'style', label: 'Estilo', icon: <Bold size={18} />, summary: t && styleSummary(t), textOnly: true },
     { id: 'color', label: 'Color', icon: <Palette size={18} />, summary: t && <Dot color={t.color} />, textOnly: true },
@@ -90,7 +114,7 @@ export function overlayItems(o: Overlay): Item[] {
     { id: 'bg', label: 'Fondo', icon: <Square size={18} />, summary: t && onOff(t.bg.enabled, t.bg.color), textOnly: true },
     { id: 'anim', label: 'Animación', icon: <Wand2 size={18} />, summary: animSummary(o) },
   ];
-  return list.filter((i) => !i.textOnly || t);
+  return list.filter((i) => (!i.textOnly || t) && (!i.videoOnly || v));
 }
 
 /**
@@ -162,6 +186,7 @@ export function SectionBody({ id, overlay }: { id: OverlaySectionId; overlay: Ov
     case 'anim':
       return <AnimationSection overlay={overlay} />;
   }
+  if (overlay.kind === 'video') return id === 'volume' ? <VolumeSection overlay={overlay} /> : null;
   if (overlay.kind !== 'text') return null;
   const t: TextOverlay = overlay;
   switch (id) {

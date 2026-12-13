@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Capas de texto e imagen: valores por defecto y distribución en filas de la línea de tiempo.
-import type { CompositionOverlay, ImageOverlay, TextOverlay } from '@/engine';
+// Capas de texto, imagen y video: valores por defecto y distribución en filas de la línea de tiempo.
+import type { CompositionOverlay, ImageOverlay, TextOverlay, VideoInfo, VideoOverlay } from '@/engine';
 
 export type Overlay = CompositionOverlay;
-export type { ImageOverlay, TextOverlay };
+export type { ImageOverlay, TextOverlay, VideoOverlay };
 
 /** Duración mínima de una capa, en segundos. */
 export const MIN_OVERLAY = 0.2;
@@ -41,6 +41,26 @@ export function newImageOverlay(id: string, imageId: string, start: number): Ima
   return { id, kind: 'image', imageId, start, duration: DEFAULT_OVERLAY_DURATION, x: 0.5, y: 0.5, scale: 1, opacity: 1 };
 }
 
+/** Capa de video: dura todo el video (se acorta desde sus bordes) y suena con su volumen original. */
+export function newVideoOverlay(id: string, videoId: string, start: number, info: VideoInfo): VideoOverlay {
+  return {
+    id,
+    kind: 'video',
+    videoId,
+    in: 0,
+    aspect: info.width > 0 && info.height > 0 ? info.width / info.height : 16 / 9,
+    volume: info.hasAudio ? 1 : 0,
+    start,
+    duration: Math.max(MIN_OVERLAY, info.duration),
+    x: 0.5,
+    y: 0.5,
+    scale: 1,
+    opacity: 1,
+    blend: 'normal',
+    anim: {},
+  };
+}
+
 export const overlayEnd = (o: Overlay) => o.start + o.duration;
 
 /**
@@ -61,5 +81,10 @@ export function overlayLanes(overlays: Overlay[]): { lane: Map<string, number>; 
 
 /** Texto corto para mostrar una capa en la línea de tiempo o en listas. */
 export function overlayLabel(o: Overlay): string {
-  return o.kind === 'text' ? o.text.split('\n')[0] || 'Texto' : 'Imagen';
+  return o.kind === 'text' ? o.text.split('\n')[0] || 'Texto' : o.kind === 'video' ? 'Video' : 'Imagen';
+}
+
+/** Nombre del tipo de capa. */
+export function overlayKindLabel(o: Overlay): string {
+  return o.kind === 'text' ? 'Texto' : o.kind === 'video' ? 'Video' : 'Imagen';
 }

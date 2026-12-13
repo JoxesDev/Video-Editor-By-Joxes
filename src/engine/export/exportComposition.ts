@@ -15,7 +15,7 @@ import {
   type VideoSampleSink,
 } from 'mediabunny';
 import { Renderer2D } from '../render/Renderer2D';
-import { overlaysAt, type ImageResolver } from '../render/overlays';
+import { overlaysAt, videoOverlayTime, type ImageResolver, type VideoOverlay } from '../render/overlays';
 import { loadFonts } from '../render/fonts';
 import {
   activeAt,
@@ -247,6 +247,20 @@ export async function exportComposition(
     }
     return r;
   };
+  // Capas de video: un lector por capa visible (con el archivo original, como los clips).
+  const overlayFrames = new Map<string, VideoSample>();
+  renderer.setVideoFrames((id) => overlayFrames.get(id));
+  const overlayReader = (o: VideoOverlay) => {
+    const key = `capa:${o.id}`;
+    let r = readers.get(key);
+    if (!r) {
+      const source = resolve(o.videoId);
+      if (!source) throw new Error('Falta un archivo del proyecto.');
+      r = ClipReader.open(source.samples, o.in, o.in + o.duration);
+      readers.set(key, r);
+    }
+    return r;
+  };
   const closeAll = async () => {
     await Promise.all([...readers.values()].map((r) => r.close().catch(() => {})));
     readers.clear();
@@ -263,15 +277,24 @@ export async function exportComposition(
         await audioSource.add(await mixAudio(comp, resolveAudio, audioUntil, to));
         audioUntil = to;
       }
-      renderer.setOverlays(overlaysAt(comp.overlays, t), t);
+      const visible = overlaysAt(comp.overlays, t);
+      renderer.setOverlays(visible, t);
       const hit = activeAt(comp, t);
+      const videos = visible.filter((o): o is VideoOverlay => o.kind === 'video');
 
-      // Los clips que ya no se ven liberan su decodificador.
+      // Los clips y capas que ya no se ven liberan su decodificador.
       for (const [id, r] of readers) {
-        if (id !== hit?.main.id && id !== hit?.prev?.id) {
+        if (id !== hit?.main.id && id !== hit?.prev?.id && !videos.some((o) => id === `capa:${o.id}`)) {
           readers.delete(id);
           await r.close();
         }
+      }
+
+      // Los cuadros de las capas de video (el lector los cierra al avanzar).
+      overlayFrames.clear();
+      for (const o of videos) {
+        const frame = await overlayReader(o).frameAt(videoOverlayTime(o, t));
+        if (frame) overlayFrames.set(o.id, frame);
       }
 
       if (!hit) {

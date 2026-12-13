@@ -10,6 +10,17 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
+## [1.1.0-alpha.5] - 2026-12-13
+
+### Agregado
+- Capas de video (video sobre video): un video encima del video principal, que se puede mover, agrandar o achicar, con opacidad, modo de combinación y animaciones como las imágenes. Se ve en la vista previa, al reproducir y al exportar.
+- Se agregan desde «Capa» en el menú circular del celular (ahora acepta imágenes y videos), con el botón «Capa» junto a cada video de la biblioteca, o en escritorio desde Insertar → Video como capa.
+- Recortar la capa de video desde sus bordes en la línea de tiempo: el borde izquierdo también corre el inicio dentro del video, y no se puede alargar más que el archivo.
+- Volumen propio de la capa de video (0–200 % y silenciar): su sonido se mezcla con el del video principal y la música, también al exportar.
+
+### Rendimiento
+- La capa usa la copia liviana del video en la vista previa (la exportación usa el original), y en pausa guarda solo una copia chica de su cuadro para cuidar la memoria del iPhone.
+
 ## [1.1.0-alpha.4] - 2026-12-13
 
 ### Cambiado

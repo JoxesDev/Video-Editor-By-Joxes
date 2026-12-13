@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Capas sobre el video (texto e imágenes): tipos, medición y dibujo en un canvas 2D.
+// Capas sobre el video (texto, imágenes y videos): tipos, medición y dibujo en un canvas 2D.
 // Las posiciones y tamaños son relativos al lienzo, así se ven igual en la vista previa
 // y en la exportación a cualquier resolución.
 
+import type { VideoSample } from 'mediabunny';
 import { animStateAt, hasAnimation, type OverlayAnimations } from './animations';
 import { fontCss, fontWeight, isFontReady, loadFont, type FontId } from './fonts';
 
@@ -95,13 +96,35 @@ export interface ImageOverlay extends OverlayBase {
   imageId: string;
 }
 
-export type CompositionOverlay = TextOverlay | ImageOverlay;
+/** Video sobre el video principal (picture-in-picture). Se reproduce a velocidad normal. */
+export interface VideoOverlay extends OverlayBase {
+  kind: 'video';
+  videoId: string;
+  /** Inicio dentro del archivo (segundos): la capa muestra [in, in + duration). */
+  in: number;
+  /** Proporción ancho/alto del video (para medir la capa sin tener un cuadro). */
+  aspect: number;
+  /** Volumen de su sonido: 0 = silencio, 1 = original, hasta 2. */
+  volume: number;
+}
+
+export type CompositionOverlay = TextOverlay | ImageOverlay | VideoOverlay;
 export type ImageResolver = (imageId: string) => CanvasImageSource & { width: number; height: number } | undefined;
+/** Cuadro actual de una capa de video, por id de capa (decodificado o ya copiado a un lienzo). */
+export type VideoFrame = VideoSample | (CanvasImageSource & { width: number; height: number });
+export type VideoFrameResolver = (overlayId: string) => VideoFrame | undefined;
+
+/** Instante de la línea de tiempo → tiempo dentro del archivo de una capa de video. */
+export const videoOverlayTime = (o: VideoOverlay, t: number) => o.in + Math.max(0, t - o.start);
 
 /** Tamaño de letra con scale = 1: 8 % del alto del lienzo. */
 const TEXT_BASE = 0.08;
 /** Ancho de una imagen con scale = 1: 30 % del ancho del lienzo. */
 const IMAGE_BASE = 0.3;
+/** Ancho de un video con scale = 1: 50 % del ancho del lienzo. */
+const VIDEO_BASE = 0.5;
+
+const isSample = (f: VideoFrame): f is VideoSample => 'drawWithFit' in f;
 
 export interface OverlayBox {
   cx: number;
@@ -133,14 +156,21 @@ export function measureOverlay(ctx: Ctx2D, o: CompositionOverlay, W: number, H: 
     const m = textMetrics(ctx, o, H);
     return { cx, cy, width: m.width, height: m.height };
   }
+  if (o.kind === 'video') {
+    const width = o.scale * VIDEO_BASE * W;
+    return { cx, cy, width, height: width / (o.aspect || 16 / 9) };
+  }
   const img = getImage?.(o.imageId);
   const width = o.scale * IMAGE_BASE * W;
   const height = img ? (width * img.height) / img.width : width;
   return { cx, cy, width, height };
 }
 
-/** Alguna de las capas se mueve con el tiempo (hay que redibujarla aunque el video no cambie). */
-export const isAnimated = (o: CompositionOverlay): boolean => hasAnimation(o.anim);
+/**
+ * La capa cambia con el tiempo (hay que redibujarla aunque el video principal no cambie):
+ * tiene animación o es un video.
+ */
+export const isAnimated = (o: CompositionOverlay): boolean => o.kind === 'video' || hasAnimation(o.anim);
 
 /**
  * Dibuja una capa. t es el instante de la línea de tiempo (para las animaciones); sin t se
@@ -153,6 +183,7 @@ export function drawOverlay(
   H: number,
   getImage?: ImageResolver,
   t?: number,
+  getVideoFrame?: VideoFrameResolver,
 ): void {
   ctx.save();
   try {
@@ -174,6 +205,15 @@ export function drawOverlay(
       if (img && img.width > 0) {
         const box = measureOverlay(ctx, o, W, H, getImage);
         ctx.drawImage(img, box.cx - box.width / 2, box.cy - box.height / 2, box.width, box.height);
+      }
+    } else if (o.kind === 'video') {
+      const frame = getVideoFrame?.(o.id);
+      if (frame) {
+        const box = measureOverlay(ctx, o, W, H);
+        const x = box.cx - box.width / 2;
+        const y = box.cy - box.height / 2;
+        if (isSample(frame)) frame.draw(ctx, x, y, box.width, box.height); // respeta la rotación
+        else if (frame.width > 0) ctx.drawImage(frame, x, y, box.width, box.height);
       }
     } else {
       drawText(ctx, o, W, H, a?.chars ?? 1);

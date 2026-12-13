@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { Music, Plus } from 'lucide-react';
+import { Layers, Music, Plus } from 'lucide-react';
 import { AUDIO_ACCEPT } from '@/shared/lib/media';
 import { FilePicker } from '@/shared/ui';
 import { formatTime } from '@/shared/lib/time';
@@ -20,7 +20,7 @@ export function MediaLibrary() {
       {media.length === 0 && <p className="muted">Todavía no hay medios en el proyecto.</p>}
       <ul className="media-list">
         {media.map((m) => (
-          <li key={m.id}>
+          <li key={m.id} className="media-list__row">
             <button
               className="media-item"
               disabled={m.status !== 'ready'}
@@ -56,6 +56,16 @@ export function MediaLibrary() {
               </span>
               {m.status === 'ready' && <Plus className="media-item__add" size={20} />}
             </button>
+            {m.status === 'ready' && m.kind === 'video' && (
+              <button
+                className="media-item__layer"
+                title="Agregar como capa sobre el video (video sobre video)"
+                onClick={() => useProjectStore.getState().addVideoOverlay(m.id, usePlaybackStore.getState().currentTime)}
+              >
+                <Layers size={18} />
+                <span>Capa</span>
+              </button>
+            )}
           </li>
         ))}
       </ul>

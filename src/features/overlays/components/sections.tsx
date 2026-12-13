@@ -16,7 +16,7 @@ import {
   type TextShadow,
   type TextStroke,
 } from '@/engine';
-import { useProjectStore, type Overlay, type TextOverlay } from '@/features/project';
+import { MAX_VOLUME, useProjectStore, type Overlay, type TextOverlay, type VideoOverlay } from '@/features/project';
 import { usePlaybackStore } from '@/features/preview';
 import { ColorPicker, Slider, Toggle } from './controls';
 
@@ -58,6 +58,21 @@ export function BlendSection({ overlay }: { overlay: Overlay }) {
           </button>
         ))}
       </div>
+    </>
+  );
+}
+
+// --- Video -------------------------------------------------------------------------------------
+
+/** Volumen del sonido de una capa de video (0–200 %) y silenciar. */
+export function VolumeSection({ overlay }: { overlay: VideoOverlay }) {
+  const { set, live } = edit(overlay);
+  const hasAudio = useProjectStore((s) => s.media.find((m) => m.id === overlay.videoId)?.info?.hasAudio ?? false);
+  if (!hasAudio) return <p className="muted overlay-form__hint">Este video no tiene audio.</p>;
+  return (
+    <>
+      <Slider label="Volumen" min={0} max={MAX_VOLUME} step={0.05} value={overlay.volume} onChange={(volume) => live({ volume })} />
+      <Toggle label="Silenciar" checked={overlay.volume === 0} onChange={(mute) => set({ volume: mute ? 0 : 1 })} />
     </>
   );
 }
