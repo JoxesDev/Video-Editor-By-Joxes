@@ -1442,12 +1442,12 @@ a { color: var(--accent); }
 .effect-library .filter-card__name { font-size: 12px; }
 .effect-library .effect-card { cursor: grab; }
 /* Pestañas del panel izquierdo (escritorio) */
-.desk-tabs { display: flex; gap: 4px; margin: -4px 0 12px; border-bottom: 1px solid var(--border); }
+.desk-tabs { display: flex; gap: 2px; margin: -4px 0 12px; border-bottom: 1px solid var(--border); }
 .desk-tabs__tab {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 8px 10px;
+  gap: 4px;
+  padding: 8px 4px;
   border: 0;
   border-bottom: 2px solid transparent;
   background: none;
@@ -1462,3 +1462,60 @@ a { color: var(--accent); }
 .layer-menu { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 4px 0; }
 .layer-menu__item { min-height: 96px; }
 .layer-menu__item--effect svg { color: #f472b6; }
+
+/* Galería de animaciones y transiciones */
+.anim-grid { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; padding-top: 2px; }
+.anim-grid .filter-card { padding: 4px 4px 6px; gap: 4px; }
+.anim-grid .filter-card__name { font-size: 12px; }
+.anim-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 6px 8px;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.anim-card.is-active { border-color: var(--accent); }
+.anim-card__media {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 8px;
+  background: radial-gradient(circle at 30% 20%, #334155, #0f172a 75%);
+}
+.anim-card__none { display: grid; place-items: center; color: var(--muted); background: var(--surface-2); }
+.anim-card__name { font-size: 12px; text-align: center; line-height: 1.2; }
+.anim-card.is-active .anim-card__name { color: var(--accent); font-weight: 700; }
+.anim-picker__footer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 16px 12px;
+  border-top: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.anim-picker__footer .chips { display: flex; flex-wrap: wrap; gap: 10px; }
+.anim-picker__note { margin: 0; font-size: 12px; }
+canvas.filter-card__img { height: auto; }
+.anim-picker__slots { order: 3; flex: 1 1 100%; margin: 0; }
+.anim-picker .anim-picker__footer .chip { min-height: 36px; }
+/* Celular horizontal (poca altura): todo más compacto para que se vean más tarjetas */
+@media (max-height: 500px) {
+  .anim-picker .font-picker__header { flex-wrap: nowrap; gap: 8px; padding: 6px 10px 6px 12px; }
+  .anim-picker .font-picker__title { font-size: 15px; white-space: nowrap; }
+  .anim-picker .font-picker__header:has(.anim-picker__slots) .font-picker__title { display: none; }
+  .anim-picker__slots { order: -1; flex: 1 1 auto; padding: 2px; }
+  .anim-picker__slots .segmented__item { min-height: 34px; padding: 4px 2px; font-size: 12px; }
+  .anim-picker .font-picker__done { min-height: 38px; padding: 6px 12px; }
+  .anim-picker .font-picker__tabs { gap: 6px; padding: 0 12px 6px; }
+  .anim-picker .font-picker__tabs .chip { min-height: 32px; padding: 4px 12px; font-size: 13px; }
+  .anim-picker .font-picker__grid { padding: 2px 12px 8px; }
+  .anim-picker__footer { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 6px 12px 8px; }
+  .anim-picker__footer .overlay-form__slider { flex: 1 1 150px; min-height: 34px; grid-template-columns: 60px 1fr 40px; gap: 6px; }
+  .anim-picker__footer .chips { gap: 6px; }
+  .anim-picker .anim-picker__footer .chip { min-height: 34px; padding: 4px 10px; }
+}

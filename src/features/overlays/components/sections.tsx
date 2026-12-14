@@ -1,14 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Ajustes de cada función de la lista de una capa (fuente, color, borde, sombra…).
-import { useState } from 'react';
-import { AlignCenter, AlignLeft, AlignRight, Play } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { AlignCenter, AlignLeft, AlignRight, ChevronRight, LogIn, LogOut, Play, Repeat } from 'lucide-react';
+import { AnimationPicker, previewAnimation, type AnimSlot } from './AnimationPicker';
 import {
   ANIM_IN_OUT,
   ANIM_LOOP,
   BLEND_MODES,
-  DEFAULT_IN_OUT_DURATION,
-  DEFAULT_LOOP_DURATION,
-  inOutDurations,
   type BlendMode,
   type OverlayAnimations,
   type TextBackground,
@@ -18,7 +16,6 @@ import {
   effectDef,
 } from '@/engine';
 import { MAX_VOLUME, useProjectStore, type EffectOverlay, type Overlay, type TextOverlay, type VideoOverlay } from '@/features/project';
-import { usePlaybackStore } from '@/features/preview';
 import { ColorPicker, Slider, Toggle } from './controls';
 
 /** Cambios con deshacer (set) y en vivo, sin historial (live: el control llama antes a beginEdit). */
@@ -29,8 +26,6 @@ function edit<T extends Overlay>(o: T) {
     live: (patch: Partial<T>) => updateOverlayLive(o.id, patch as Partial<Overlay>),
   };
 }
-
-const seconds = (v: number) => `${v.toFixed(1)} s`;
 
 // --- Comunes (texto e imagen) ------------------------------------------------------------------
 
@@ -78,128 +73,48 @@ export function VolumeSection({ overlay }: { overlay: VideoOverlay }) {
   );
 }
 
-type AnimSlot = 'in' | 'loop' | 'out';
-
-let stopPreview: (() => void) | null = null;
-
-/**
- * Reproduce el tramo de la capa donde se ve la animación (al elegirla o con «Ver») y se detiene
- * en un punto donde la capa queda visible.
- *
- * Saltar y reproducir van seguidos, sin esperar: en iPhone el audio (y con él la reproducción)
- * solo puede arrancar dentro del mismo toque. El final se detecta con el tiempo del reproductor,
- * no con un temporizador, porque en el celular decodificar el primer cuadro puede tardar.
- */
-function previewAnimation(o: Overlay, slot: AnimSlot): void {
-  const { player } = usePlaybackStore.getState();
-  if (!player) return;
-  const end = o.start + o.duration;
-  const { din, dout } = inOutDurations(o.anim, o.duration);
-  const period = o.anim?.loop?.duration ?? DEFAULT_LOOP_DURATION;
-  const from = slot === 'out' ? Math.max(o.start, end - dout - 0.4) : o.start;
-  const until = slot === 'in' ? o.start + din + 0.3 : slot === 'loop' ? Math.min(end, o.start + Math.max(din + 0.3, period * 2)) : end;
-  const rest = slot === 'out' ? Math.max(o.start, end - dout - 0.05) : Math.min(until, end - dout - 0.05);
-
-  stopPreview?.();
-  let started = false;
-  const off = player.onChange(({ currentTime, playing }) => {
-    if (playing) started = true;
-    if (playing && currentTime >= until - 0.01) {
-      finish();
-      player.pause();
-      void player.seek(Math.max(o.start, rest));
-    } else if (started && !playing) {
-      finish(); // se pausó a mano o terminó el video
-    }
-  });
-  const safety = window.setTimeout(() => finish(), 15000);
-  const finish = () => {
-    off();
-    window.clearTimeout(safety);
-    if (stopPreview === finish) stopPreview = null;
-  };
-  stopPreview = finish;
-
-  if (usePlaybackStore.getState().playing) player.pause();
-  void player.seek(from);
-  void player.play();
-}
-
-const SLOTS: { id: AnimSlot; label: string }[] = [
-  { id: 'in', label: 'Entrada' },
-  { id: 'loop', label: 'General' },
-  { id: 'out', label: 'Salida' },
+const SLOTS: { id: AnimSlot; label: string; icon: ReactNode }[] = [
+  { id: 'in', label: 'Entrada', icon: <LogIn size={18} /> },
+  { id: 'loop', label: 'General', icon: <Repeat size={18} /> },
+  { id: 'out', label: 'Salida', icon: <LogOut size={18} /> },
 ];
 
+/** Entrada, general y salida en lista: cada fila abre la galería de animaciones. */
 export function AnimationSection({ overlay }: { overlay: Overlay }) {
-  const [slot, setSlot] = useState<AnimSlot>('in');
-  const { set, live } = edit(overlay);
+  const [open, setOpen] = useState<AnimSlot | null>(null);
   const anim: OverlayAnimations = overlay.anim ?? {};
-  const current = anim[slot] ?? null;
-  const names: Record<string, string> = slot === 'loop' ? ANIM_LOOP : ANIM_IN_OUT;
-  const defaultDuration = slot === 'loop' ? DEFAULT_LOOP_DURATION : DEFAULT_IN_OUT_DURATION;
-
-  const pick = (type: string | null) => {
-    set({
-      anim: {
-        ...anim,
-        [slot]: type ? { type, duration: current?.duration ?? defaultDuration } : null,
-      } as OverlayAnimations,
-    });
-    // Se muestra enseguida cómo queda (con la capa ya actualizada).
-    const fresh = useProjectStore.getState().overlays.find((x) => x.id === overlay.id);
-    if (type && fresh) previewAnimation(fresh, slot);
+  const name = (slot: AnimSlot) => {
+    const a = anim[slot];
+    if (!a) return 'Ninguna';
+    return (slot === 'loop' ? ANIM_LOOP : ANIM_IN_OUT)[a.type as never] ?? a.type;
   };
-
+  const any = !!(anim.in || anim.loop || anim.out);
   return (
     <>
-      <div className="segmented" role="tablist">
+      <ul className="prop-list">
         {SLOTS.map((s) => (
-          <button
-            key={s.id}
-            role="tab"
-            aria-selected={slot === s.id}
-            className={`segmented__item ${slot === s.id ? 'is-active' : ''}`}
-            onClick={() => setSlot(s.id)}
-          >
-            {s.label}
-            {anim[s.id] && <span className="segmented__dot" aria-label="(activa)" />}
-          </button>
+          <li key={s.id}>
+            <button className="prop-list__item" onClick={() => setOpen(s.id)}>
+              <span className="prop-list__icon">{s.icon}</span>
+              <span className="prop-list__label">{s.label}</span>
+              <span className={`prop-list__value ${anim[s.id] ? 'is-changed' : ''}`}>
+                {name(s.id)}
+                {anim[s.id] ? ` · ${anim[s.id]!.duration.toFixed(1)} s` : ''}
+              </span>
+              <ChevronRight size={16} className="prop-list__chevron" />
+            </button>
+          </li>
         ))}
-      </div>
-      <p className="muted overlay-form__hint">
-        {slot === 'in'
-          ? 'Cómo aparece al empezar.'
-          : slot === 'loop'
-            ? 'Se repite mientras se ve.'
-            : 'Cómo desaparece al terminar.'}
-      </p>
-      <div className="option-grid">
-        <button className={`chip ${!current ? 'is-active' : ''}`} onClick={() => pick(null)}>
-          Ninguna
-        </button>
-        {Object.keys(names).map((type) => (
-          <button key={type} className={`chip ${current?.type === type ? 'is-active' : ''}`} onClick={() => pick(type)}>
-            {names[type]}
-          </button>
-        ))}
-      </div>
-      {current && (
-        <Slider
-          label={slot === 'loop' ? 'Vuelta' : 'Duración'}
-          min={slot === 'loop' ? 0.3 : 0.1}
-          max={slot === 'loop' ? 4 : 2}
-          step={0.1}
-          value={current.duration}
-          format={seconds}
-          onChange={(duration) => live({ anim: { ...anim, [slot]: { ...current, duration } } as OverlayAnimations })}
-        />
-      )}
-      {current && (
-        <button className="chip overlay-form__play" onClick={() => previewAnimation(overlay, slot)}>
+      </ul>
+      {any && (
+        <button
+          className="chip overlay-form__play"
+          onClick={() => previewAnimation(overlay, anim.in ? 'in' : anim.loop ? 'loop' : 'out')}
+        >
           <Play size={14} /> Ver animación
         </button>
       )}
+      {open && <AnimationPicker overlay={overlay} initialSlot={open} onClose={() => setOpen(null)} />}
     </>
   );
 }

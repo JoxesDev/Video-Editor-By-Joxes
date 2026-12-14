@@ -21,6 +21,7 @@ export {
   MIN_OVERLAY,
   TEXT_COLORS,
   newTextOverlay,
+  newImageOverlay,
   overlayEnd,
   overlayKindLabel,
   overlayLabel,

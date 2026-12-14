@@ -47,8 +47,12 @@ export {
   type FontId,
 } from './render/fonts';
 export {
+  ANIM_CATEGORIES,
   ANIM_IN_OUT,
   ANIM_LOOP,
+  animCatalog,
+  isTextOnlyAnim,
+  type AnimCategory,
   DEFAULT_IN_OUT_DURATION,
   DEFAULT_LOOP_DURATION,
   inOutDurations,
@@ -74,13 +78,18 @@ export {
 } from './render/filters';
 export { clipLength, toSourceTime } from './playback/TimelinePlayer';
 export {
+  TRANSITIONS,
+  TRANSITION_CATEGORIES,
   TRANSITION_TYPES,
+  transitionDef,
   MIN_TRANSITION,
   MAX_TRANSITION,
   DEFAULT_TRANSITION,
   type Transition,
+  type TransitionCategory,
   type TransitionType,
 } from './render/transitions';
+export { drawTransitionPreview, transitionThumbnail } from './render/transitionPaint';
 export { mixAudio } from './export/exportComposition';
 export { AudioSource, type AudioInfo } from './decode/AudioSource';
 export type { CompositionAudio, AudioProvider, AudioResolver } from './playback/TimelinePlayer';

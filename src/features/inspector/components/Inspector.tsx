@@ -8,6 +8,7 @@ import { formatTime } from '@/shared/lib/time';
 import { findSplitTarget, layoutClips, overlayKindLabel, overlayLabel, useProjectStore } from '@/features/project';
 import { OverlayForm } from '@/features/overlays';
 import { usePlaybackStore } from '@/features/preview';
+import { useToolView } from '@/features/toolbox/store';
 
 interface InspectorProps {
   /** Cambia cuando hay que enfocar el texto de la capa (texto recién creado o doble clic). */
@@ -96,6 +97,14 @@ function ClipProperties({ clipId }: { clipId: string }) {
   const [section, setSection] = useState<ClipSectionId | null>(null);
   // Otro clip: se vuelve a la lista.
   useEffect(() => setSection(null), [clipId]);
+  // Clic en la unión de dos clips (línea de tiempo): se abre directo su transición.
+  const tool = useToolView();
+  useEffect(() => {
+    if (tool.view === 'transition' && tool.clipId === clipId) {
+      setSection('transition');
+      tool.open('main', null);
+    }
+  }, [tool, clipId]);
   if (!clip) return null;
 
   if (section) {

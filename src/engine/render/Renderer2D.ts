@@ -10,6 +10,7 @@ import {
 import { onFontLoaded } from './fonts';
 import { FilterPass, isNeutralFilter, type FilterSettings } from './filters';
 import { ease, type TransitionType } from './transitions';
+import { paintTransition } from './transitionPaint';
 
 type Drawable = HTMLCanvasElement | OffscreenCanvas;
 
@@ -146,56 +147,18 @@ export class Renderer2D {
       return;
     }
     const p = ease(scene.progress ?? 0);
-    switch (transition) {
-      case 'black': {
-        // Primera mitad: el clip A se oscurece; segunda: el B aparece desde negro.
-        this.drawLayer(ctx, p < 0.5 ? a : b);
-        ctx.fillStyle = `rgba(0,0,0,${p < 0.5 ? p * 2 : (1 - p) * 2})`;
-        ctx.fillRect(0, 0, W, H);
-        break;
-      }
-      case 'slide': {
-        // El clip B empuja al A hacia la izquierda.
-        const sa = this.scratch(0);
-        const sb = this.scratch(1);
-        this.drawLayer(sa.getContext('2d')!, a);
-        this.drawLayer(sb.getContext('2d')!, b);
-        ctx.fillStyle = '#000';
-        ctx.fillRect(0, 0, W, H);
-        ctx.drawImage(sa, -p * W, 0);
-        ctx.drawImage(sb, (1 - p) * W, 0);
-        break;
-      }
-      case 'wipe': {
-        // El clip B se descubre de izquierda a derecha.
-        this.drawLayer(ctx, a);
-        const sb = this.scratch(1);
-        this.drawLayer(sb.getContext('2d')!, b);
-        const w = Math.round(p * W);
-        if (w > 0) ctx.drawImage(sb, 0, 0, w, H, 0, 0, w, H);
-        break;
-      }
-      case 'zoom': {
-        // El clip A se acerca y desaparece sobre el B.
-        this.drawLayer(ctx, b);
-        const sa = this.scratch(0);
-        this.drawLayer(sa.getContext('2d')!, a);
-        const s = 1 + 0.35 * p;
-        ctx.globalAlpha = 1 - p;
-        ctx.drawImage(sa, (W - W * s) / 2, (H - H * s) / 2, W * s, H * s);
-        ctx.globalAlpha = 1;
-        break;
-      }
-      default: {
-        // Fundido cruzado
-        this.drawLayer(ctx, a);
-        const sb = this.scratch(1);
-        this.drawLayer(sb.getContext('2d')!, b);
-        ctx.globalAlpha = p;
-        ctx.drawImage(sb, 0, 0);
-        ctx.globalAlpha = 1;
-      }
+    if (transition === 'black') {
+      // Solo hace falta uno de los dos cuadros: se dibuja directo, sin lienzos auxiliares.
+      this.drawLayer(ctx, p < 0.5 ? a : b);
+      ctx.fillStyle = `rgba(0,0,0,${p < 0.5 ? p * 2 : (1 - p) * 2})`;
+      ctx.fillRect(0, 0, W, H);
+      return;
     }
+    const sa = this.scratch(0);
+    const sb = this.scratch(1);
+    this.drawLayer(sa.getContext('2d')!, a);
+    this.drawLayer(sb.getContext('2d')!, b);
+    paintTransition(ctx as CanvasRenderingContext2D, sa, sb, transition, p);
   }
 
   /** Fondo negro + cuadro ajustado (letterbox) + filtro del clip. */

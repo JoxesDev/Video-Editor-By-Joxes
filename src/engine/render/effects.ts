@@ -12,6 +12,8 @@
  * la exportación se ven igual.
  */
 
+import { TRANSITION_HEADER, transitionDef, type TransitionType } from './transitions';
+
 export type EffectCategory = 'basic' | 'motion' | 'light' | 'retro' | 'distort' | 'split';
 
 export const EFFECT_CATEGORIES: { id: EffectCategory; label: string }[] = [
@@ -595,6 +597,8 @@ export class EffectPass {
   private canvas: HTMLCanvasElement | null = null;
   private gl: WebGLRenderingContext | null = null;
   private texture: WebGLTexture | null = null;
+  /** Segunda textura (el cuadro de llegada de las transiciones). */
+  private texture2: WebGLTexture | null = null;
   private vertex: WebGLShader | null = null;
   private buffer: WebGLBuffer | null = null;
   private programs = new Map<string, Program | null>();
@@ -642,33 +646,106 @@ export class EffectPass {
     }
   }
 
+  /**
+   * Transición: mezcla los cuadros `from` y `to` (del tamaño del lienzo de `ctx`) y deja el
+   * resultado en `ctx`. p es el avance suavizado (0–1). Devuelve false si no se pudo.
+   */
+  transition(
+    ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
+    from: TexImageSource,
+    to: TexImageSource,
+    id: TransitionType,
+    p: number,
+  ): boolean {
+    if (this.broken) return false;
+    const W = ctx.canvas.width;
+    const H = ctx.canvas.height;
+    if (W < 2 || H < 2) return false;
+    try {
+      const gl = this.ensure();
+      if (!gl || !this.canvas || gl.isContextLost()) return false;
+      const prog = this.transitionProgram(id);
+      if (!prog) return false;
+      if (this.canvas.width !== W || this.canvas.height !== H) {
+        this.canvas.width = W;
+        this.canvas.height = H;
+      }
+      gl.useProgram(prog.program);
+      gl.viewport(0, 0, W, H);
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, this.texture2);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, to);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, this.texture);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, from);
+      const { u } = prog;
+      gl.uniform1i(u.from, 0);
+      gl.uniform1i(u.to, 1);
+      gl.uniform2f(u.res, W, H);
+      gl.uniform1f(u.p, Math.max(0, Math.min(1, p)));
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = 'copy';
+      ctx.drawImage(this.canvas, 0, 0);
+      ctx.restore();
+      return true;
+    } catch (err) {
+      console.warn('Transición no disponible', err);
+      this.broken = true;
+      return false;
+    }
+  }
+
   private program(id: EffectId): Program | null {
     if (this.programs.has(id)) return this.programs.get(id)!;
     const def = effectDef(id);
-    const gl = this.gl!;
-    let result: Program | null = null;
-    if (def) {
-      try {
-        const fs = this.compile(
-          gl.FRAGMENT_SHADER,
+    const result = def
+      ? this.link(
           `${HEADER}\n${def.glsl}\nvoid main() { gl_FragColor = vec4(clamp(effect(v_uv), 0.0, 1.0), 1.0); }`,
-        );
-        const program = gl.createProgram()!;
-        gl.attachShader(program, this.vertex!);
-        gl.attachShader(program, fs);
-        gl.bindAttribLocation(program, 0, 'a_pos');
-        gl.linkProgram(program);
-        if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program) ?? 'link');
-        const u: Program['u'] = {};
-        for (const name of ['tex', 'res', 'time', 'local', 'dur', 'amt']) u[name] = gl.getUniformLocation(program, `u_${name}`);
-        result = { program, u };
-      } catch (err) {
-        // Un efecto que no compila en este equipo no rompe los demás.
-        console.warn(`No se pudo preparar el efecto ${id}`, err);
-      }
-    }
+          ['tex', 'res', 'time', 'local', 'dur', 'amt'],
+          `el efecto ${id}`,
+        )
+      : null;
     this.programs.set(id, result);
     return result;
+  }
+
+  private transitionProgram(id: TransitionType): Program | null {
+    const key = `transition:${id}`;
+    if (this.programs.has(key)) return this.programs.get(key)!;
+    const def = transitionDef(id);
+    const result = def?.glsl
+      ? this.link(
+          `${TRANSITION_HEADER}\n${def.glsl}\nvoid main() { gl_FragColor = vec4(clamp(transition(v_uv), 0.0, 1.0), 1.0); }`,
+          ['from', 'to', 'res', 'p'],
+          `la transición ${id}`,
+        )
+      : null;
+    this.programs.set(key, result);
+    return result;
+  }
+
+  /** Compila y enlaza un programa; null si no compila en este equipo (no rompe los demás). */
+  private link(fragment: string, uniforms: string[], name: string): Program | null {
+    const gl = this.gl!;
+    try {
+      const fs = this.compile(gl.FRAGMENT_SHADER, fragment);
+      const program = gl.createProgram()!;
+      gl.attachShader(program, this.vertex!);
+      gl.attachShader(program, fs);
+      gl.bindAttribLocation(program, 0, 'a_pos');
+      gl.linkProgram(program);
+      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program) ?? 'link');
+      const u: Program['u'] = {};
+      for (const n of uniforms) u[n] = gl.getUniformLocation(program, `u_${n}`);
+      return { program, u };
+    } catch (err) {
+      console.warn(`No se pudo preparar ${name}`, err);
+      return null;
+    }
   }
 
   private compile(type: number, src: string): WebGLShader {
@@ -696,14 +773,19 @@ export class EffectPass {
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
 
-    this.texture = gl.createTexture();
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, this.texture);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    const makeTexture = (unit: number) => {
+      const tex = gl.createTexture();
+      gl.activeTexture(unit);
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      return tex;
+    };
+    this.texture2 = makeTexture(gl.TEXTURE1);
+    this.texture = makeTexture(gl.TEXTURE0);
     canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
     canvas.addEventListener('webglcontextrestored', () => {
       this.gl = null;

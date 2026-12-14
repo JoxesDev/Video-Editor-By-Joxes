@@ -4,7 +4,15 @@
 // y en la exportación a cualquier resolución.
 
 import type { VideoSample } from 'mediabunny';
-import { animStateAt, hasAnimation, type OverlayAnimations } from './animations';
+import {
+  animStateAt,
+  glyphStateAt,
+  glyphsByWord,
+  hasAnimation,
+  needsGlyphs,
+  type GlyphState,
+  type OverlayAnimations,
+} from './animations';
 import { FilterPass, isNeutralFilter, type FilterSettings } from './filters';
 import { effectDef, effectPass, type EffectId } from './effects';
 import { fontCss, fontWeight, isFontReady, loadFont, type FontId } from './fonts';
@@ -212,17 +220,17 @@ export function drawOverlay(
   }
   ctx.save();
   try {
-    const a = t === undefined ? null : animStateAt(o.anim, o.start, o.duration, t);
+    const a = t === undefined ? null : animStateAt(o.anim, o.start, o.duration, t, o.kind === 'text');
     const alpha = Math.max(0, Math.min(1, o.opacity * (a?.alpha ?? 1)));
     if (alpha <= 0.001) return;
     ctx.globalAlpha = alpha;
     ctx.globalCompositeOperation = !o.blend || o.blend === 'normal' ? 'source-over' : o.blend;
-    if (a && (a.dx || a.dy || a.scale !== 1 || a.rotate)) {
+    if (a && (a.dx || a.dy || a.scale !== 1 || a.sx !== 1 || a.sy !== 1 || a.rotate)) {
       const cx = o.x * W;
       const cy = o.y * H;
       ctx.translate(cx + a.dx * H, cy + a.dy * H);
       if (a.rotate) ctx.rotate(a.rotate);
-      if (a.scale !== 1) ctx.scale(a.scale, a.scale);
+      if (a.scale !== 1 || a.sx !== 1 || a.sy !== 1) ctx.scale(a.scale * a.sx, a.scale * a.sy);
       ctx.translate(-cx, -cy);
     }
     if (o.kind === 'image') {
@@ -241,7 +249,7 @@ export function drawOverlay(
         });
       }
     } else {
-      drawText(ctx, o, W, H, a?.chars ?? 1);
+      drawText(ctx, o, W, H, a?.chars ?? 1, t);
     }
   } catch (err) {
     // Una capa que falla no debe impedir que se dibujen las demás ni el video.
@@ -304,14 +312,93 @@ function visibleLines(lines: string[], chars: number): string[] {
   });
 }
 
+// --- Letra por letra ----------------------------------------------------------------------------
+
+/** Una letra (o palabra) ya ubicada: centro relativo al inicio de su línea. */
+interface GlyphLayout {
+  text: string;
+  /** Centro desde el borde izquierdo de la línea (px). */
+  cx: number;
+  line: number;
+  /** Índice entre las letras (o palabras) visibles y palabra a la que pertenece. */
+  index: number;
+  word: number;
+}
+
+interface TextLayout {
+  glyphs: GlyphLayout[];
+  lineWidths: number[];
+  count: number;
+  words: number;
+}
+
+const segmenter =
+  typeof Intl !== 'undefined' && 'Segmenter' in Intl
+    ? new (Intl as unknown as { Segmenter: new (l?: string, o?: object) => { segment(s: string): Iterable<{ segment: string }> } }).Segmenter(undefined, { granularity: 'grapheme' })
+    : null;
+const graphemes = (s: string): string[] => (segmenter ? Array.from(segmenter.segment(s), (x) => x.segment) : [...s]);
+
+/** Ubicaciones medidas (las últimas 24): medir letra por letra en cada cuadro sería caro. */
+const layoutCache = new Map<string, TextLayout>();
+
+function glyphLayout(ctx: Ctx2D, lines: string[], font: string, byWord: boolean): TextLayout {
+  const key = `${font}|${byWord ? 'w' : 'l'}|${lines.join('\n')}`;
+  const hit = layoutCache.get(key);
+  if (hit) return hit;
+  const glyphs: GlyphLayout[] = [];
+  const lineWidths: number[] = [];
+  let index = 0;
+  let word = 0;
+  lines.forEach((line, li) => {
+    lineWidths.push(ctx.measureText(line).width);
+    const parts = byWord ? line.split(/(\s+)/) : graphemes(line);
+    let pos = 0;
+    let inWord = false;
+    for (const part of parts) {
+      const before = ctx.measureText(line.slice(0, pos)).width;
+      pos += part.length;
+      if (!part.trim()) {
+        if (inWord) word++;
+        inWord = false;
+        continue;
+      }
+      inWord = true;
+      const after = ctx.measureText(line.slice(0, pos)).width;
+      glyphs.push({ text: part, cx: (before + after) / 2, line: li, index: index++, word });
+      if (byWord) {
+        word++;
+        inWord = false;
+      }
+    }
+    if (inWord) word++;
+  });
+  const layout = { glyphs, lineWidths, count: index, words: Math.max(1, word) };
+  if (layoutCache.size >= 24) layoutCache.delete(layoutCache.keys().next().value!);
+  layoutCache.set(key, layout);
+  return layout;
+}
+
+/** Un trozo de texto para dibujar: una línea entera o una letra (o palabra) con su animación. */
+interface Piece {
+  text: string;
+  x: number;
+  y: number;
+  align: CanvasTextAlign;
+  g?: GlyphState;
+}
+
 /**
  * Dibuja el texto directo en el lienzo, en cada cuadro, por capas: fondo, brillo, sombra, borde
  * y relleno. El brillo se hace con trazos anchos semitransparentes y la sombra es una copia
  * desplazada; solo se usa shadowBlur (lento en Safari) si se pide una sombra difuminada.
  * No se guarda en caché a propósito: en iPhone, con poca memoria, el sistema puede borrar el
  * contenido de los lienzos que no están en pantalla y el texto aparecería en blanco.
+ *
+ * Con animaciones por letra (o por palabra) cada una se dibuja por separado con su propio
+ * movimiento; las capas (brillo, sombra, borde, relleno) se siguen dibujando en orden para que
+ * el brillo de una letra no tape a la de al lado.
  */
-function drawText(ctx: Ctx2D, o: TextOverlay, W: number, H: number, chars: number): void {
+function drawText(ctx: Ctx2D, o: TextOverlay, W: number, H: number, chars: number, t?: number): void {
   if (!isFontReady(o.font)) void loadFont(o.font); // mientras tanto, la fuente de respaldo
   const m = textMetrics(ctx, o, H);
   const left = o.x * W - m.width / 2;
@@ -326,16 +413,55 @@ function drawText(ctx: Ctx2D, o: TextOverlay, W: number, H: number, chars: numbe
   }
 
   ctx.textBaseline = 'middle';
-  ctx.textAlign = o.align;
   ctx.lineJoin = 'round';
   const x = o.align === 'left' ? left + m.pad : o.align === 'right' ? left + m.width - m.pad : left + m.width / 2;
   const lineY = (i: number) => top + m.pad + m.lineHeight * (i + 0.5);
-  const lines = visibleLines(m.lines, chars);
   const strokeW = o.stroke.enabled ? Math.max(0.5, m.fontPx * o.stroke.width) : 0;
-  const each = (fn: (line: string, y: number) => void) =>
-    lines.forEach((line, i) => {
-      if (line) fn(line, lineY(i));
+
+  const pieces: Piece[] = [];
+  const anim = o.anim;
+  if (t !== undefined && anim && needsGlyphs(anim, o.start, o.duration, t)) {
+    // Por palabra solo si todo lo que se anima por partes es por palabra.
+    const glyphLoop = !!anim.loop?.type.startsWith('glyph-');
+    const types = [anim.in?.type, anim.out?.type].filter((x) => x?.startsWith('letters-') || x?.startsWith('words-'));
+    const byWord = !glyphLoop && types.length > 0 && types.every((x) => glyphsByWord(x));
+    // La fuente lista o no cambia las medidas: va en la clave.
+    const layout = glyphLayout(ctx, m.lines, `${ctx.font}|${isFontReady(o.font) ? 1 : 0}`, byWord);
+    const visible = chars >= 1 ? Infinity : Math.floor(layout.count * chars);
+    for (const gl of layout.glyphs) {
+      if (gl.index >= visible) break;
+      const lw = layout.lineWidths[gl.line];
+      const x0 = o.align === 'left' ? x : o.align === 'right' ? x - lw : x - lw / 2;
+      const g = byWord
+        ? glyphStateAt(anim, o.start, o.duration, t, gl.word, layout.words)
+        : glyphStateAt(anim, o.start, o.duration, t, gl.index, layout.count, gl.word, layout.words);
+      if (g.alpha <= 0.003) continue;
+      pieces.push({ text: gl.text, x: x0 + gl.cx, y: lineY(gl.line), align: 'center', g });
+    }
+  } else {
+    visibleLines(m.lines, chars).forEach((line, i) => {
+      if (line) pieces.push({ text: line, x, y: lineY(i), align: o.align });
     });
+  }
+
+  /** Dibuja cada trozo con fn(texto, x, y); las letras animadas con su propio movimiento. */
+  const each = (fn: (text: string, x: number, y: number, g?: GlyphState) => void) => {
+    for (const p of pieces) {
+      ctx.textAlign = p.align;
+      const g = p.g;
+      if (!g) {
+        fn(p.text, p.x, p.y);
+        continue;
+      }
+      ctx.save();
+      ctx.translate(p.x + g.dx * m.fontPx, p.y + g.dy * m.fontPx);
+      if (g.rotate) ctx.rotate(g.rotate);
+      if (g.scale !== 1 || g.sx !== 1 || g.sy !== 1) ctx.scale(g.scale * g.sx, g.scale * g.sy);
+      ctx.globalAlpha *= Math.min(1, g.alpha);
+      fn(p.text, 0, 0, g);
+      ctx.restore();
+    }
+  };
 
   if (o.glow.enabled && o.glow.intensity > 0) {
     // Tres trazos cada vez más finos: el centro queda más intenso y se desvanece hacia afuera.
@@ -343,7 +469,21 @@ function drawText(ctx: Ctx2D, o: TextOverlay, W: number, H: number, chars: numbe
     ctx.globalAlpha = alpha * Math.min(1, o.glow.intensity * 0.45);
     for (const k of [1, 0.6, 0.3]) {
       ctx.lineWidth = strokeW + m.fontPx * (0.08 + o.glow.size * 0.6) * k;
-      each((line, y) => ctx.strokeText(line, x, y));
+      each((text, x, y) => ctx.strokeText(text, x, y));
+    }
+    ctx.globalAlpha = alpha;
+  }
+
+  // Destello de las letras que se encienden («Letras brillan»): del color del texto.
+  if (pieces.some((p) => p.g && p.g.glow > 0.01)) {
+    ctx.strokeStyle = o.color;
+    for (const k of [1, 0.6, 0.3]) {
+      ctx.lineWidth = strokeW + m.fontPx * 0.5 * k;
+      each((text, x, y, g) => {
+        if (!g || g.glow <= 0.01) return;
+        ctx.globalAlpha *= g.glow * 0.16;
+        ctx.strokeText(text, x, y);
+      });
     }
     ctx.globalAlpha = alpha;
   }
@@ -356,19 +496,20 @@ function drawText(ctx: Ctx2D, o: TextOverlay, W: number, H: number, chars: numbe
     const color = hexToRgba(o.shadow.color, o.shadow.opacity);
     if (o.shadow.blur > 0.01) {
       // Sombra difuminada: el texto se dibuja fuera del lienzo y solo cae su sombra.
-      const t = ctx.getTransform();
-      // Lejos en pantalla aunque la capa esté achicada por una animación.
-      const far = (W + H + m.width * 2) / Math.max(0.01, Math.hypot(t.a, t.b));
       ctx.shadowColor = color;
-      ctx.shadowBlur = m.fontPx * o.shadow.blur * 0.5 * Math.hypot(t.a, t.b);
-      ctx.shadowOffsetX = sx * t.a + sy * t.c + far * t.a;
-      ctx.shadowOffsetY = sx * t.b + sy * t.d + far * t.b;
       ctx.fillStyle = '#000';
       ctx.strokeStyle = '#000';
       ctx.lineWidth = strokeW;
-      each((line, y) => {
-        if (strokeW) ctx.strokeText(line, x - far, y);
-        ctx.fillText(line, x - far, y);
+      each((text, x, y) => {
+        const tr = ctx.getTransform();
+        const k = Math.max(0.01, Math.hypot(tr.a, tr.b));
+        // Lejos en pantalla aunque la capa esté achicada por una animación.
+        const far = (W + H + m.width * 2) / k;
+        ctx.shadowBlur = m.fontPx * o.shadow.blur * 0.5 * k;
+        ctx.shadowOffsetX = sx * tr.a + sy * tr.c + far * tr.a;
+        ctx.shadowOffsetY = sx * tr.b + sy * tr.d + far * tr.b;
+        if (strokeW) ctx.strokeText(text, x - far, y);
+        ctx.fillText(text, x - far, y);
       });
       ctx.shadowColor = 'transparent';
       ctx.shadowBlur = 0;
@@ -378,9 +519,9 @@ function drawText(ctx: Ctx2D, o: TextOverlay, W: number, H: number, chars: numbe
       ctx.fillStyle = color;
       ctx.strokeStyle = color;
       ctx.lineWidth = strokeW;
-      each((line, y) => {
-        if (strokeW) ctx.strokeText(line, x + sx, y + sy);
-        ctx.fillText(line, x + sx, y + sy);
+      each((text, x, y) => {
+        if (strokeW) ctx.strokeText(text, x + sx, y + sy);
+        ctx.fillText(text, x + sx, y + sy);
       });
     }
   }
@@ -388,10 +529,16 @@ function drawText(ctx: Ctx2D, o: TextOverlay, W: number, H: number, chars: numbe
   if (strokeW) {
     ctx.lineWidth = strokeW;
     ctx.strokeStyle = o.stroke.color;
-    each((line, y) => ctx.strokeText(line, x, y));
+    each((text, x, y) => ctx.strokeText(text, x, y));
   }
   ctx.fillStyle = o.color;
-  each((line, y) => ctx.fillText(line, x, y));
+  each((text, x, y, g) => {
+    if (g?.hue != null) {
+      ctx.fillStyle = `hsl(${g.hue.toFixed(0)},95%,62%)`;
+      ctx.fillText(text, x, y);
+      ctx.fillStyle = o.color;
+    } else ctx.fillText(text, x, y);
+  });
 }
 
 /** Capas visibles en el instante t, en orden de dibujo (las últimas quedan encima). */

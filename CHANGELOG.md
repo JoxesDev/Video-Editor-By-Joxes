@@ -10,6 +10,21 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
+## [1.1.0-alpha.13] - 2026-12-14
+
+### Agregado
+- Animaciones estilo CapCut: 37 de entrada/salida (antes 11) y 19 generales en bucle (antes 6), en categorías Básicas, Movimiento, Divertidas y Letras. Nuevas: Elástico, Remolino, Voltear, Estirar, Aplastar, Columpio, Parpadeo, Sacudir, Rodar, Saltar, Corazón, Gelatina, Rebotar, Respirar, Glitch y Péndulo.
+- Animaciones por letra y por palabra (solo textos): Letra por letra, Letras suben, caen (con rebote), rebote, zoom, giran, voltean, deslizan, al azar, ola y brillan; Palabra por palabra, Palabras suben, rebote y deslizan. Y en bucle: Ola, Saltitos, Arcoíris, Letras gelatina, Luces, Nervioso y Letras péndulo.
+- Galería de animaciones (panel lateral, sin oscurecer el video): cada animación se mueve en su tarjeta; al tocar una se aplica y se reproduce sobre el video. Pestañas Entrada/General/Salida y duración en el mismo panel. En la lista del texto, «Animación» muestra las tres filas con lo elegido.
+- Transiciones estilo CapCut: 42 (antes 5) en Básicas, Movimiento, Formas y Efectos: Destello, Desenfoque, Disolver, Luz cálida, Por brillo, Empujar en 4 direcciones, Latigazo, Acercar, Alejar, Girar, Remolino, Cubo, Voltear, Sacudida, Barridos, Diagonal, Círculo, Cerrar círculo, Diamante, Corazón, Persianas, Cortina, Abrir, Reloj, Cuadros, Glitch, RGB, Pixelar, Ondas, Zoom radial, Caleidoscopio y Película.
+- Galería de transiciones con miniaturas hechas con los dos clips; la elegida (y en computador, la que está bajo el mouse) se mueve en su tarjeta. Al tocar una se aplica y se reproduce sobre el video. Nuevo «Aplicar a todos» para poner la misma transición entre todos los clips.
+- Tocar el «+» entre dos clips sin transición abre directo la galería (también en computador, donde antes solo seleccionaba el clip).
+- Computador: pestaña «Transiciones» en el panel izquierdo; un clic pone la transición en la unión del clip elegido (o la más cercana al cursor).
+
+### Rendimiento
+- Las transiciones nuevas usan el mismo contexto WebGL de los efectos y cada una se prepara solo la primera vez que se usa. Sin WebGL se ven como fundido.
+- En la galería de animaciones solo se mueven las tarjetas que están a la vista, a 30 cuadros por segundo, y las medidas de cada letra se guardan para no recalcularlas en cada cuadro.
+
 ## [1.1.0-alpha.12] - 2026-12-14
 
 ### Agregado

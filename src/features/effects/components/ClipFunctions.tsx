@@ -3,7 +3,7 @@
 // su valor actual y abre su ajuste.
 import type { ReactNode } from 'react';
 import { ArrowLeftRight, AudioLines, ChevronRight, Gauge, SlidersHorizontal, Volume2, VolumeX } from 'lucide-react';
-import { FILTER_ADJUST_KEYS, FILTER_PRESETS, TRANSITION_TYPES, adjustValue, isNeutralFilter } from '@/engine';
+import { FILTER_ADJUST_KEYS, FILTER_PRESETS, adjustValue, isNeutralFilter, transitionDef } from '@/engine';
 import { MAX_VOLUME, useProjectStore, type Clip } from '@/features/project';
 import { extractAudio } from '@/features/audio-track';
 import { FilterControl } from './FilterControl';
@@ -44,7 +44,7 @@ export function clipItems(clip: Clip, isFirst: boolean): ClipItem[] {
       summary: isFirst
         ? '—'
         : clip.transition
-          ? (TRANSITION_TYPES.find((t) => t.id === clip.transition!.type)?.label ?? 'Sí')
+          ? (transitionDef(clip.transition.type)?.label ?? 'Sí')
           : 'Ninguna',
     },
   ];

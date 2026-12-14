@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useEffect, useState } from 'react';
-import { Film, Settings, Share, Sparkles } from 'lucide-react';
+import { ArrowLeftRight, Film, Settings, Share, Sparkles } from 'lucide-react';
 import { Button, ChannelBadge, DesktopLayout, IconButton, MenuBar, type MenuDef } from '@/shared/ui';
 import { useFilePicker } from '@/shared/hooks/useFilePicker';
 import { toast } from '@/shared/lib/toast';
@@ -10,7 +10,7 @@ import { PlaybackControls, Preview, usePlaybackStore } from '@/features/preview'
 import { MediaLibrary, useImportMedia } from '@/features/media-library';
 import { Timeline } from '@/features/timeline';
 import { Inspector } from '@/features/inspector';
-import { EffectLibrary } from '@/features/effects';
+import { EffectLibrary, TransitionLibrary } from '@/features/effects';
 
 interface DesktopEditorProps {
   onOpenExport: () => void;
@@ -26,7 +26,7 @@ export function DesktopEditor({ onOpenExport, onOpenSettings, onOpenSubtitles }:
   const openLayerPicker = useFilePicker((files) => void importMedia(files, { asOverlay: true }), 'video/*,image/*');
   const [focusKey, setFocusKey] = useState(0);
   // Panel izquierdo: medios o efectos (como las pestañas de CapCut).
-  const [leftTab, setLeftTab] = useState<'media' | 'effects'>('media');
+  const [leftTab, setLeftTab] = useState<'media' | 'effects' | 'transitions'>('media');
   const selectedOverlayId = useProjectStore((s) => s.selectedOverlayId);
   // Agregar un texto en el cursor y enfocar su edición en el panel de propiedades.
   const addText = () => {
@@ -165,8 +165,16 @@ export function DesktopEditor({ onOpenExport, onOpenSettings, onOpenSubtitles }:
             >
               <Sparkles size={16} /> Efectos
             </button>
+            <button
+              role="tab"
+              aria-selected={leftTab === 'transitions'}
+              className={`desk-tabs__tab ${leftTab === 'transitions' ? 'is-active' : ''}`}
+              onClick={() => setLeftTab('transitions')}
+            >
+              <ArrowLeftRight size={16} /> Transiciones
+            </button>
           </div>
-          {leftTab === 'media' ? <MediaLibrary /> : <EffectLibrary />}
+          {leftTab === 'media' ? <MediaLibrary /> : leftTab === 'effects' ? <EffectLibrary /> : <TransitionLibrary />}
         </div>
       }
       center={
