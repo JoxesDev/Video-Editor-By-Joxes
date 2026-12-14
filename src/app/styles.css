@@ -712,23 +712,29 @@ a { color: var(--accent); }
   display: grid;
   place-items: center;
   padding: calc(env(safe-area-inset-top) + 8px) calc(env(safe-area-inset-right) + 8px) calc(env(safe-area-inset-bottom) + 8px) calc(env(safe-area-inset-left) + 8px);
-  background: rgba(0, 0, 0, 0.6);
-  animation: fade-in 0.15s ease-out;
+  /* Sin oscurecer: el video se sigue viendo para comparar fuentes o filtros en vivo */
+  background: transparent;
 }
 .font-picker {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
   display: flex;
   flex-direction: column;
-  width: min(920px, 100%);
-  height: min(640px, 100%);
-  border: 1px solid var(--border);
-  border-radius: 16px;
+  width: var(--live-panel-width);
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) 0;
+  border-left: 1px solid var(--border);
   background: var(--surface);
+  box-shadow: -8px 0 24px rgba(0, 0, 0, 0.35);
   overflow: hidden;
+  animation: slide-in 0.2s ease-out;
 }
 .font-picker__header { display: flex; align-items: center; gap: 12px; padding: 10px 12px 8px 16px; }
 .font-picker__title { margin: 0; font-size: 17px; }
 .font-picker__search {
-  flex: 1;
+  flex: 1 1 100%;
+  order: 3;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -759,7 +765,7 @@ a { color: var(--accent); }
 .font-picker__grid {
   flex: 1;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
   grid-auto-rows: max-content;
   gap: 12px;
   padding: 4px 16px 12px;
@@ -782,7 +788,7 @@ a { color: var(--accent); }
   overflow: hidden;
 }
 .font-card.is-active { border-color: var(--accent); background: rgba(34, 211, 238, 0.12); }
-.font-card__sample { max-width: 100%; font-size: 26px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.font-card__sample { max-width: 100%; font-size: 22px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .font-card__name { font-size: 12px; color: var(--muted); }
 .font-card.is-active .font-card__name { color: var(--accent); }
 .font-picker__note { padding: 8px 16px 12px; font-size: 12px; border-top: 1px solid var(--border); }
@@ -1374,7 +1380,7 @@ a { color: var(--accent); }
 .filter-current__action { display: inline-flex; align-items: center; gap: 2px; color: var(--accent); font-size: 13px; font-weight: 600; white-space: nowrap; }
 .filter-control { gap: 14px; }
 .filter-control__grid { row-gap: 12px; }
-.filter-picker__grid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+.filter-picker__grid { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
 .filter-card {
   display: flex;
   flex-direction: column;
@@ -1397,3 +1403,11 @@ a { color: var(--accent); }
 .filter-adjust__value { font-size: 28px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
 .filter-adjust__slider { width: 100%; height: 32px; accent-color: var(--accent); }
 .filter-adjust .chip { align-self: center; min-height: 40px; padding: 8px 18px; }
+
+/* Hojas de edición en vivo: sin capa oscura y más angostas, para ver todo el video */
+:root { --live-panel-width: min(340px, 45vw); }
+@media (min-width: 1000px) { :root { --live-panel-width: 420px; } }
+.sheet-backdrop--live { background: transparent; animation: none; }
+.sheet--live { width: var(--live-panel-width); box-shadow: -8px 0 24px rgba(0, 0, 0, 0.35); }
+.font-picker__header { flex-wrap: wrap; }
+.font-picker__search { max-width: none; margin-left: 0; }

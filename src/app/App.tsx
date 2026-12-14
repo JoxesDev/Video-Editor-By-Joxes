@@ -83,6 +83,7 @@ export function App() {
         title={sectionLabel ?? `Texto${editedOverlay ? ` · ${overlayLabel(editedOverlay)}` : ''}`}
         open={sheet === 'overlay' && !!editedOverlay}
         onClose={close}
+        live
       >
         {editingOverlay && (
           <OverlaySectionPanel
@@ -96,6 +97,7 @@ export function App() {
         title={editingClip ? clipSectionLabel(editingClip.section) : 'Clip'}
         open={sheet === 'clip' && !!editingClip}
         onClose={close}
+        live
       >
         {editingClip && <ClipSectionBody clipId={editingClip.id} section={editingClip.section} />}
       </Sheet>

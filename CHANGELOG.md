@@ -10,6 +10,12 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
+## [1.1.0-alpha.10] - 2026-12-14
+
+### Cambiado
+- Los ajustes de textos y clips (filtros, fuentes, colores, animaciones…) ya no oscurecen el video: el panel lateral es más angosto y sin capa oscura, para ver el efecto en vivo mientras se ajusta.
+- Las ventanas de fuentes y de filtros ahora se abren como panel lateral (en vez de una ventana al centro), también sin oscurecer el video.
+
 ## [1.1.0-alpha.9] - 2026-12-14
 
 ### Agregado

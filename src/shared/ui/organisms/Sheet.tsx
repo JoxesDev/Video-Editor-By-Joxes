@@ -8,10 +8,15 @@ interface SheetProps {
   open: boolean;
   onClose: () => void;
   children: ReactNode;
+  /**
+   * Edición en vivo (funciones de un texto o clip): sin oscurecer el fondo y más angosta, para
+   * ver el video completo mientras se ajusta.
+   */
+  live?: boolean;
 }
 
 /** Panel que entra desde la derecha sobre el editor (biblioteca, ajustes…). */
-export function Sheet({ title, open, onClose, children }: SheetProps) {
+export function Sheet({ title, open, onClose, children, live = false }: SheetProps) {
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -21,9 +26,9 @@ export function Sheet({ title, open, onClose, children }: SheetProps) {
 
   if (!open) return null;
   return (
-    <div className="sheet-backdrop" onClick={onClose}>
+    <div className={`sheet-backdrop${live ? ' sheet-backdrop--live' : ''}`} onClick={onClose}>
       <section
-        className="sheet"
+        className={`sheet${live ? ' sheet--live' : ''}`}
         role="dialog"
         aria-label={title}
         onClick={(e) => e.stopPropagation()}
