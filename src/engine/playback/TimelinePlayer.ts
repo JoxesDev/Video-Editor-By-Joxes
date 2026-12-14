@@ -298,6 +298,9 @@ export class TimelinePlayer {
 
   /** Los archivos cambiaron (por ejemplo, ya está lista una copia liviana): se vuelven a abrir. */
   refreshSources(): void {
+    // Las copias en pausa de las capas de video se vuelven a sacar de la fuente nueva.
+    for (const copy of this.overlayCopies.values()) copy.canvas.width = copy.canvas.height = 0;
+    this.overlayCopies.clear();
     if (this.playing) {
       this.stopLoop();
       this.startLoop();

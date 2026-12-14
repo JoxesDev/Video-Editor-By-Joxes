@@ -35,7 +35,8 @@ export const OverlayLanes = memo(function OverlayLanes({ pxPerSecond, drag, minL
         const selected = o.id === selectedId;
         const dragging = drag?.type === 'overlay' && drag.id === o.id;
         const mediaId = o.kind === 'image' ? o.imageId : o.kind === 'video' ? o.videoId : undefined;
-        const thumb = mediaId ? media.find((m) => m.id === mediaId)?.thumbnail : undefined;
+        const item = mediaId ? media.find((m) => m.id === mediaId) : undefined;
+        const thumb = item?.thumbnail;
         return (
           <div
             key={o.id}
@@ -58,7 +59,12 @@ export const OverlayLanes = memo(function OverlayLanes({ pxPerSecond, drag, minL
             }}
           >
             {thumb ? <img className="overlay-bar__thumb" src={thumb} alt="" /> : o.kind === 'text' ? <Type size={12} /> : o.kind === 'video' ? <Film size={12} /> : <ImageIcon size={12} />}
-            <span className="overlay-bar__label">{overlayLabel(o)}</span>
+            <span className="overlay-bar__label">
+              {overlayLabel(o)}
+              {item?.proxy?.status === 'building' && (
+                <span className="clip__proxy"> · optimizando {Math.round(item.proxy.progress * 100)} %</span>
+              )}
+            </span>
             {selected && !dragging && (
               <>
                 <OverlayHandle edge="left" overlay={o} pxPerSecond={pxPerSecond} />

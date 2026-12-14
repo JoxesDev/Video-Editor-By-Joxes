@@ -12,6 +12,16 @@ const isAudioFile = (f: File) =>
 // Las copias livianas se crean de a una, en segundo plano: mientras tanto se edita con el original.
 let proxyQueue: Promise<void> = Promise.resolve();
 
+/**
+ * Crea la copia liviana de un video si le hace falta y todavía no tiene (o se está creando).
+ * `forOverlay`: el video se usa como capa, que pide la copia desde menor resolución.
+ */
+export function ensureProxy(id: string, forOverlay = false): void {
+  const media = useProjectStore.getState().media.find((m) => m.id === id);
+  if (!media?.info || media.proxy?.status === 'building' || media.proxy?.status === 'ready') return;
+  if (needsProxy(media.info, forOverlay)) queueProxy(id, media.file);
+}
+
 function queueProxy(id: string, file: File): void {
   const { updateMedia } = useProjectStore.getState();
   updateMedia(id, { proxy: { status: 'building', progress: 0 } });
@@ -93,7 +103,7 @@ export function useImportMedia() {
           updateMedia(id, { status: 'ready', info: source.info, thumbnail });
           if (asOverlay) addVideoOverlay(id, usePlaybackStore.getState().currentTime);
           else addClip(id);
-          if (needsProxy(source.info)) queueProxy(id, file);
+          ensureProxy(id, asOverlay);
         } catch (err) {
           // TODO (paso futuro): convertir a proxy con FFmpeg.wasm en vez de rechazarlo.
           const message =

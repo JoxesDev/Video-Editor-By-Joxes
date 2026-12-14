@@ -10,6 +10,12 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
+## [1.1.0-alpha.6] - 2026-12-14
+
+### Rendimiento
+- Los videos de las capas también se optimizan: se crea su copia liviana (540p, máx. 30 fps) desde más arriba de 540p (antes solo desde más de 720p), porque se decodifican al mismo tiempo que el video principal. También al agregar como capa un video que ya estaba en la biblioteca.
+- La barra de la capa en la línea de tiempo muestra «optimizando N %» mientras se crea la copia, y al terminar la vista previa pasa a usarla sola.
+
 ## [1.1.0-alpha.5] - 2026-12-13
 
 ### Agregado

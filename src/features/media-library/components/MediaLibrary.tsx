@@ -5,7 +5,7 @@ import { FilePicker } from '@/shared/ui';
 import { formatTime } from '@/shared/lib/time';
 import { useProjectStore } from '@/features/project';
 import { usePlaybackStore } from '@/features/preview';
-import { useImportMedia } from '../hooks/useImportMedia';
+import { ensureProxy, useImportMedia } from '../hooks/useImportMedia';
 
 /** Contenido de la biblioteca: importar y volver a agregar medios a la línea de tiempo. */
 export function MediaLibrary() {
@@ -60,7 +60,10 @@ export function MediaLibrary() {
               <button
                 className="media-item__layer"
                 title="Agregar como capa sobre el video (video sobre video)"
-                onClick={() => useProjectStore.getState().addVideoOverlay(m.id, usePlaybackStore.getState().currentTime)}
+                onClick={() => {
+                  useProjectStore.getState().addVideoOverlay(m.id, usePlaybackStore.getState().currentTime);
+                  ensureProxy(m.id, true);
+                }}
               >
                 <Layers size={18} />
                 <span>Capa</span>
