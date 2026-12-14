@@ -10,6 +10,17 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
+## [1.1.0-alpha.8] - 2026-12-14
+
+### Agregado
+- Ventana de filtros: en el ajuste Filtros, un botón abre una ventana con todos los filtros, cada uno con una miniatura sobre la imagen del clip, ordenados por categorías (Natural, Cálidos, Fríos, Cine, Retro, B/N y Creativos).
+- 46 filtros (antes 8), entre ellos Cine, Taquillero, Atardecer, Hielo, Noir, Polaroid, Lomo, Cyberpunk, Neón y Bicolor. Los filtros nuevos usan virado de sombras y luces, tinte y giro de tono, siempre con WebGL.
+- Intensidad del filtro elegido (0–100 %).
+
+### Cambiado
+- Debajo del botón de filtros quedan los ajustes personalizados (brillo, contraste, saturación y temperatura).
+- El filtro «Suave» de antes ahora se llama «Desvanecido»; «Suave» es un filtro nuevo más leve.
+
 ## [1.1.0-alpha.7] - 2026-12-14
 
 ### Cambiado

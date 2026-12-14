@@ -59,6 +59,10 @@ export {
 export { createProxy, needsProxy, PROXY_SHORT_SIDE } from './decode/proxy';
 export {
   FILTER_PRESETS,
+  FILTER_CATEGORIES,
+  filterPreview,
+  sampleFilterImage,
+  type FilterCategory,
   NEUTRAL_FILTER,
   isNeutralFilter,
   type FilterPresetId,

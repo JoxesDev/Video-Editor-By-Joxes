@@ -1350,3 +1350,45 @@ a { color: var(--accent); }
 .whats-new__list { margin: 0 0 6px; padding-left: 18px; }
 .whats-new__list li + li { margin-top: 4px; }
 .whats-new code { padding: 0 4px; border-radius: 4px; background: var(--surface-2); font-size: 12px; }
+
+/* Filtros: botón al filtro actual y ventana con miniaturas */
+.filter-current {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.filter-current svg:first-child { color: var(--accent); flex-shrink: 0; }
+.filter-current__text { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.filter-current__label { font-size: 12px; color: var(--muted); }
+.filter-current__name { font-weight: 700; }
+.filter-current__action { display: inline-flex; align-items: center; gap: 2px; color: var(--accent); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.filter-control { gap: 14px; }
+.filter-control__grid { row-gap: 12px; }
+.filter-picker__grid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+.filter-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 6px 8px;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.filter-card.is-active { border-color: var(--accent); }
+.filter-card__img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; background: var(--surface-2); }
+.filter-card__name { font-size: 13px; text-align: center; }
+.filter-card.is-active .filter-card__name { color: var(--accent); font-weight: 700; }
+.font-picker__done { margin-left: auto; }
