@@ -10,6 +10,14 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
+## [1.1.0-alpha.11] - 2026-12-14
+
+### Agregado
+- Filtros en las capas de imagen y de video: nueva fila «Filtros» en su lista, con la misma ventana de filtros, intensidad y ajustes personalizados que los clips. Se ven en la vista previa y al exportar, y las imágenes PNG conservan su transparencia.
+
+### Rendimiento
+- El filtro de una capa se aplica sobre una copia chica (máx. 960 px) que se reutiliza, para cuidar la memoria del iPhone.
+
 ## [1.1.0-alpha.10] - 2026-12-14
 
 ### Cambiado

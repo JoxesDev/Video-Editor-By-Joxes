@@ -8,6 +8,7 @@ import {
   Droplet,
   Maximize2,
   Palette,
+  SlidersHorizontal,
   Sparkles,
   Square,
   SquareDashed,
@@ -17,7 +18,8 @@ import {
   VolumeX,
   Wand2,
 } from 'lucide-react';
-import { ANIM_IN_OUT, ANIM_LOOP, BLEND_MODES, FONTS } from '@/engine';
+import { ANIM_IN_OUT, ANIM_LOOP, BLEND_MODES, FILTER_PRESETS, FONTS, isNeutralFilter } from '@/engine';
+import { FilterEditor } from '@/features/effects';
 import { formatTime } from '@/shared/lib/time';
 import { useProjectStore, type Overlay, type TextOverlay } from '@/features/project';
 import { Dot } from './controls';
@@ -43,6 +45,7 @@ interface OverlayFormProps {
 }
 
 export type OverlaySectionId =
+  | 'filter'
   | 'font'
   | 'style'
   | 'color'
@@ -64,6 +67,8 @@ export interface Item {
   summary: ReactNode;
   textOnly?: boolean;
   videoOnly?: boolean;
+  /** Solo imágenes y videos. */
+  mediaOnly?: boolean;
 }
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
@@ -83,6 +88,12 @@ function animSummary(o: Overlay): string {
     o.anim?.out && ANIM_IN_OUT[o.anim.out.type],
   ].filter(Boolean);
   return parts.length ? parts.join(' · ') : 'Ninguna';
+}
+
+function filterLabel(f: Overlay['filter']): string {
+  if (!f || isNeutralFilter(f)) return 'Original';
+  const preset = FILTER_PRESETS.find((p) => p.id === f.preset);
+  return preset && preset.id !== 'none' ? preset.label : 'Ajustado';
 }
 
 const ALIGN = { left: 'Izquierda', center: 'Centro', right: 'Derecha' } as const;
@@ -105,6 +116,13 @@ export function overlayItems(o: Overlay): Item[] {
     { id: 'font', label: 'Fuente', icon: <Type size={18} />, summary: t && FONTS[t.font]?.label, textOnly: true },
     { id: 'style', label: 'Estilo', icon: <Bold size={18} />, summary: t && styleSummary(t), textOnly: true },
     { id: 'color', label: 'Color', icon: <Palette size={18} />, summary: t && <Dot color={t.color} />, textOnly: true },
+    {
+      id: 'filter',
+      label: 'Filtros',
+      icon: <SlidersHorizontal size={18} />,
+      summary: o.kind !== 'text' && filterLabel(o.filter),
+      mediaOnly: true,
+    },
     { id: 'size', label: 'Tamaño', icon: <Maximize2 size={18} />, summary: pct(o.scale) },
     { id: 'opacity', label: 'Opacidad', icon: <Droplet size={18} />, summary: pct(o.opacity) },
     { id: 'blend', label: 'Combinación', icon: <Blend size={18} />, summary: BLEND_MODES[o.blend ?? 'normal'] },
@@ -114,7 +132,7 @@ export function overlayItems(o: Overlay): Item[] {
     { id: 'bg', label: 'Fondo', icon: <Square size={18} />, summary: t && onOff(t.bg.enabled, t.bg.color), textOnly: true },
     { id: 'anim', label: 'Animación', icon: <Wand2 size={18} />, summary: animSummary(o) },
   ];
-  return list.filter((i) => (!i.textOnly || t) && (!i.videoOnly || v));
+  return list.filter((i) => (!i.textOnly || t) && (!i.videoOnly || v) && (!i.mediaOnly || !t));
 }
 
 /**
@@ -185,6 +203,8 @@ export function SectionBody({ id, overlay }: { id: OverlaySectionId; overlay: Ov
       return <BlendSection overlay={overlay} />;
     case 'anim':
       return <AnimationSection overlay={overlay} />;
+    case 'filter':
+      return overlay.kind === 'text' ? null : <LayerFilterSection overlay={overlay} />;
   }
   if (overlay.kind === 'video') return id === 'volume' ? <VolumeSection overlay={overlay} /> : null;
   if (overlay.kind !== 'text') return null;
@@ -272,5 +292,19 @@ export function OverlaySectionPanel({
         <SectionBody id={section} overlay={overlay} />
       )}
     </div>
+  );
+}
+
+/** Filtro de color de una capa de imagen o video (el mismo editor que los clips). */
+function LayerFilterSection({ overlay }: { overlay: Exclude<Overlay, TextOverlay> }) {
+  const mediaId = overlay.kind === 'image' ? overlay.imageId : overlay.videoId;
+  const thumbnail = useProjectStore((s) => s.media.find((m) => m.id === mediaId)?.thumbnail);
+  return (
+    <FilterEditor
+      filter={overlay.filter}
+      thumbnail={thumbnail}
+      targetKey={overlay.id}
+      onChange={(filter) => useProjectStore.getState().updateOverlayLive(overlay.id, { filter: filter ?? null })}
+    />
   );
 }

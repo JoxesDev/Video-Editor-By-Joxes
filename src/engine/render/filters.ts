@@ -241,7 +241,8 @@ uniform vec2 u_texel;
 varying vec2 v_uv;
 void main() {
   vec2 uv = u_rect.xy + v_uv * u_rect.zw;
-  vec3 col = texture2D(u_tex, uv).rgb;
+  vec4 src = texture2D(u_tex, uv);
+  vec3 col = src.rgb;
   if (u_sharpen > 0.0) {
     // Nitidez: realza la diferencia con los 4 vecinos
     vec3 n = texture2D(u_tex, uv + vec2(0.0, u_texel.y)).rgb + texture2D(u_tex, uv - vec2(0.0, u_texel.y)).rgb
@@ -274,7 +275,7 @@ void main() {
     float g = fract(sin(dot(floor(v_uv / u_texel) + u_seed, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
     col += g * u_grain * 0.18;
   }
-  gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+  gl_FragColor = vec4(clamp(col, 0.0, 1.0), src.a); // conserva la transparencia (PNG en capas)
 }`;
 
 /** Aplica un filtro a una zona de un lienzo 2D, en el mismo lienzo. */
@@ -337,6 +338,8 @@ export class FilterPass {
       gl.uniform2f(u.texel, 1 / W, 1 / H);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
+      // Reemplaza la zona (con transparencia, dibujar encima duplicaría los bordes)
+      ctx.clearRect(x, y, w, h);
       ctx.drawImage(this.canvas, x, y, w, h);
       return true;
     } catch (err) {

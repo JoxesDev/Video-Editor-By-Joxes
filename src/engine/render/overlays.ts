@@ -5,6 +5,7 @@
 
 import type { VideoSample } from 'mediabunny';
 import { animStateAt, hasAnimation, type OverlayAnimations } from './animations';
+import { FilterPass, isNeutralFilter, type FilterSettings } from './filters';
 import { fontCss, fontWeight, isFontReady, loadFont, type FontId } from './fonts';
 
 export const BLEND_MODES = {
@@ -39,6 +40,8 @@ interface OverlayBase {
   blend?: BlendMode;
   /** Animaciones de entrada, general (en bucle) y salida. */
   anim?: OverlayAnimations;
+  /** Filtro de color (solo imágenes y videos). */
+  filter?: FilterSettings | null;
 }
 
 /** Borde de las letras. width: fracción del tamaño de letra. */
@@ -204,16 +207,16 @@ export function drawOverlay(
       const img = getImage?.(o.imageId);
       if (img && img.width > 0) {
         const box = measureOverlay(ctx, o, W, H, getImage);
-        ctx.drawImage(img, box.cx - box.width / 2, box.cy - box.height / 2, box.width, box.height);
+        drawLayer(ctx, o.filter, box, (c, x, y, w, h) => c.drawImage(img, x, y, w, h));
       }
     } else if (o.kind === 'video') {
       const frame = getVideoFrame?.(o.id);
       if (frame) {
         const box = measureOverlay(ctx, o, W, H);
-        const x = box.cx - box.width / 2;
-        const y = box.cy - box.height / 2;
-        if (isSample(frame)) frame.draw(ctx, x, y, box.width, box.height); // respeta la rotación
-        else if (frame.width > 0) ctx.drawImage(frame, x, y, box.width, box.height);
+        drawLayer(ctx, o.filter, box, (c, x, y, w, h) => {
+          if (isSample(frame)) frame.draw(c, x, y, w, h); // respeta la rotación
+          else if (frame.width > 0) c.drawImage(frame, x, y, w, h);
+        });
       }
     } else {
       drawText(ctx, o, W, H, a?.chars ?? 1);
@@ -224,6 +227,41 @@ export function drawOverlay(
   } finally {
     ctx.restore();
   }
+}
+
+type DrawFn = (ctx: Ctx2D, x: number, y: number, w: number, h: number) => void;
+
+/** Lado mayor del lienzo auxiliar de los filtros de capa (cuida la memoria del iPhone). */
+const LAYER_FILTER_MAX = 960;
+let layerCanvas: HTMLCanvasElement | null = null;
+let layerPass: FilterPass | null = null;
+
+/**
+ * Dibuja una imagen o un cuadro de video de una capa. Con filtro, se dibuja primero en un lienzo
+ * auxiliar chico (uno solo, reutilizado), se filtra con WebGL y se pega con la transformación,
+ * opacidad y modo de combinación de la capa.
+ */
+function drawLayer(ctx: Ctx2D, filter: FilterSettings | null | undefined, box: OverlayBox, draw: DrawFn): void {
+  const x = box.cx - box.width / 2;
+  const y = box.cy - box.height / 2;
+  if (!filter || isNeutralFilter(filter) || typeof document === 'undefined') {
+    draw(ctx, x, y, box.width, box.height);
+    return;
+  }
+  const k = Math.min(1, LAYER_FILTER_MAX / Math.max(box.width, box.height));
+  const w = Math.max(2, Math.round(box.width * k));
+  const h = Math.max(2, Math.round(box.height * k));
+  layerCanvas ??= document.createElement('canvas');
+  if (layerCanvas.width !== w || layerCanvas.height !== h) {
+    layerCanvas.width = w;
+    layerCanvas.height = h;
+  }
+  const c = layerCanvas.getContext('2d')!;
+  c.clearRect(0, 0, w, h);
+  draw(c, 0, 0, w, h);
+  layerPass ??= new FilterPass();
+  layerPass.apply(c, filter, 0, 0, w, h); // sin WebGL queda sin filtro
+  ctx.drawImage(layerCanvas, x, y, box.width, box.height);
 }
 
 function hexToRgba(hex: string, alpha: number): string {

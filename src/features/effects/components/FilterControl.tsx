@@ -64,21 +64,47 @@ const ROWS: Row[] = [
 const valueOf = (f: FilterSettings, id: RowId) => (id === 'amount' ? (f.amount ?? 1) : adjustValue(f, id));
 const defaultOf = (id: RowId) => (id === 'amount' ? 1 : 0);
 
-/**
- * Filtro de color del clip: un botón abre la ventana con todos los filtros (con miniatura) y
- * debajo, en lista, la intensidad y los ajustes personalizados; cada fila abre su deslizador.
- */
+/** Filtro de color de un clip del video principal. */
 export function FilterControl({ clipId, compact = false }: { clipId: string; compact?: boolean }) {
-  const filter = useProjectStore((s) => s.clips.find((c) => c.id === clipId)?.filter) ?? NEUTRAL_FILTER;
+  const filter = useProjectStore((s) => s.clips.find((c) => c.id === clipId)?.filter);
   const thumbnail = useProjectStore((s) => {
     const clip = s.clips.find((c) => c.id === clipId);
     return s.media.find((m) => m.id === clip?.mediaId)?.thumbnail;
   });
-  const { beginEdit, updateClipLive } = useProjectStore.getState();
+  return (
+    <FilterEditor
+      filter={filter}
+      thumbnail={thumbnail}
+      targetKey={clipId}
+      compact={compact}
+      onChange={(f) => useProjectStore.getState().updateClipLive(clipId, { filter: f })}
+    />
+  );
+}
+
+interface FilterEditorProps {
+  filter: FilterSettings | null | undefined;
+  /** Imagen chica del material (para las miniaturas de la ventana de filtros). */
+  thumbnail?: string;
+  /** Cambia al editar otra cosa (vuelve a la lista). */
+  targetKey: string;
+  compact?: boolean;
+  /** Cambio en vivo (sin historial; el editor llama antes a beginEdit). undefined = sin filtro. */
+  onChange: (filter: FilterSettings | undefined) => void;
+}
+
+/**
+ * Editor de un filtro de color (clips y capas): un botón abre la ventana con todos los filtros
+ * (con miniatura) y debajo, en lista, la intensidad y los ajustes personalizados; cada fila
+ * abre su deslizador.
+ */
+export function FilterEditor({ filter: value, thumbnail, targetKey, compact = false, onChange }: FilterEditorProps) {
+  const filter = value ?? NEUTRAL_FILTER;
+  const { beginEdit } = useProjectStore.getState();
   const [open, setOpen] = useState(false);
   const [row, setRow] = useState<RowId | null>(null);
-  useEffect(() => setRow(null), [clipId]);
-  const set = (patch: Partial<FilterSettings>) => updateClipLive(clipId, { filter: { ...filter, ...patch } });
+  useEffect(() => setRow(null), [targetKey]);
+  const set = (patch: Partial<FilterSettings>) => onChange({ ...filter, ...patch });
   const preset = FILTER_PRESETS.find((p) => p.id === filter.preset) ?? FILTER_PRESETS[0];
   const rows = ROWS.filter((r) => r.id !== 'amount' || preset.id !== 'none');
   const current = rows.find((r) => r.id === row);
@@ -156,7 +182,7 @@ export function FilterControl({ clipId, compact = false }: { clipId: string; com
           className="link-btn"
           onClick={() => {
             beginEdit();
-            updateClipLive(clipId, { filter: undefined });
+            onChange(undefined);
           }}
         >
           Quitar filtro y ajustes
