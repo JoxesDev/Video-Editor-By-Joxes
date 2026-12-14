@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { Copy, ImagePlus, Redo2, Scissors, Trash2, Type, Undo2, ZoomIn, ZoomOut } from 'lucide-react';
+import { Copy, ImagePlus, Redo2, Scissors, Sparkles, Trash2, Type, Undo2, ZoomIn, ZoomOut } from 'lucide-react';
 import { IconButton } from '@/shared/ui';
 import { findSplitTarget, layoutClips, useProjectStore } from '@/features/project';
 import { usePlaybackStore } from '@/features/preview';
@@ -10,10 +10,11 @@ interface TimelineToolbarProps {
   onZoom: (pps: number) => void;
   onAddText?: () => void;
   onAddImage?: () => void;
+  onAddEffect?: () => void;
 }
 
 /** Barra de herramientas de la línea de tiempo (escritorio). */
-export function TimelineToolbar({ pxPerSecond, zoomRange, onZoom, onAddText, onAddImage }: TimelineToolbarProps) {
+export function TimelineToolbar({ pxPerSecond, zoomRange, onZoom, onAddText, onAddImage, onAddEffect }: TimelineToolbarProps) {
   const clips = useProjectStore((s) => s.clips);
   const selectedId = useProjectStore((s) => s.selectedClipId);
   const selectedOverlayId = useProjectStore((s) => s.selectedOverlayId);
@@ -46,6 +47,7 @@ export function TimelineToolbar({ pxPerSecond, zoomRange, onZoom, onAddText, onA
       <span className="tl-toolbar__sep" />
       <IconButton label="Agregar texto (T)" icon={<Type size={18} />} onClick={onAddText} />
       <IconButton label="Agregar imagen" icon={<ImagePlus size={18} />} onClick={onAddImage} />
+      {onAddEffect && <IconButton label="Efectos" icon={<Sparkles size={18} />} onClick={onAddEffect} />}
       <span className="tl-toolbar__sep" />
       <IconButton label="Deshacer (Ctrl+Z)" icon={<Undo2 size={18} />} disabled={!canUndo} onClick={undo} />
       <IconButton label="Rehacer (Ctrl+Shift+Z)" icon={<Redo2 size={18} />} disabled={!canRedo} onClick={redo} />

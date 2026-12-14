@@ -8,3 +8,5 @@ export {
   clipSectionLabel,
   type ClipSectionId,
 } from './components/ClipFunctions';
+export { EffectPicker, EffectLibrary, addEffectAtCursor, previewEffect } from './components/EffectPicker';
+export { EFFECT_DRAG_TYPE } from './components/EffectGrid';

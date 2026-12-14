@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Capas de texto, imagen y video: valores por defecto y distribución en filas de la línea de tiempo.
-import type { CompositionOverlay, ImageOverlay, TextOverlay, VideoInfo, VideoOverlay } from '@/engine';
+import { effectDef, type CompositionOverlay, type EffectId, type EffectOverlay, type ImageOverlay, type TextOverlay, type VideoInfo, type VideoOverlay } from '@/engine';
 
 export type Overlay = CompositionOverlay;
-export type { ImageOverlay, TextOverlay, VideoOverlay };
+export type { EffectOverlay, ImageOverlay, TextOverlay, VideoOverlay };
 
 /** Duración mínima de una capa, en segundos. */
 export const MIN_OVERLAY = 0.2;
@@ -61,30 +61,42 @@ export function newVideoOverlay(id: string, videoId: string, start: number, info
   };
 }
 
+/** Efecto de video: 3 s, intensidad media y velocidad normal. */
+export function newEffectOverlay(id: string, effect: EffectId, start: number): EffectOverlay {
+  return { id, kind: 'effect', effect, intensity: 0.7, speed: 1, start, duration: DEFAULT_OVERLAY_DURATION, x: 0.5, y: 0.5, scale: 1, opacity: 1 };
+}
+
 export const overlayEnd = (o: Overlay) => o.start + o.duration;
 
 /**
  * Reparte las capas en filas para que no se encimen en la línea de tiempo
- * (la primera fila libre en la que quepa, ordenadas por inicio).
+ * (la primera fila libre en la que quepa, ordenadas por inicio). Los efectos van en sus
+ * propias filas, arriba de las demás capas (como su propia pista).
  */
 export function overlayLanes(overlays: Overlay[]): { lane: Map<string, number>; count: number } {
   const lane = new Map<string, number>();
-  const laneEnds: number[] = [];
-  for (const o of [...overlays].sort((a, b) => a.start - b.start)) {
-    let i = laneEnds.findIndex((end) => end <= o.start + 1e-6);
-    if (i < 0) i = laneEnds.push(0) - 1;
-    laneEnds[i] = overlayEnd(o);
-    lane.set(o.id, i);
-  }
-  return { lane, count: laneEnds.length };
+  const place = (list: Overlay[], offset: number): number => {
+    const laneEnds: number[] = [];
+    for (const o of [...list].sort((a, b) => a.start - b.start)) {
+      let i = laneEnds.findIndex((end) => end <= o.start + 1e-6);
+      if (i < 0) i = laneEnds.push(0) - 1;
+      laneEnds[i] = overlayEnd(o);
+      lane.set(o.id, offset + i);
+    }
+    return laneEnds.length;
+  };
+  const effects = place(overlays.filter((o) => o.kind === 'effect'), 0);
+  const others = place(overlays.filter((o) => o.kind !== 'effect'), effects);
+  return { lane, count: effects + others };
 }
 
 /** Texto corto para mostrar una capa en la línea de tiempo o en listas. */
 export function overlayLabel(o: Overlay): string {
+  if (o.kind === 'effect') return effectDef(o.effect)?.label ?? 'Efecto';
   return o.kind === 'text' ? o.text.split('\n')[0] || 'Texto' : o.kind === 'video' ? 'Video' : 'Imagen';
 }
 
 /** Nombre del tipo de capa. */
 export function overlayKindLabel(o: Overlay): string {
-  return o.kind === 'text' ? 'Texto' : o.kind === 'video' ? 'Video' : 'Imagen';
+  return o.kind === 'text' ? 'Texto' : o.kind === 'video' ? 'Video' : o.kind === 'effect' ? 'Efecto' : 'Imagen';
 }

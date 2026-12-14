@@ -30,6 +30,7 @@ export {
   type TextShadow,
   type TextStroke,
   type ImageOverlay,
+  type EffectOverlay,
   type ImageResolver,
   type OverlayBox,
   type TextOverlay,
@@ -83,3 +84,13 @@ export {
 export { mixAudio } from './export/exportComposition';
 export { AudioSource, type AudioInfo } from './decode/AudioSource';
 export type { CompositionAudio, AudioProvider, AudioResolver } from './playback/TimelinePlayer';
+export {
+  EFFECTS,
+  EFFECT_CATEGORIES,
+  effectDef,
+  effectThumbnail,
+  drawEffectPreview,
+  type EffectCategory,
+  type EffectDef,
+  type EffectId,
+} from './render/effects';

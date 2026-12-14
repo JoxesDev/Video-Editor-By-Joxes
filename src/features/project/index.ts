@@ -25,6 +25,7 @@ export {
   overlayKindLabel,
   overlayLabel,
   overlayLanes,
+  type EffectOverlay,
   type ImageOverlay,
   type Overlay,
   type TextOverlay,

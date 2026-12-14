@@ -6,10 +6,12 @@ import {
   ChevronLeft,
   ChevronRight,
   Droplet,
+  Gauge,
   Maximize2,
   Palette,
   SlidersHorizontal,
   Sparkles,
+  Zap,
   Square,
   SquareDashed,
   Sun,
@@ -18,10 +20,10 @@ import {
   VolumeX,
   Wand2,
 } from 'lucide-react';
-import { ANIM_IN_OUT, ANIM_LOOP, BLEND_MODES, FILTER_PRESETS, FONTS, isNeutralFilter } from '@/engine';
-import { FilterEditor } from '@/features/effects';
+import { ANIM_IN_OUT, ANIM_LOOP, BLEND_MODES, FILTER_PRESETS, FONTS, effectDef, isNeutralFilter } from '@/engine';
+import { EffectPicker, FilterEditor } from '@/features/effects';
 import { formatTime } from '@/shared/lib/time';
-import { useProjectStore, type Overlay, type TextOverlay } from '@/features/project';
+import { useProjectStore, type EffectOverlay, type Overlay, type TextOverlay } from '@/features/project';
 import { Dot } from './controls';
 import { FontPicker } from './FontPicker';
 import {
@@ -29,6 +31,8 @@ import {
   BackgroundSection,
   BlendSection,
   ColorSection,
+  EffectIntensitySection,
+  EffectSpeedSection,
   StyleSection,
   GlowSection,
   OpacitySection,
@@ -57,7 +61,10 @@ export type OverlaySectionId =
   | 'glow'
   | 'bg'
   | 'anim'
-  | 'volume';
+  | 'volume'
+  | 'effect'
+  | 'intensity'
+  | 'speed';
 
 export interface Item {
   id: OverlaySectionId;
@@ -103,6 +110,7 @@ function styleSummary(t: TextOverlay): string {
 
 /** Funciones de una capa, en el orden de la lista. */
 export function overlayItems(o: Overlay): Item[] {
+  if (o.kind === 'effect') return effectItems(o);
   const t = o.kind === 'text' ? o : null;
   const v = o.kind === 'video' ? o : null;
   const list: Item[] = [
@@ -135,6 +143,15 @@ export function overlayItems(o: Overlay): Item[] {
   return list.filter((i) => (!i.textOnly || t) && (!i.videoOnly || v) && (!i.mediaOnly || !t));
 }
 
+/** Funciones de un efecto: cuál es, su intensidad y su velocidad (si se mueve). */
+function effectItems(o: EffectOverlay): Item[] {
+  const def = effectDef(o.effect);
+  const list: Item[] = [{ id: 'effect', label: 'Efecto', icon: <Sparkles size={18} />, summary: def?.label ?? o.effect }];
+  if (def?.knob) list.push({ id: 'intensity', label: def.knob, icon: <Zap size={18} />, summary: pct(o.intensity) });
+  if (def?.animated) list.push({ id: 'speed', label: 'Velocidad', icon: <Gauge size={18} />, summary: `${+o.speed.toFixed(2)}×` });
+  return list;
+}
+
 /**
  * Edición de una capa. Cada función aparece en una lista con su valor actual; al tocarla se
  * abre su ajuste, con un botón para volver a la lista.
@@ -143,6 +160,7 @@ export function OverlayForm({ overlayId, autoFocus }: OverlayFormProps) {
   const overlay = useProjectStore((s) => s.overlays.find((o) => o.id === overlayId));
   const [section, setSection] = useState<OverlaySectionId | null>(null);
   const [fontsOpen, setFontsOpen] = useState(false);
+  const [effectsOpen, setEffectsOpen] = useState(false);
   const formRef = useRef<HTMLDivElement>(null);
   // Al entrar o salir de un ajuste, el panel vuelve arriba.
   useEffect(() => {
@@ -154,6 +172,7 @@ export function OverlayForm({ overlayId, autoFocus }: OverlayFormProps) {
   useEffect(() => {
     setSection(null);
     setFontsOpen(false);
+    setEffectsOpen(false);
   }, [overlayId]);
   if (!overlay) return null;
 
@@ -175,7 +194,11 @@ export function OverlayForm({ overlayId, autoFocus }: OverlayFormProps) {
   return (
     <div className="overlay-form" ref={formRef}>
       {overlay.kind === 'text' && <TextInput overlay={overlay} autoFocus={autoFocus} />}
-      <OverlayFunctionList overlay={overlay} onOpen={(id) => (id === 'font' ? setFontsOpen(true) : setSection(id))} />
+      <OverlayFunctionList
+        overlay={overlay}
+        onOpen={(id) => (id === 'font' ? setFontsOpen(true) : id === 'effect' ? setEffectsOpen(true) : setSection(id))}
+      />
+      {effectsOpen && <EffectPicker overlayId={overlay.id} onClose={() => setEffectsOpen(false)} />}
       {fontsOpen && overlay.kind === 'text' && (
         <FontPicker
           sample={overlay.text}
@@ -186,7 +209,10 @@ export function OverlayForm({ overlayId, autoFocus }: OverlayFormProps) {
       )}
       <p className="muted overlay-form__time">
         Se ve desde {formatTime(overlay.start)} durante {overlay.duration.toFixed(1)} s · cambia el tiempo desde sus
-        bordes en la línea de tiempo, y la posición arrastrándolo en la vista previa.
+        bordes en la línea de tiempo
+        {overlay.kind === 'effect'
+          ? '. El efecto se aplica a todo lo que se ve debajo (video, textos e imágenes).'
+          : ', y la posición arrastrándolo en la vista previa.'}
       </p>
     </div>
   );
@@ -194,6 +220,11 @@ export function OverlayForm({ overlayId, autoFocus }: OverlayFormProps) {
 
 /** El ajuste de una función (sin la lista). */
 export function SectionBody({ id, overlay }: { id: OverlaySectionId; overlay: Overlay }) {
+  if (overlay.kind === 'effect') {
+    if (id === 'intensity') return <EffectIntensitySection overlay={overlay} />;
+    if (id === 'speed') return <EffectSpeedSection overlay={overlay} />;
+    return null;
+  }
   switch (id) {
     case 'size':
       return <SizeSection overlay={overlay} />;
@@ -296,7 +327,7 @@ export function OverlaySectionPanel({
 }
 
 /** Filtro de color de una capa de imagen o video (el mismo editor que los clips). */
-function LayerFilterSection({ overlay }: { overlay: Exclude<Overlay, TextOverlay> }) {
+function LayerFilterSection({ overlay }: { overlay: Exclude<Overlay, TextOverlay | EffectOverlay> }) {
   const mediaId = overlay.kind === 'image' ? overlay.imageId : overlay.videoId;
   const thumbnail = useProjectStore((s) => s.media.find((m) => m.id === mediaId)?.thumbnail);
   return (

@@ -5,6 +5,7 @@ import {
   ChevronLeft,
   Copy,
   Film,
+  Image as ImageIcon,
   Layers,
   Library,
   Pause,
@@ -13,6 +14,7 @@ import {
   Plus,
   Scissors,
   Share,
+  Sparkles,
   Trash2,
   Type,
   Volume2,
@@ -23,7 +25,7 @@ import { toast } from '@/shared/lib/toast';
 import { findSplitTarget, layoutClips, overlayKindLabel, overlayLabel, useProjectStore } from '@/features/project';
 import { usePlaybackStore } from '@/features/preview';
 import { useImportMedia } from '@/features/media-library';
-import { ClipFunctionList, type ClipSectionId } from '@/features/effects';
+import { ClipFunctionList, EffectPicker, type ClipSectionId } from '@/features/effects';
 import { useToolView } from '../store';
 import { AUDIO_ACCEPT } from '@/shared/lib/media';
 import { AudioControls } from '@/features/audio-track';
@@ -63,6 +65,14 @@ export function ActionPanel({ onOpenLibrary, onOpenExport, onOpenSubtitles, onEd
     const id = useProjectStore.getState().addTextOverlay(usePlaybackStore.getState().currentTime);
     onEditOverlay(id);
   };
+  // «Capa» abre un submenú: imagen/video o efecto. La ventana de efectos queda abierta aunque
+  // cambie la selección (al agregar, el efecto nuevo queda seleccionado).
+  const [layerMenu, setLayerMenu] = useState(false);
+  const [effects, setEffects] = useState<{ overlayId?: string } | null>(null);
+  const anySelected = !!(selectedOverlayId || selectedAudioId || selectedId);
+  useEffect(() => {
+    if (anySelected) setLayerMenu(false);
+  }, [anySelected]);
 
   return (
     <div className="action-panel">
@@ -77,15 +87,38 @@ export function ActionPanel({ onOpenLibrary, onOpenExport, onOpenSubtitles, onEd
 
       <div className="action-panel__body">
         {selectedOverlayId ? (
-          <OverlayTools overlayId={selectedOverlayId} onEdit={(section) => onEditOverlay(selectedOverlayId, section)} />
+          <OverlayTools
+            overlayId={selectedOverlayId}
+            onEdit={(section) => onEditOverlay(selectedOverlayId, section)}
+            onChangeEffect={() => setEffects({ overlayId: selectedOverlayId })}
+          />
         ) : selectedAudioId ? (
           <AudioTools audioId={selectedAudioId} />
         ) : selectedId ? (
           <ClipTools clipId={selectedId} onEdit={(section) => onEditClip(selectedId, section)} />
+        ) : layerMenu ? (
+          <SubTool title="Capa" onBack={() => setLayerMenu(false)}>
+            <div className="layer-menu">
+              <button
+                className="tool layer-menu__item"
+                onClick={() => {
+                  setLayerMenu(false);
+                  openLayerPicker();
+                }}
+              >
+                <ImageIcon size={30} />
+                <span>Imagen o video</span>
+              </button>
+              <button className="tool layer-menu__item layer-menu__item--effect" onClick={() => setEffects({})}>
+                <Sparkles size={30} />
+                <span>Efectos</span>
+              </button>
+            </div>
+          </SubTool>
         ) : (
           <RadialMenu
             top={{ label: 'Medios', icon: <Film size={30} />, onClick: onOpenLibrary }}
-            left={{ label: 'Capa', icon: <Layers size={30} />, onClick: openLayerPicker }}
+            left={{ label: 'Capa', icon: <Layers size={30} />, onClick: () => setLayerMenu(true) }}
             right={{ label: 'Audio', icon: <AudioLines size={30} />, onClick: openAudioPicker }}
             bottom={{ label: 'Texto', icon: <Type size={30} />, onClick: addText }}
             center={{ label: 'Agregar video', icon: <Plus size={44} strokeWidth={2.5} />, onClick: openPicker }}
@@ -116,6 +149,15 @@ export function ActionPanel({ onOpenLibrary, onOpenExport, onOpenSubtitles, onEd
         disabled={!player || isEmpty}
         onClick={() => player?.toggle()}
       />
+      {effects && (
+        <EffectPicker
+          overlayId={effects.overlayId}
+          onClose={() => {
+            setEffects(null);
+            setLayerMenu(false);
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -125,7 +167,15 @@ export function ActionPanel({ onOpenLibrary, onOpenExport, onOpenSubtitles, onEd
  * y debajo la lista de funciones; cada una abre su ajuste en la hoja lateral. «Editar» solo
  * cambia lo que dice el texto. La fuente se elige en su propia ventana.
  */
-function OverlayTools({ overlayId, onEdit }: { overlayId: string; onEdit: (section: OverlaySectionId | 'text') => void }) {
+function OverlayTools({
+  overlayId,
+  onEdit,
+  onChangeEffect,
+}: {
+  overlayId: string;
+  onEdit: (section: OverlaySectionId | 'text') => void;
+  onChangeEffect: () => void;
+}) {
   const overlay = useProjectStore((s) => s.overlays.find((o) => o.id === overlayId));
   const { duplicateOverlay, deleteOverlay, updateOverlay } = useProjectStore.getState();
   const [fontsOpen, setFontsOpen] = useState(false);
@@ -156,7 +206,7 @@ function OverlayTools({ overlayId, onEdit }: { overlayId: string; onEdit: (secti
         <OverlayFunctionList
           overlay={overlay}
           compact
-          onOpen={(id) => (id === 'font' ? setFontsOpen(true) : onEdit(id))}
+          onOpen={(id) => (id === 'font' ? setFontsOpen(true) : id === 'effect' ? onChangeEffect() : onEdit(id))}
         />
       </div>
       {fontsOpen && overlay.kind === 'text' && (

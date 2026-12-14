@@ -67,7 +67,8 @@ export function OverlayLayer({ canvasRef, onEditOverlay }: OverlayLayerProps) {
     return () => ro.disconnect();
   }, [canvasRef]);
 
-  const active = playing ? [] : overlaysAt(overlays, currentTime);
+  // Los efectos cubren todo el cuadro: no se tocan ni se arrastran en la vista previa.
+  const active = playing ? [] : overlaysAt(overlays, currentTime).filter((o) => o.kind !== 'effect');
   const selected = active.find((o) => o.id === selectedId);
   const k = rect ? rect.width / PROJECT_SIZE.width : 1; // px de pantalla por px del lienzo
 
@@ -83,7 +84,9 @@ export function OverlayLayer({ canvasRef, onEditOverlay }: OverlayLayerProps) {
     const project = useProjectStore.getState();
     // La capa de más arriba bajo el dedo (se dibujan en orden, la última encima)
     // Durante la reproducción `active` está vacío: se calcula con el tiempo actual del reproductor.
-    const visible = playing ? overlaysAt(overlays, usePlaybackStore.getState().currentTime) : active;
+    const visible = playing
+      ? overlaysAt(overlays, usePlaybackStore.getState().currentTime).filter((o) => o.kind !== 'effect')
+      : active;
     const hit = [...visible].reverse().find((o) => {
       const b = boxOf(o);
       const margin = 12 / k;

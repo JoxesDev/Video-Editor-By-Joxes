@@ -7,6 +7,7 @@ import { useFilePicker } from '@/shared/hooks/useFilePicker';
 import { useImportMedia } from '@/features/media-library';
 import { ensureWaveform, layoutClips, overlayLanes, projectDuration, useProjectStore } from '@/features/project';
 import { usePlaybackStore } from '@/features/preview';
+import { EFFECT_DRAG_TYPE, addEffectAtCursor } from '@/features/effects';
 import { useTimelineShortcuts } from '../hooks/useTimelineShortcuts';
 import { useTimelineGestures } from '../hooks/useTimelineGestures';
 import { ClipView } from './ClipView';
@@ -30,13 +31,15 @@ interface TimelineProps {
   variant?: 'mobile' | 'desktop';
   onAddText?: () => void;
   onAddImage?: () => void;
+  /** Escritorio: mostrar la biblioteca de efectos. */
+  onAddEffect?: () => void;
 }
 
 /**
  * Línea de tiempo. En ambas variantes: pellizcar o Ctrl+rueda cambia el zoom, mantener
  * presionado (o arrastrar con el mouse) un clip lo mueve, y las manijas recortan.
  */
-export function Timeline({ variant = 'mobile', onAddText, onAddImage }: TimelineProps) {
+export function Timeline({ variant = 'mobile', onAddText, onAddImage, onAddEffect }: TimelineProps) {
   const desktop = variant === 'desktop';
   const clips = useProjectStore((s) => s.clips);
   const media = useProjectStore((s) => s.media);
@@ -171,6 +174,14 @@ export function Timeline({ variant = 'mobile', onAddText, onAddImage }: Timeline
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault();
+        // Un efecto arrastrado desde la biblioteca: se agrega donde se soltó.
+        const effect = e.dataTransfer.getData(EFFECT_DRAG_TYPE);
+        if (effect) {
+          const left = innerRef.current?.getBoundingClientRect().left ?? 0;
+          const t = Math.max(0, (e.clientX - left) / pxPerSecond);
+          void player?.seek(t).then(() => addEffectAtCursor(effect));
+          return;
+        }
         const files = Array.from(e.dataTransfer.files).filter((f) => /^(video|image)\//.test(f.type));
         if (files.length) void importMedia(files);
       }}
@@ -182,6 +193,7 @@ export function Timeline({ variant = 'mobile', onAddText, onAddImage }: Timeline
           onZoom={(pps) => setPxPerSecond(clampZoom(pps))}
           onAddText={onAddText}
           onAddImage={onAddImage}
+          onAddEffect={onAddEffect}
         />
       ) : (
         <div className="timeline__side">

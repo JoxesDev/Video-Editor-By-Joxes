@@ -611,6 +611,7 @@ a { color: var(--accent); }
 .overlay-bar--text { background: #6d28d9; }
 .overlay-bar--image { background: #0f766e; }
 .overlay-bar--video { background: #b45309; }
+.overlay-bar--effect { background: #be185d; }
 .overlay-bar.is-selected { border-color: var(--accent); z-index: 2; }
 .overlay-bar.is-dragging { z-index: 3; opacity: 0.9; border-color: #fff; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.6); }
 .overlay-bar svg { flex-shrink: 0; }
@@ -1411,3 +1412,53 @@ a { color: var(--accent); }
 .sheet--live { width: var(--live-panel-width); box-shadow: -8px 0 24px rgba(0, 0, 0, 0.35); }
 .font-picker__header { flex-wrap: wrap; }
 .font-picker__search { max-width: none; margin-left: 0; }
+
+/* Efectos */
+.effect-card { position: relative; }
+.effect-card__media { position: relative; display: block; width: 100%; }
+.effect-card__hover { display: block; }
+.effect-card__hover canvas { width: 100%; height: auto; }
+.effect-card__add {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #000;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.effect-card:hover .effect-card__add,
+.effect-card.is-active .effect-card__add { opacity: 1; }
+.effect-library { display: flex; flex-direction: column; gap: 8px; }
+.effect-library__hint { margin: 0; font-size: 12px; }
+.effect-library .font-picker__tabs { padding: 0 0 4px; flex-wrap: wrap; gap: 6px; overflow: visible; }
+.effect-library .font-picker__tabs .chip { min-height: 30px; padding: 4px 10px; font-size: 12px; }
+.effect-library .font-picker__grid { padding: 0; overflow: visible; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.effect-library .filter-card__name { font-size: 12px; }
+.effect-library .effect-card { cursor: grab; }
+/* Pestañas del panel izquierdo (escritorio) */
+.desk-tabs { display: flex; gap: 4px; margin: -4px 0 12px; border-bottom: 1px solid var(--border); }
+.desk-tabs__tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.desk-tabs__tab.is-active { color: var(--text); border-bottom-color: var(--accent); }
+/* Submenú «Capa» (celular) */
+.layer-menu { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 4px 0; }
+.layer-menu__item { min-height: 96px; }
+.layer-menu__item--effect svg { color: #f472b6; }

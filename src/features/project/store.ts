@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { create } from 'zustand';
-import type { AudioInfo, VideoInfo } from '@/engine';
+import type { AudioInfo, EffectId, VideoInfo } from '@/engine';
 import { createId } from '@/shared/lib/time';
 import {
   MAX_VOLUME,
@@ -12,7 +12,7 @@ import {
   trimClip,
   type Clip,
 } from './timeline';
-import { MIN_OVERLAY, newImageOverlay, newTextOverlay, newVideoOverlay, type Overlay } from './overlays';
+import { MIN_OVERLAY, newEffectOverlay, newImageOverlay, newTextOverlay, newVideoOverlay, type Overlay } from './overlays';
 import { MIN_AUDIO, audioDuration, type AudioClip } from './audio';
 
 export interface MediaItem {
@@ -79,6 +79,8 @@ interface ProjectState {
   addImageOverlay: (mediaId: string, start: number) => string | null;
   /** Video como capa sobre el video principal (picture-in-picture). */
   addVideoOverlay: (mediaId: string, start: number) => string | null;
+  /** Agrega un efecto de video en `start` y lo selecciona. Devuelve su id. */
+  addEffectOverlay: (effect: EffectId, start: number) => string;
   selectOverlay: (id: string | null) => void;
   /** Cambio en vivo (arrastrar, escribir): sin historial; llamar antes a beginEdit. */
   updateOverlayLive: (id: string, patch: Partial<Overlay>) => void;
@@ -241,6 +243,12 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       const media = get().media.find((m) => m.id === mediaId);
       if (media?.kind !== 'video' || media.status !== 'ready' || !media.info) return null;
       const overlay = newVideoOverlay(createId(), mediaId, Math.max(0, start), media.info);
+      commit({ overlays: [...get().overlays, overlay] }, only('overlay', overlay.id));
+      return overlay.id;
+    },
+
+    addEffectOverlay: (effect, start) => {
+      const overlay = newEffectOverlay(createId(), effect, Math.max(0, start));
       commit({ overlays: [...get().overlays, overlay] }, only('overlay', overlay.id));
       return overlay.id;
     },

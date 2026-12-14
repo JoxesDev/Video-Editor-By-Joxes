@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useEffect, useState } from 'react';
-import { Settings, Share } from 'lucide-react';
+import { Film, Settings, Share, Sparkles } from 'lucide-react';
 import { Button, ChannelBadge, DesktopLayout, IconButton, MenuBar, type MenuDef } from '@/shared/ui';
 import { useFilePicker } from '@/shared/hooks/useFilePicker';
 import { toast } from '@/shared/lib/toast';
@@ -10,6 +10,7 @@ import { PlaybackControls, Preview, usePlaybackStore } from '@/features/preview'
 import { MediaLibrary, useImportMedia } from '@/features/media-library';
 import { Timeline } from '@/features/timeline';
 import { Inspector } from '@/features/inspector';
+import { EffectLibrary } from '@/features/effects';
 
 interface DesktopEditorProps {
   onOpenExport: () => void;
@@ -24,6 +25,8 @@ export function DesktopEditor({ onOpenExport, onOpenSettings, onOpenSubtitles }:
   const openImagePicker = useFilePicker(importMedia, 'image/*');
   const openLayerPicker = useFilePicker((files) => void importMedia(files, { asOverlay: true }), 'video/*,image/*');
   const [focusKey, setFocusKey] = useState(0);
+  // Panel izquierdo: medios o efectos (como las pestañas de CapCut).
+  const [leftTab, setLeftTab] = useState<'media' | 'effects'>('media');
   const selectedOverlayId = useProjectStore((s) => s.selectedOverlayId);
   // Agregar un texto en el cursor y enfocar su edición en el panel de propiedades.
   const addText = () => {
@@ -121,6 +124,7 @@ export function DesktopEditor({ onOpenExport, onOpenSettings, onOpenSubtitles }:
         { label: 'Texto', shortcut: 'T', onSelect: addText },
         { label: 'Imagen o sticker…', onSelect: openImagePicker },
         { label: 'Video como capa…', onSelect: openLayerPicker },
+        { label: 'Efecto…', onSelect: () => setLeftTab('effects') },
         { label: 'Subtítulos automáticos…', onSelect: onOpenSubtitles },
         { label: 'Video…', onSelect: openPicker, separatorBefore: true },
       ],
@@ -144,8 +148,25 @@ export function DesktopEditor({ onOpenExport, onOpenSettings, onOpenSubtitles }:
       }
       left={
         <div className="desk-panel">
-          <h2 className="panel-title">Medios</h2>
-          <MediaLibrary />
+          <div className="desk-tabs" role="tablist" aria-label="Biblioteca">
+            <button
+              role="tab"
+              aria-selected={leftTab === 'media'}
+              className={`desk-tabs__tab ${leftTab === 'media' ? 'is-active' : ''}`}
+              onClick={() => setLeftTab('media')}
+            >
+              <Film size={16} /> Medios
+            </button>
+            <button
+              role="tab"
+              aria-selected={leftTab === 'effects'}
+              className={`desk-tabs__tab ${leftTab === 'effects' ? 'is-active' : ''}`}
+              onClick={() => setLeftTab('effects')}
+            >
+              <Sparkles size={16} /> Efectos
+            </button>
+          </div>
+          {leftTab === 'media' ? <MediaLibrary /> : <EffectLibrary />}
         </div>
       }
       center={
@@ -155,7 +176,9 @@ export function DesktopEditor({ onOpenExport, onOpenSettings, onOpenSubtitles }:
         </div>
       }
       right={<Inspector focusKey={focusKey} />}
-      timeline={<Timeline variant="desktop" onAddText={addText} onAddImage={openImagePicker} />}
+      timeline={
+        <Timeline variant="desktop" onAddText={addText} onAddImage={openImagePicker} onAddEffect={() => setLeftTab('effects')} />
+      }
     />
   );
 }

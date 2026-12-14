@@ -10,6 +10,17 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
+## [1.1.0-alpha.12] - 2026-12-14
+
+### Agregado
+- Efectos de video estilo CapCut: 29 efectos en 6 categorías (Básicos, Movimiento, Luces, Retro, Distorsión y Divididos), entre ellos Sacudida, Latido, Glitch, VHS, Película antigua, Destellos, Nieve, Luces bokeh, Neón, Flash, Desenfoque, Ojo de pez y Caleidoscopio. Cada efecto es una capa con inicio y duración (3 s al agregarlo) que se aplica a todo lo que se ve debajo: el video, los textos y las imágenes. Se ven en la vista previa y al exportar.
+- Celular: «Capa» en el menú circular ahora ofrece «Imagen o video» y «Efectos». La ventana de efectos (panel lateral, sin oscurecer el video) muestra cada efecto con su miniatura; al tocarlo se agrega en el cursor y se reproduce su tramo para verlo en vivo, y tocar otro lo cambia.
+- Computador: el panel izquierdo tiene las pestañas «Medios» y «Efectos». En la biblioteca de efectos, la miniatura se anima al pasar el mouse; un clic agrega el efecto en el cursor y también se puede arrastrar a la línea de tiempo. Además en Insertar → Efecto… y en el botón ✨ de la barra de la línea de tiempo.
+- Un efecto seleccionado muestra su lista de funciones: Efecto (cambiarlo), Fuerza/Cantidad/Partes según el efecto, y Velocidad de su animación. Los efectos van en su propia fila, arriba de las demás capas.
+
+### Rendimiento
+- Todos los efectos comparten un solo contexto WebGL y cada uno se prepara solo la primera vez que se usa, para cuidar la memoria del iPhone.
+
 ## [1.1.0-alpha.11] - 2026-12-14
 
 ### Agregado

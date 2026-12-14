@@ -15,8 +15,9 @@ import {
   type TextGlow,
   type TextShadow,
   type TextStroke,
+  effectDef,
 } from '@/engine';
-import { MAX_VOLUME, useProjectStore, type Overlay, type TextOverlay, type VideoOverlay } from '@/features/project';
+import { MAX_VOLUME, useProjectStore, type EffectOverlay, type Overlay, type TextOverlay, type VideoOverlay } from '@/features/project';
 import { usePlaybackStore } from '@/features/preview';
 import { ColorPicker, Slider, Toggle } from './controls';
 
@@ -310,5 +311,30 @@ export function BackgroundSection({ overlay }: { overlay: TextOverlay }) {
       <Slider label="Redondeo" min={0} max={1} step={0.05} value={v.radius} onChange={(radius) => e.live({ radius })} />
       <Slider label="Margen" min={0.1} max={1} step={0.05} value={v.padding} onChange={(padding) => e.live({ padding })} />
     </>
+  );
+}
+
+// --- Efectos -----------------------------------------------------------------------------------
+
+export function EffectIntensitySection({ overlay }: { overlay: EffectOverlay }) {
+  const { live } = edit(overlay);
+  const label = effectDef(overlay.effect)?.knob ?? 'Intensidad';
+  return (
+    <Slider label={label} min={0.05} max={1} step={0.05} value={overlay.intensity} onChange={(intensity) => live({ intensity })} />
+  );
+}
+
+export function EffectSpeedSection({ overlay }: { overlay: EffectOverlay }) {
+  const { live } = edit(overlay);
+  return (
+    <Slider
+      label="Velocidad"
+      min={0.25}
+      max={3}
+      step={0.05}
+      value={overlay.speed}
+      format={(v) => `${v.toFixed(2).replace(/0$/, '')}×`}
+      onChange={(speed) => live({ speed })}
+    />
   );
 }

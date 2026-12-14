@@ -6,6 +6,7 @@
 import type { VideoSample } from 'mediabunny';
 import { animStateAt, hasAnimation, type OverlayAnimations } from './animations';
 import { FilterPass, isNeutralFilter, type FilterSettings } from './filters';
+import { effectDef, effectPass, type EffectId } from './effects';
 import { fontCss, fontWeight, isFontReady, loadFont, type FontId } from './fonts';
 
 export const BLEND_MODES = {
@@ -111,7 +112,20 @@ export interface VideoOverlay extends OverlayBase {
   volume: number;
 }
 
-export type CompositionOverlay = TextOverlay | ImageOverlay | VideoOverlay;
+/**
+ * Efecto de video (sacudida, glitch, VHS…): no se dibuja como un objeto, transforma todo lo que
+ * hay debajo (el video y las demás capas) mientras dura. x, y, scale y opacity no se usan.
+ */
+export interface EffectOverlay extends OverlayBase {
+  kind: 'effect';
+  effect: EffectId;
+  /** Intensidad, 0–1. */
+  intensity: number;
+  /** Velocidad de la animación del efecto (1 = normal). */
+  speed: number;
+}
+
+export type CompositionOverlay = TextOverlay | ImageOverlay | VideoOverlay | EffectOverlay;
 export type ImageResolver = (imageId: string) => CanvasImageSource & { width: number; height: number } | undefined;
 /** Cuadro actual de una capa de video, por id de capa (decodificado o ya copiado a un lienzo). */
 export type VideoFrame = VideoSample | (CanvasImageSource & { width: number; height: number });
@@ -155,6 +169,7 @@ function textMetrics(ctx: Ctx2D, o: TextOverlay, H: number) {
 export function measureOverlay(ctx: Ctx2D, o: CompositionOverlay, W: number, H: number, getImage?: ImageResolver): OverlayBox {
   const cx = o.x * W;
   const cy = o.y * H;
+  if (o.kind === 'effect') return { cx: W / 2, cy: H / 2, width: W, height: H };
   if (o.kind === 'text') {
     const m = textMetrics(ctx, o, H);
     return { cx, cy, width: m.width, height: m.height };
@@ -173,7 +188,8 @@ export function measureOverlay(ctx: Ctx2D, o: CompositionOverlay, W: number, H: 
  * La capa cambia con el tiempo (hay que redibujarla aunque el video principal no cambie):
  * tiene animación o es un video.
  */
-export const isAnimated = (o: CompositionOverlay): boolean => o.kind === 'video' || hasAnimation(o.anim);
+export const isAnimated = (o: CompositionOverlay): boolean =>
+  o.kind === 'effect' ? !!effectDef(o.effect)?.animated : o.kind === 'video' || hasAnimation(o.anim);
 
 /**
  * Dibuja una capa. t es el instante de la línea de tiempo (para las animaciones); sin t se
@@ -188,6 +204,12 @@ export function drawOverlay(
   t?: number,
   getVideoFrame?: VideoFrameResolver,
 ): void {
+  if (o.kind === 'effect') {
+    if (typeof document === 'undefined') return;
+    const local = Math.max(0, (t ?? o.start) - o.start);
+    effectPass().apply(ctx, { effect: o.effect, intensity: o.intensity, speed: o.speed, local, duration: o.duration });
+    return;
+  }
   ctx.save();
   try {
     const a = t === undefined ? null : animStateAt(o.anim, o.start, o.duration, t);
@@ -374,5 +396,8 @@ function drawText(ctx: Ctx2D, o: TextOverlay, W: number, H: number, chars: numbe
 
 /** Capas visibles en el instante t, en orden de dibujo (las últimas quedan encima). */
 export function overlaysAt(overlays: CompositionOverlay[], t: number): CompositionOverlay[] {
-  return overlays.filter((o) => t >= o.start && t < o.start + o.duration);
+  const visible = overlays.filter((o) => t >= o.start && t < o.start + o.duration);
+  // Los efectos van al final: se aplican sobre todo lo demás (video, textos, imágenes).
+  if (!visible.some((o) => o.kind === 'effect')) return visible;
+  return [...visible.filter((o) => o.kind !== 'effect'), ...visible.filter((o) => o.kind === 'effect')];
 }

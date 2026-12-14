@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { memo, useRef } from 'react';
-import { Film, Image as ImageIcon, Type } from 'lucide-react';
+import { Film, Image as ImageIcon, Sparkles, Type } from 'lucide-react';
 import { overlayLabel, overlayLanes, useProjectStore, type Overlay } from '@/features/project';
 import { usePlaybackStore } from '@/features/preview';
 import type { DragTarget } from '../hooks/useTimelineGestures';
@@ -58,7 +58,7 @@ export const OverlayLanes = memo(function OverlayLanes({ pxPerSecond, drag, minL
               if (currentTime < o.start || currentTime >= o.start + o.duration) void player?.seek(o.start + 0.01);
             }}
           >
-            {thumb ? <img className="overlay-bar__thumb" src={thumb} alt="" /> : o.kind === 'text' ? <Type size={12} /> : o.kind === 'video' ? <Film size={12} /> : <ImageIcon size={12} />}
+            {thumb ? <img className="overlay-bar__thumb" src={thumb} alt="" /> : o.kind === 'text' ? <Type size={12} /> : o.kind === 'video' ? <Film size={12} /> : o.kind === 'effect' ? <Sparkles size={12} /> : <ImageIcon size={12} />}
             <span className="overlay-bar__label">
               {overlayLabel(o)}
               {item?.proxy?.status === 'building' && (
