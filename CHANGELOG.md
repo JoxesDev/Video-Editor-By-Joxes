@@ -10,6 +10,14 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
+## [1.1.0-alpha.9] - 2026-12-14
+
+### Agregado
+- Más ajustes personalizados en Filtros: Tinte (verde ↔ magenta), Matiz, Luces, Sombras, Desvanecer, Viñeta, Nitidez y Grano, además de Brillo, Contraste, Saturación, Temperatura e Intensidad.
+
+### Cambiado
+- Dentro de Filtros, los ajustes personalizados están en lista: cada fila muestra su valor (en celeste si cambió) y al tocarla se abre su deslizador grande, con «Restablecer».
+
 ## [1.1.0-alpha.8] - 2026-12-14
 
 ### Agregado

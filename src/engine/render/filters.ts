@@ -14,7 +14,48 @@ export interface FilterSettings {
   contrast: number;
   saturation: number;
   temperature: number;
+  /** Ajustes personalizados agregados después (sin definir = 0). */
+  tint?: number; // verde (−) ↔ magenta (+)
+  hue?: number; // −1 a 1 = ±180°
+  highlights?: number; // −1 a 1
+  shadows?: number; // −1 a 1
+  fade?: number; // 0 a 1
+  vignette?: number; // 0 a 1
+  sharpen?: number; // 0 a 1
+  grain?: number; // 0 a 1
 }
+
+/** Ajustes personalizados (todo menos el preajuste y su intensidad). */
+export type FilterAdjustKey =
+  | 'brightness'
+  | 'contrast'
+  | 'saturation'
+  | 'temperature'
+  | 'tint'
+  | 'hue'
+  | 'highlights'
+  | 'shadows'
+  | 'fade'
+  | 'vignette'
+  | 'sharpen'
+  | 'grain';
+
+export const FILTER_ADJUST_KEYS: FilterAdjustKey[] = [
+  'brightness',
+  'contrast',
+  'saturation',
+  'temperature',
+  'tint',
+  'hue',
+  'highlights',
+  'shadows',
+  'fade',
+  'vignette',
+  'sharpen',
+  'grain',
+];
+
+export const adjustValue = (f: FilterSettings, key: FilterAdjustKey): number => f[key] ?? 0;
 
 export const NEUTRAL_FILTER: FilterSettings = {
   preset: 'none',
@@ -39,8 +80,14 @@ interface Params {
   /** Tinte que se suma a toda la imagen (RGB, -1 a 1). */
   tint: Vec3;
   /** Tinte de las sombras y de las luces (virado partido, RGB -1 a 1). */
-  shadows: Vec3;
-  highlights: Vec3;
+  shadowTint: Vec3;
+  highlightTint: Vec3;
+  /** Ajustes que solo vienen de la persona (los preajustes no los usan). */
+  tintGM: number;
+  shadows: number;
+  highlights: number;
+  sharpen: number;
+  grain: number;
 }
 
 const ZERO: Params = {
@@ -53,8 +100,13 @@ const ZERO: Params = {
   vignette: 0,
   hue: 0,
   tint: [0, 0, 0],
-  shadows: [0, 0, 0],
-  highlights: [0, 0, 0],
+  shadowTint: [0, 0, 0],
+  highlightTint: [0, 0, 0],
+  tintGM: 0,
+  shadows: 0,
+  highlights: 0,
+  sharpen: 0,
+  grain: 0,
 };
 
 export type FilterCategory = 'natural' | 'warm' | 'cool' | 'cinema' | 'retro' | 'bw' | 'creative';
@@ -84,8 +136,8 @@ const PRESETS = [
   { id: 'soft', label: 'Suave', category: 'natural', params: { fade: 0.35, brightness: 0.05, contrast: -0.12, saturation: -0.1 } },
 
   { id: 'warm', label: 'Cálido', category: 'warm', params: { temperature: 0.6, saturation: 0.1 } },
-  { id: 'golden', label: 'Dorado', category: 'warm', params: { temperature: 0.55, saturation: 0.2, highlights: [0.5, 0.35, -0.3] } },
-  { id: 'sunset', label: 'Atardecer', category: 'warm', params: { temperature: 0.7, tint: [0.3, 0, 0], shadows: [0.2, -0.2, 0.35], saturation: 0.15 } },
+  { id: 'golden', label: 'Dorado', category: 'warm', params: { temperature: 0.55, saturation: 0.2, highlightTint: [0.5, 0.35, -0.3] } },
+  { id: 'sunset', label: 'Atardecer', category: 'warm', params: { temperature: 0.7, tint: [0.3, 0, 0], shadowTint: [0.2, -0.2, 0.35], saturation: 0.15 } },
   { id: 'peach', label: 'Durazno', category: 'warm', params: { temperature: 0.3, tint: [0.35, 0.05, 0.1], fade: 0.3 } },
   { id: 'autumn', label: 'Otoño', category: 'warm', params: { temperature: 0.5, saturation: -0.1, sepia: 0.2, contrast: 0.12 } },
   { id: 'amber', label: 'Ámbar', category: 'warm', params: { sepia: 0.4, temperature: 0.4, contrast: 0.08 } },
@@ -98,20 +150,20 @@ const PRESETS = [
   { id: 'winter', label: 'Invierno', category: 'cool', params: { temperature: -0.4, saturation: -0.45, fade: 0.4 } },
 
   { id: 'drama', label: 'Drama', category: 'cinema', params: { contrast: 0.45, saturation: -0.3, vignette: 0.8, brightness: -0.05 } },
-  { id: 'teal-orange', label: 'Cine', category: 'cinema', params: { contrast: 0.2, shadows: TEAL, highlights: ORANGE } },
-  { id: 'blockbuster', label: 'Taquillero', category: 'cinema', params: { contrast: 0.35, saturation: 0.1, shadows: [-0.8, 0.2, 0.7], highlights: [0.7, 0.3, -0.6], vignette: 0.3 } },
-  { id: 'moody', label: 'Melancólico', category: 'cinema', params: { saturation: -0.35, shadows: [-0.2, 0, 0.45], vignette: 0.5, brightness: -0.05 } },
+  { id: 'teal-orange', label: 'Cine', category: 'cinema', params: { contrast: 0.2, shadowTint: TEAL, highlightTint: ORANGE } },
+  { id: 'blockbuster', label: 'Taquillero', category: 'cinema', params: { contrast: 0.35, saturation: 0.1, shadowTint: [-0.8, 0.2, 0.7], highlightTint: [0.7, 0.3, -0.6], vignette: 0.3 } },
+  { id: 'moody', label: 'Melancólico', category: 'cinema', params: { saturation: -0.35, shadowTint: [-0.2, 0, 0.45], vignette: 0.5, brightness: -0.05 } },
   { id: 'bleach', label: 'Lavado', category: 'cinema', params: { saturation: -0.5, contrast: 0.4 } },
   { id: 'western', label: 'Western', category: 'cinema', params: { sepia: 0.35, temperature: 0.5, contrast: 0.25, vignette: 0.45 } },
-  { id: 'scifi', label: 'Ciencia ficción', category: 'cinema', params: { contrast: 0.2, shadows: [-0.3, 0.45, 0.1], highlights: [-0.3, 0.25, 0.5], saturation: -0.1 } },
+  { id: 'scifi', label: 'Ciencia ficción', category: 'cinema', params: { contrast: 0.2, shadowTint: [-0.3, 0.45, 0.1], highlightTint: [-0.3, 0.25, 0.5], saturation: -0.1 } },
 
   { id: 'vintage', label: 'Vintage', category: 'retro', params: { sepia: 0.55, fade: 0.5, contrast: -0.1, vignette: 0.5 } },
   { id: 'fade', label: 'Desvanecido', category: 'retro', params: { fade: 0.8, saturation: -0.25, contrast: -0.15 } },
   { id: 'polaroid', label: 'Polaroid', category: 'retro', params: { fade: 0.5, temperature: 0.25, tint: [0, 0.1, -0.05], vignette: 0.3 } },
   { id: 'seventies', label: 'Años 70', category: 'retro', params: { sepia: 0.3, temperature: 0.45, saturation: 0.2, fade: 0.3 } },
-  { id: 'film', label: 'Película', category: 'retro', params: { temperature: 0.2, contrast: 0.15, saturation: 0.2, highlights: [0.3, 0.3, -0.2] } },
+  { id: 'film', label: 'Película', category: 'retro', params: { temperature: 0.2, contrast: 0.15, saturation: 0.2, highlightTint: [0.3, 0.3, -0.2] } },
   { id: 'lomo', label: 'Lomo', category: 'retro', params: { contrast: 0.4, saturation: 0.35, vignette: 1 } },
-  { id: 'faded-blue', label: 'Recuerdo', category: 'retro', params: { fade: 0.7, shadows: [-0.2, 0, 0.4], saturation: -0.2 } },
+  { id: 'faded-blue', label: 'Recuerdo', category: 'retro', params: { fade: 0.7, shadowTint: [-0.2, 0, 0.4], saturation: -0.2 } },
 
   { id: 'bw', label: 'B/N', category: 'bw', params: { saturation: -1, contrast: 0.2 } },
   { id: 'noir', label: 'Noir', category: 'bw', params: { saturation: -1, contrast: 0.6, vignette: 0.7, brightness: -0.05 } },
@@ -120,12 +172,12 @@ const PRESETS = [
   { id: 'selenium', label: 'Selenio', category: 'bw', params: { saturation: -1, tint: [0.15, -0.05, 0.2], contrast: 0.15 } },
   { id: 'high-key', label: 'B/N luminoso', category: 'bw', params: { saturation: -1, brightness: 0.2, contrast: 0.2 } },
 
-  { id: 'neon', label: 'Neón', category: 'creative', params: { saturation: 0.8, contrast: 0.3, shadows: [0.5, -0.2, 0.6], highlights: [-0.3, 0.4, 0.5] } },
+  { id: 'neon', label: 'Neón', category: 'creative', params: { saturation: 0.8, contrast: 0.3, shadowTint: [0.5, -0.2, 0.6], highlightTint: [-0.3, 0.4, 0.5] } },
   { id: 'dream', label: 'Sueño', category: 'creative', params: { fade: 0.5, brightness: 0.1, tint: [0.25, 0, 0.2], saturation: -0.1 } },
-  { id: 'cyberpunk', label: 'Cyberpunk', category: 'creative', params: { contrast: 0.3, saturation: 0.3, shadows: [0.4, -0.3, 0.7], highlights: [-0.4, 0.4, 0.6] } },
+  { id: 'cyberpunk', label: 'Cyberpunk', category: 'creative', params: { contrast: 0.3, saturation: 0.3, shadowTint: [0.4, -0.3, 0.7], highlightTint: [-0.4, 0.4, 0.6] } },
   { id: 'toxic', label: 'Tóxico', category: 'creative', params: { hue: 0.25, saturation: 0.4 } },
   { id: 'psychedelic', label: 'Psicodélico', category: 'creative', params: { hue: 0.5, saturation: 0.5, contrast: 0.1 } },
-  { id: 'duotone', label: 'Bicolor', category: 'creative', params: { saturation: -1, contrast: 0.2, shadows: [-0.3, -0.2, 0.9], highlights: [0.9, 0.1, 0.3] } },
+  { id: 'duotone', label: 'Bicolor', category: 'creative', params: { saturation: -1, contrast: 0.2, shadowTint: [-0.3, -0.2, 0.9], highlightTint: [0.9, 0.1, 0.3] } },
 ] as const satisfies readonly { id: string; label: string; category: FilterCategory; params: Partial<Params> }[];
 
 export type FilterPresetId = (typeof PRESETS)[number]['id'];
@@ -136,11 +188,7 @@ export const FILTER_PRESETS: { id: FilterPresetId; label: string; category: Filt
 export function isNeutralFilter(f: FilterSettings | undefined | null): boolean {
   return (
     !f ||
-    ((f.preset === 'none' || (f.amount ?? 1) === 0) &&
-      f.brightness === 0 &&
-      f.contrast === 0 &&
-      f.saturation === 0 &&
-      f.temperature === 0)
+    ((f.preset === 'none' || (f.amount ?? 1) === 0) && FILTER_ADJUST_KEYS.every((k) => adjustValue(f, k) === 0))
   );
 }
 
@@ -155,13 +203,18 @@ function paramsOf(f: FilterSettings): Params {
     contrast: p.contrast * k + f.contrast,
     saturation: Math.max(-1, p.saturation * k + f.saturation),
     temperature: p.temperature * k + f.temperature,
-    fade: p.fade * k,
+    fade: Math.min(1.5, p.fade * k + (f.fade ?? 0)),
     sepia: p.sepia * k,
-    vignette: p.vignette * k,
-    hue: p.hue * k,
+    vignette: Math.min(1.5, p.vignette * k + (f.vignette ?? 0)),
+    hue: p.hue * k + (f.hue ?? 0),
     tint: scale3(p.tint, k),
-    shadows: scale3(p.shadows, k),
-    highlights: scale3(p.highlights, k),
+    shadowTint: scale3(p.shadowTint, k),
+    highlightTint: scale3(p.highlightTint, k),
+    tintGM: f.tint ?? 0,
+    shadows: f.shadows ?? 0,
+    highlights: f.highlights ?? 0,
+    sharpen: f.sharpen ?? 0,
+    grain: f.grain ?? 0,
   };
 }
 
@@ -174,14 +227,27 @@ void main() {
 }`;
 
 const FRAGMENT = `
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
 precision mediump float;
+#endif
 uniform sampler2D u_tex;
 uniform vec4 u_rect;
 uniform float u_bright, u_contrast, u_sat, u_temp, u_fade, u_sepia, u_vignette, u_hue;
 uniform vec3 u_tint, u_shadows, u_highlights;
+uniform float u_tintGM, u_shLevel, u_hiLevel, u_sharpen, u_grain, u_seed;
+uniform vec2 u_texel;
 varying vec2 v_uv;
 void main() {
-  vec3 col = texture2D(u_tex, u_rect.xy + v_uv * u_rect.zw).rgb;
+  vec2 uv = u_rect.xy + v_uv * u_rect.zw;
+  vec3 col = texture2D(u_tex, uv).rgb;
+  if (u_sharpen > 0.0) {
+    // Nitidez: realza la diferencia con los 4 vecinos
+    vec3 n = texture2D(u_tex, uv + vec2(0.0, u_texel.y)).rgb + texture2D(u_tex, uv - vec2(0.0, u_texel.y)).rgb
+           + texture2D(u_tex, uv + vec2(u_texel.x, 0.0)).rgb + texture2D(u_tex, uv - vec2(u_texel.x, 0.0)).rgb;
+    col += (col * 4.0 - n) * u_sharpen * 0.6;
+  }
   col += u_bright * 0.35;
   col = (col - 0.5) * (1.0 + u_contrast) + 0.5;
   float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
@@ -193,14 +259,21 @@ void main() {
     col = col * cos(a) + cross(k, col) * sin(a) + k * dot(k, col) * (1.0 - cos(a));
   }
   col += u_tint * 0.12;
+  col += vec3(u_tintGM * 0.06, -u_tintGM * 0.08, u_tintGM * 0.06);
   float l2 = clamp(dot(col, vec3(0.2126, 0.7152, 0.0722)), 0.0, 1.0);
   col += u_shadows * (1.0 - l2) * 0.22 + u_highlights * l2 * 0.22;
+  // Sombras y luces: aclarar u oscurecer solo las zonas oscuras o las claras
+  col += u_shLevel * (1.0 - l2) * (1.0 - l2) * 0.35 + u_hiLevel * l2 * l2 * 0.35;
   col += vec3(u_temp * 0.09, u_temp * 0.02, -u_temp * 0.09);
   vec3 sep = vec3(dot(col, vec3(0.393, 0.769, 0.189)), dot(col, vec3(0.349, 0.686, 0.168)), dot(col, vec3(0.272, 0.534, 0.131)));
   col = mix(col, sep, u_sepia);
   col = col * (1.0 - u_fade * 0.25) + u_fade * 0.1;
   float d = distance(v_uv, vec2(0.5));
   col *= 1.0 - u_vignette * smoothstep(0.3, 0.8, d);
+  if (u_grain > 0.0) {
+    float g = fract(sin(dot(floor(v_uv / u_texel) + u_seed, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
+    col += g * u_grain * 0.18;
+  }
   gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
 }`;
 
@@ -253,8 +326,15 @@ export class FilterPass {
       gl.uniform1f(u.vignette, p.vignette);
       gl.uniform1f(u.hue, p.hue);
       gl.uniform3f(u.tint, ...p.tint);
-      gl.uniform3f(u.shadows, ...p.shadows);
-      gl.uniform3f(u.highlights, ...p.highlights);
+      gl.uniform3f(u.shadows, ...p.shadowTint);
+      gl.uniform3f(u.highlights, ...p.highlightTint);
+      gl.uniform1f(u.tintGM, p.tintGM);
+      gl.uniform1f(u.shLevel, p.shadows);
+      gl.uniform1f(u.hiLevel, p.highlights);
+      gl.uniform1f(u.sharpen, p.sharpen);
+      gl.uniform1f(u.grain, p.grain);
+      gl.uniform1f(u.seed, p.grain > 0 ? Math.floor(Math.random() * 1000) : 0);
+      gl.uniform2f(u.texel, 1 / W, 1 / H);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
       ctx.drawImage(this.canvas, x, y, w, h);
@@ -303,7 +383,7 @@ export class FilterPass {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 
-    for (const name of ['tex', 'rect', 'bright', 'contrast', 'sat', 'temp', 'fade', 'sepia', 'vignette', 'hue', 'tint', 'shadows', 'highlights']) {
+    for (const name of ['tex', 'rect', 'bright', 'contrast', 'sat', 'temp', 'fade', 'sepia', 'vignette', 'hue', 'tint', 'shadows', 'highlights', 'tintGM', 'shLevel', 'hiLevel', 'sharpen', 'grain', 'seed', 'texel']) {
       this.uniforms[name] = gl.getUniformLocation(program, `u_${name}`);
     }
     gl.uniform1i(this.uniforms.tex, 0);

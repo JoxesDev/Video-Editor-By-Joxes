@@ -1392,3 +1392,8 @@ a { color: var(--accent); }
 .filter-card__name { font-size: 13px; text-align: center; }
 .filter-card.is-active .filter-card__name { color: var(--accent); font-weight: 700; }
 .font-picker__done { margin-left: auto; }
+.prop-list__value.is-changed { color: var(--accent); }
+.filter-adjust { display: flex; flex-direction: column; align-items: stretch; gap: 14px; }
+.filter-adjust__value { font-size: 28px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
+.filter-adjust__slider { width: 100%; height: 32px; accent-color: var(--accent); }
+.filter-adjust .chip { align-self: center; min-height: 40px; padding: 8px 18px; }

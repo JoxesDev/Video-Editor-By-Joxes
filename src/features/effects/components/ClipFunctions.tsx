@@ -3,7 +3,7 @@
 // su valor actual y abre su ajuste.
 import type { ReactNode } from 'react';
 import { ArrowLeftRight, AudioLines, ChevronRight, Gauge, SlidersHorizontal, Volume2, VolumeX } from 'lucide-react';
-import { FILTER_PRESETS, TRANSITION_TYPES, isNeutralFilter } from '@/engine';
+import { FILTER_ADJUST_KEYS, FILTER_PRESETS, TRANSITION_TYPES, adjustValue, isNeutralFilter } from '@/engine';
 import { MAX_VOLUME, useProjectStore, type Clip } from '@/features/project';
 import { extractAudio } from '@/features/audio-track';
 import { FilterControl } from './FilterControl';
@@ -23,7 +23,7 @@ function filterSummary(clip: Clip): string {
   const f = clip.filter;
   if (!f || isNeutralFilter(f)) return 'Original';
   const preset = FILTER_PRESETS.find((p) => p.id === f.preset);
-  const tuned = f.brightness || f.contrast || f.saturation || f.temperature;
+  const tuned = FILTER_ADJUST_KEYS.some((k) => adjustValue(f, k) !== 0);
   return preset && preset.id !== 'none' ? `${preset.label}${tuned ? ' +' : ''}` : 'Ajustado';
 }
 

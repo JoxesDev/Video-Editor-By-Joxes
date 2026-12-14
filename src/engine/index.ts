@@ -60,6 +60,9 @@ export { createProxy, needsProxy, PROXY_SHORT_SIDE } from './decode/proxy';
 export {
   FILTER_PRESETS,
   FILTER_CATEGORIES,
+  FILTER_ADJUST_KEYS,
+  adjustValue,
+  type FilterAdjustKey,
   filterPreview,
   sampleFilterImage,
   type FilterCategory,
