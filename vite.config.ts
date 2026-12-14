@@ -31,6 +31,23 @@ const channel: 'alpha' | 'beta' =
   (process.env.APP_CHANNEL as 'alpha' | 'beta' | undefined) ??
   (process.env.VERCEL_GIT_COMMIT_REF === 'alpha' ? 'alpha' : 'beta');
 
+/**
+ * Novedades de la versión actual: la sección de CHANGELOG.md de esta versión (sin el título),
+ * para mostrarla en Ajustes.
+ */
+function currentChanges(version: string): string {
+  try {
+    const md = readFileSync(new URL('./CHANGELOG.md', import.meta.url), 'utf8');
+    const start = md.indexOf(`## [${version}]`);
+    if (start < 0) return '';
+    const body = md.slice(md.indexOf('\n', start) + 1);
+    const next = body.search(/^## \[/m);
+    return (next < 0 ? body : body.slice(0, next)).trim();
+  } catch {
+    return '';
+  }
+}
+
 const buildInfo = {
   version: pkg.version,
   channel,
@@ -115,6 +132,7 @@ export default defineConfig(({ command, isPreview }) => ({
     __APP_VERSION__: JSON.stringify(buildInfo.version),
     __APP_COMMIT__: JSON.stringify(buildInfo.commit),
     __APP_BUILT_AT__: JSON.stringify(buildInfo.builtAt),
+    __APP_CHANGES__: JSON.stringify(currentChanges(buildInfo.version)),
   },
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },

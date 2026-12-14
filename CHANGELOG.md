@@ -10,6 +10,15 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
+## [1.1.0-alpha.7] - 2026-12-14
+
+### Cambiado
+- Clips de video con la misma interfaz que los textos: al seleccionar un clip, el panel muestra arriba Dividir, Duplicar y Eliminar, y debajo la lista de funciones (Volumen, Velocidad, Filtros y Transición) con su valor actual. Cada una abre su ajuste en la hoja lateral. En escritorio, el inspector muestra la misma lista.
+- El botón de transición de la línea de tiempo abre directamente el ajuste de la transición.
+
+### Agregado
+- Ajustes → «Novedades de esta versión»: muestra los cambios de la versión instalada.
+
 ## [1.1.0-alpha.6] - 2026-12-14
 
 ### Rendimiento

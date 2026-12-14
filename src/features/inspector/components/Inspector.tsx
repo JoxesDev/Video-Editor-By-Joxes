@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { AudioControls, extractAudio } from '@/features/audio-track';
-import { FilterControl, SpeedControl, TransitionControl } from '@/features/effects';
-import { Copy, MousePointerClick, Scissors, Trash2, Volume2, VolumeX } from 'lucide-react';
+import { AudioControls } from '@/features/audio-track';
+import { ClipFunctionList, ClipSectionBody, clipSectionLabel, type ClipSectionId } from '@/features/effects';
+import { useEffect, useState } from 'react';
+import { ChevronLeft, Copy, MousePointerClick, Scissors, Trash2 } from 'lucide-react';
 import { Button } from '@/shared/ui';
 import { formatTime } from '@/shared/lib/time';
-import { MAX_VOLUME, findSplitTarget, layoutClips, overlayKindLabel, overlayLabel, useProjectStore } from '@/features/project';
+import { findSplitTarget, layoutClips, overlayKindLabel, overlayLabel, useProjectStore } from '@/features/project';
 import { OverlayForm } from '@/features/overlays';
 import { usePlaybackStore } from '@/features/preview';
 
@@ -91,15 +92,26 @@ function ClipProperties({ clipId }: { clipId: string }) {
   const clip = clips.find((c) => c.id === clipId);
   const media = useProjectStore((s) => s.media.find((m) => m.id === clip?.mediaId));
   const currentTime = usePlaybackStore((s) => s.currentTime);
-  const { splitAt, deleteClip, duplicateClip, beginEdit, setClipVolumeLive } = useProjectStore.getState();
+  const { splitAt, deleteClip, duplicateClip } = useProjectStore.getState();
+  const [section, setSection] = useState<ClipSectionId | null>(null);
+  // Otro clip: se vuelve a la lista.
+  useEffect(() => setSection(null), [clipId]);
   if (!clip) return null;
+
+  if (section) {
+    return (
+      <div className="inspector__body overlay-form">
+        <button className="overlay-form__back" onClick={() => setSection(null)}>
+          <ChevronLeft size={18} />
+          <span>{clipSectionLabel(section)}</span>
+        </button>
+        <ClipSectionBody clipId={clipId} section={section} />
+      </div>
+    );
+  }
 
   const placed = layoutClips(clips).find((c) => c.id === clipId)!;
   const canSplit = !!findSplitTarget(layoutClips(clips), clipId, currentTime);
-  const setVolume = (v: number) => {
-    beginEdit();
-    setClipVolumeLive(clipId, v);
-  };
 
   return (
     <div className="inspector__body">
@@ -126,52 +138,8 @@ function ClipProperties({ clipId }: { clipId: string }) {
       <Row label="Del archivo original" value={`${formatTime(clip.in)} → ${formatTime(clip.out)}`} />
       {media?.info && <Row label="Resolución original" value={`${media.info.width} × ${media.info.height}`} />}
 
-      <h3 className="inspector__section">Transición de entrada</h3>
-      <TransitionControl clipId={clipId} />
-
-      <h3 className="inspector__section">Velocidad</h3>
-      <SpeedControl clipId={clipId} />
-
-      <h3 className="inspector__section">Filtro</h3>
-      <FilterControl clipId={clipId} />
-
-      <h3 className="inspector__section">Audio</h3>
-      {media?.info?.hasAudio ? (
-        <>
-          <div className="inspector__volume">
-            <button
-              className="inspector__mute"
-              aria-label={clip.volume === 0 ? 'Activar sonido' : 'Silenciar'}
-              title={clip.volume === 0 ? 'Activar sonido' : 'Silenciar'}
-              onClick={() => setVolume(clip.volume === 0 ? 1 : 0)}
-            >
-              {clip.volume === 0 ? <VolumeX size={18} /> : <Volume2 size={18} />}
-            </button>
-            <input
-              type="range"
-              aria-label="Volumen"
-              min={0}
-              max={MAX_VOLUME}
-              step={0.05}
-              value={clip.volume}
-              onPointerDown={beginEdit}
-              onChange={(e) => setClipVolumeLive(clipId, Number(e.target.value))}
-            />
-            <span className="inspector__volume-value">{Math.round(clip.volume * 100)}%</span>
-          </div>
-          {clip.volume !== 1 && (
-            <button className="link-btn" onClick={() => setVolume(1)}>
-              Volver al volumen original
-            </button>
-          )}
-          <button className="chip" onClick={() => void extractAudio(clipId)}>
-            Extraer audio a la pista de audio
-          </button>
-        </>
-      ) : (
-        <p className="muted">Este clip no tiene audio.</p>
-      )}
-
+      <h3 className="inspector__section">Funciones</h3>
+      <ClipFunctionList clipId={clipId} onOpen={setSection} />
     </div>
   );
 }

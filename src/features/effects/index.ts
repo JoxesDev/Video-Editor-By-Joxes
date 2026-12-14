@@ -2,3 +2,9 @@
 export { SpeedControl } from './components/SpeedControl';
 export { FilterControl } from './components/FilterControl';
 export { TransitionControl } from './components/TransitionControl';
+export {
+  ClipFunctionList,
+  ClipSectionBody,
+  clipSectionLabel,
+  type ClipSectionId,
+} from './components/ClipFunctions';

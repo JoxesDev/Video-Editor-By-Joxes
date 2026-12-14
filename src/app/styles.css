@@ -1341,3 +1341,12 @@ a { color: var(--accent); }
   .tool--row span { display: none; }
   .prop-list--compact .prop-list__value { display: none; }
 }
+
+/* Novedades de la versión (Ajustes) */
+.whats-new { font-size: 13px; line-height: 1.45; }
+.whats-new p { margin: 0 0 8px; }
+.whats-new__title { margin: 10px 0 4px; font-size: 13px; color: var(--accent); }
+.whats-new__title:first-child { margin-top: 0; }
+.whats-new__list { margin: 0 0 6px; padding-left: 18px; }
+.whats-new__list li + li { margin-top: 4px; }
+.whats-new code { padding: 0 4px; border-radius: 4px; background: var(--surface-2); font-size: 12px; }

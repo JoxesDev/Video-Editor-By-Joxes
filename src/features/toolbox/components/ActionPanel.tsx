@@ -5,7 +5,6 @@ import {
   ChevronLeft,
   Copy,
   Film,
-  Gauge,
   Layers,
   Library,
   Pause,
@@ -14,24 +13,22 @@ import {
   Plus,
   Scissors,
   Share,
-  SlidersHorizontal,
   Trash2,
   Type,
   Volume2,
-  VolumeX,
 } from 'lucide-react';
 import { IconButton, RadialMenu } from '@/shared/ui';
 import { useFilePicker } from '@/shared/hooks/useFilePicker';
 import { toast } from '@/shared/lib/toast';
-import { MAX_VOLUME, findSplitTarget, layoutClips, overlayKindLabel, overlayLabel, useProjectStore } from '@/features/project';
+import { findSplitTarget, layoutClips, overlayKindLabel, overlayLabel, useProjectStore } from '@/features/project';
 import { usePlaybackStore } from '@/features/preview';
 import { useImportMedia } from '@/features/media-library';
-import { FilterControl, SpeedControl, TransitionControl } from '@/features/effects';
-import { useToolView, type ClipToolView } from '../store';
+import { ClipFunctionList, type ClipSectionId } from '@/features/effects';
+import { useToolView } from '../store';
 import { AUDIO_ACCEPT } from '@/shared/lib/media';
-import { AudioControls, extractAudio } from '@/features/audio-track';
+import { AudioControls } from '@/features/audio-track';
 import { FontPicker, OverlayFunctionList, type OverlaySectionId } from '@/features/overlays';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 interface ActionPanelProps {
   onOpenLibrary: () => void;
@@ -39,13 +36,15 @@ interface ActionPanelProps {
   onOpenSubtitles: () => void;
   /** Abrir la edición de una capa: el contenido del texto ('text', por defecto) o una función. */
   onEditOverlay: (id: string, section?: OverlaySectionId | 'text') => void;
+  /** Abrir el ajuste de una función de un clip del video principal. */
+  onEditClip: (id: string, section: ClipSectionId) => void;
 }
 
 /**
  * Panel derecho. Sin selección: menú circular para agregar cosas al proyecto.
  * Con un clip o una capa seleccionados: sus herramientas.
  */
-export function ActionPanel({ onOpenLibrary, onOpenExport, onOpenSubtitles, onEditOverlay }: ActionPanelProps) {
+export function ActionPanel({ onOpenLibrary, onOpenExport, onOpenSubtitles, onEditOverlay, onEditClip }: ActionPanelProps) {
   const selectedId = useProjectStore((s) => s.selectedClipId);
   const selectedOverlayId = useProjectStore((s) => s.selectedOverlayId);
   const selectedAudioId = useProjectStore((s) => s.selectedAudioId);
@@ -82,7 +81,7 @@ export function ActionPanel({ onOpenLibrary, onOpenExport, onOpenSubtitles, onEd
         ) : selectedAudioId ? (
           <AudioTools audioId={selectedAudioId} />
         ) : selectedId ? (
-          <ClipTools clipId={selectedId} />
+          <ClipTools clipId={selectedId} onEdit={(section) => onEditClip(selectedId, section)} />
         ) : (
           <RadialMenu
             top={{ label: 'Medios', icon: <Film size={30} />, onClick: onOpenLibrary }}
@@ -172,76 +171,45 @@ function OverlayTools({ overlayId, onEdit }: { overlayId: string; onEdit: (secti
   );
 }
 
-/** Herramientas del clip seleccionado. */
-function ClipTools({ clipId }: { clipId: string }) {
+/**
+ * Herramientas del clip seleccionado, igual que los textos: arriba las acciones y debajo la
+ * lista de funciones; cada una abre su ajuste en la hoja lateral.
+ */
+function ClipTools({ clipId, onEdit }: { clipId: string; onEdit: (section: ClipSectionId) => void }) {
   const toolView = useToolView();
-  const view = toolView.clipId === clipId ? toolView.view : 'main';
-  const setView = (v: ClipToolView) => toolView.open(v, clipId);
   const clips = useProjectStore((s) => s.clips);
   const { splitAt, deleteClip, duplicateClip } = useProjectStore.getState();
   const currentTime = usePlaybackStore((s) => s.currentTime);
   const canSplit = !!findSplitTarget(layoutClips(clips), clipId, currentTime);
-  const clip = clips.find((c) => c.id === clipId);
-  const volume = clip?.volume ?? 1;
-  const speed = clip?.speed ?? 1;
 
-  // Al seleccionar otro clip se vuelve a la vista principal.
-  if (view === 'volume') return <VolumeTool clipId={clipId} onBack={() => setView('main')} />;
-  if (view === 'speed')
-    return (
-      <SubTool title="Velocidad" onBack={() => setView('main')}>
-        <SpeedControl clipId={clipId} />
-      </SubTool>
-    );
-  if (view === 'transition')
-    return (
-      <SubTool title="Transición" onBack={() => setView('main')}>
-        <TransitionControl clipId={clipId} />
-      </SubTool>
-    );
-  if (view === 'filter')
-    return (
-      <SubTool title="Filtros" onBack={() => setView('main')}>
-        <FilterControl clipId={clipId} compact />
-      </SubTool>
-    );
+  // La línea de tiempo pide abrir una función (por ejemplo, la transición de una unión).
+  const pending = toolView.clipId === clipId && toolView.view !== 'main' ? toolView.view : null;
+  useEffect(() => {
+    if (!pending) return;
+    onEdit(pending);
+    useToolView.getState().open('main', clipId);
+  }, [pending, clipId, onEdit]);
 
   return (
-    <div className="clip-tools">
+    <div className="clip-tools overlay-tools">
       <p className="clip-tools__title">Clip</p>
-      <div className="clip-tools__grid clip-tools__grid--3">
-        <button className="tool" disabled={!canSplit} onClick={() => splitAt(currentTime)}>
-          <Scissors size={26} />
+      <div className="overlay-tools__actions">
+        <button className="tool tool--row" disabled={!canSplit} onClick={() => splitAt(currentTime)} aria-label="Dividir">
+          <Scissors size={18} />
           <span>Dividir</span>
         </button>
-        <button className="tool" onClick={() => setView('volume')}>
-          {volume === 0 ? <VolumeX size={26} /> : <Volume2 size={26} />}
-          <span className="tool__text">
-            <span>Volumen</span>
-            <small className="tool__value">{Math.round(volume * 100)}%</small>
-          </span>
-        </button>
-        <button className="tool" onClick={() => setView('speed')}>
-          <Gauge size={26} />
-          <span className="tool__text">
-            <span>Velocidad</span>
-            <small className="tool__value">{speed}x</small>
-          </span>
-        </button>
-        <button className="tool" onClick={() => setView('filter')}>
-          <SlidersHorizontal size={26} />
-          <span>Filtros</span>
-        </button>
-        <button className="tool" onClick={() => duplicateClip(clipId)}>
-          <Copy size={26} />
+        <button className="tool tool--row" onClick={() => duplicateClip(clipId)} aria-label="Duplicar">
+          <Copy size={18} />
           <span>Duplicar</span>
         </button>
-        <button className="tool tool--danger" onClick={() => deleteClip(clipId)}>
-          <Trash2 size={26} />
+        <button className="tool tool--row tool--danger" onClick={() => deleteClip(clipId)} aria-label="Eliminar">
+          <Trash2 size={18} />
           <span>Eliminar</span>
         </button>
       </div>
-      <p className="clip-tools__hint">Arrastra los bordes celestes para recortar</p>
+      <div className="overlay-tools__list">
+        <ClipFunctionList clipId={clipId} compact onOpen={onEdit} />
+      </div>
     </div>
   );
 }
@@ -304,58 +272,3 @@ function SubTool({ title, onBack, children }: { title: string; onBack: () => voi
   );
 }
 
-/** Volumen del audio original del clip: 0–200 %, silenciar y volver a 100 %. */
-function VolumeTool({ clipId, onBack }: { clipId: string; onBack: () => void }) {
-  const clip = useProjectStore((s) => s.clips.find((c) => c.id === clipId));
-  const hasAudio = useProjectStore(
-    (s) => s.media.find((m) => m.id === clip?.mediaId)?.info?.hasAudio ?? false,
-  );
-  const { beginEdit, setClipVolumeLive } = useProjectStore.getState();
-  if (!clip) return null;
-
-  const set = (v: number) => {
-    beginEdit();
-    setClipVolumeLive(clipId, v);
-  };
-
-  return (
-    <div className="clip-tools volume-tool">
-      <div className="volume-tool__header">
-        <IconButton label="Volver" icon={<ChevronLeft size={22} />} onClick={onBack} />
-        <p className="clip-tools__title">Volumen</p>
-      </div>
-      {hasAudio ? (
-        <>
-          <div className="volume-tool__value">{Math.round(clip.volume * 100)}%</div>
-          <input
-            className="volume-tool__slider"
-            type="range"
-            aria-label="Volumen"
-            min={0}
-            max={MAX_VOLUME}
-            step={0.05}
-            value={clip.volume}
-            onPointerDown={beginEdit}
-            onChange={(e) => setClipVolumeLive(clipId, Number(e.target.value))}
-          />
-          <div className="volume-tool__actions">
-            <button className="tool" onClick={() => set(clip.volume === 0 ? 1 : 0)}>
-              {clip.volume === 0 ? <Volume2 size={20} /> : <VolumeX size={20} />}
-              <span>{clip.volume === 0 ? 'Activar' : 'Silenciar'}</span>
-            </button>
-            <button className="tool" disabled={clip.volume === 1} onClick={() => set(1)}>
-              <span className="volume-tool__reset">100%</span>
-              <span>Original</span>
-            </button>
-            <button className="tool" onClick={() => void extractAudio(clipId)}>
-              <AudioLines size={20} />
-              <span>Extraer audio</span>
-            </button>
-          </div>
-        </>
-      ) : (
-        <p className="muted volume-tool__empty">Este clip no tiene audio.</p>
-      )}
-    </div>
-  );
-}
