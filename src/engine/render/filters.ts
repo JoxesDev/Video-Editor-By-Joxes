@@ -4,6 +4,7 @@
  * Canvas 2D en JavaScript sería demasiado lento para un teléfono, y Safari no soporta
  * `ctx.filter`. Si WebGL no está disponible, el video se ve sin filtro.
  */
+import { uploadTexture, type TextureSize } from './glUpload';
 
 export interface FilterSettings {
   preset: FilterPresetId;
@@ -284,6 +285,7 @@ export class FilterPass {
   private gl: WebGLRenderingContext | null = null;
   private uniforms: Record<string, WebGLUniformLocation | null> = {};
   private texture: WebGLTexture | null = null;
+  private size: TextureSize = { w: 0, h: 0 };
   private broken = false;
 
   /**
@@ -312,7 +314,7 @@ export class FilterPass {
       }
       gl.viewport(0, 0, rw, rh);
       gl.bindTexture(gl.TEXTURE_2D, this.texture);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, ctx.canvas);
+      uploadTexture(gl, this.size, ctx.canvas);
 
       const p = paramsOf(filter);
       const u = this.uniforms;
@@ -379,6 +381,7 @@ export class FilterPass {
     gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
 
     this.texture = gl.createTexture();
+    this.size = { w: 0, h: 0 };
     gl.bindTexture(gl.TEXTURE_2D, this.texture);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
@@ -401,9 +404,18 @@ export class FilterPass {
   }
 }
 
+const passes: Partial<Record<'clip' | 'layer', FilterPass>> = {};
+
+/**
+ * Los FilterPass compartidos de la app: uno para los clips (al tamaño del lienzo) y otro para
+ * las capas y miniaturas (lienzos chicos). Cada uno tiene su propio contexto WebGL: así la
+ * vista previa y cada exportación no crean uno nuevo (Safari limita cuántos puede haber y, al
+ * pasarse, pierde los más viejos).
+ */
+export const sharedFilterPass = (slot: 'clip' | 'layer'): FilterPass => (passes[slot] ??= new FilterPass());
+
 // --- Vistas previas de los filtros ---------------------------------------------------------------
 
-let previewPass: FilterPass | null = null;
 let previewCanvas: HTMLCanvasElement | null = null;
 
 /**
@@ -423,8 +435,7 @@ export function filterPreview(
   const ctx = previewCanvas.getContext('2d')!;
   ctx.drawImage(image, 0, 0, w, h);
   if (!isNeutralFilter(filter)) {
-    previewPass ??= new FilterPass();
-    previewPass.apply(ctx, filter, 0, 0, w, h);
+    sharedFilterPass('layer').apply(ctx, filter, 0, 0, w, h);
   }
   return previewCanvas.toDataURL('image/jpeg', 0.8);
 }

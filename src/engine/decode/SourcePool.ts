@@ -32,6 +32,8 @@ export class SourcePool {
     const proxy = await VideoSource.open(file);
     this.proxies.get(id)?.dispose();
     this.proxies.set(id, proxy);
+    // La vista previa ya no usa el original (solo la exportación, que no necesita sus lienzos).
+    this.loaded.get(id)?.releaseFrames();
   }
 
   /** Fuente para la vista previa: la copia liviana si existe, si no el original. */

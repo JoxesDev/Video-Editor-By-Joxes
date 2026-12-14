@@ -13,6 +13,7 @@
  */
 
 import { TRANSITION_HEADER, transitionDef, type TransitionType } from './transitions';
+import { uploadTexture, type TextureSize } from './glUpload';
 
 export type EffectCategory = 'basic' | 'motion' | 'light' | 'retro' | 'distort' | 'split';
 
@@ -599,6 +600,8 @@ export class EffectPass {
   private texture: WebGLTexture | null = null;
   /** Segunda textura (el cuadro de llegada de las transiciones). */
   private texture2: WebGLTexture | null = null;
+  private size1: TextureSize = { w: 0, h: 0 };
+  private size2: TextureSize = { w: 0, h: 0 };
   private vertex: WebGLShader | null = null;
   private buffer: WebGLBuffer | null = null;
   private programs = new Map<string, Program | null>();
@@ -622,7 +625,7 @@ export class EffectPass {
       gl.useProgram(prog.program);
       gl.viewport(0, 0, W, H);
       gl.bindTexture(gl.TEXTURE_2D, this.texture);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, ctx.canvas as TexImageSource);
+      uploadTexture(gl, this.size1, ctx.canvas as TexImageSource);
       const { u } = prog;
       gl.uniform1i(u.tex, 0);
       gl.uniform2f(u.res, W, H);
@@ -674,10 +677,10 @@ export class EffectPass {
       gl.viewport(0, 0, W, H);
       gl.activeTexture(gl.TEXTURE1);
       gl.bindTexture(gl.TEXTURE_2D, this.texture2);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, to);
+      uploadTexture(gl, this.size2, to);
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, this.texture);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, from);
+      uploadTexture(gl, this.size1, from);
       const { u } = prog;
       gl.uniform1i(u.from, 0);
       gl.uniform1i(u.to, 1);
@@ -786,6 +789,8 @@ export class EffectPass {
     };
     this.texture2 = makeTexture(gl.TEXTURE1);
     this.texture = makeTexture(gl.TEXTURE0);
+    this.size1 = { w: 0, h: 0 };
+    this.size2 = { w: 0, h: 0 };
     canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
     canvas.addEventListener('webglcontextrestored', () => {
       this.gl = null;
@@ -798,8 +803,15 @@ export class EffectPass {
 }
 
 let shared: EffectPass | null = null;
-/** El único EffectPass de la app (un solo contexto WebGL para todos los efectos). */
+let preview: EffectPass | null = null;
+/** El EffectPass del video (vista previa y exportación): un solo contexto WebGL para todos los efectos. */
 export const effectPass = (): EffectPass => (shared ??= new EffectPass());
+/**
+ * Otro EffectPass, chico, para las miniaturas animadas de las galerías. Si compartieran el del
+ * video, mientras se reproduce un tramo con la galería abierta el lienzo WebGL cambiaría de
+ * 1280×720 a 192×108 y de vuelta en cada cuadro (y la GPU reservaría memoria cada vez).
+ */
+export const previewEffectPass = (): EffectPass => (preview ??= new EffectPass());
 
 // --- Miniaturas ----------------------------------------------------------------------------------
 
@@ -817,7 +829,7 @@ export function drawEffectPreview(
   // Cubre todo el lienzo (como object-fit: cover)
   const s = Math.max(w / image.width, h / image.height);
   ctx.drawImage(image, (w - image.width * s) / 2, (h - image.height * s) / 2, image.width * s, image.height * s);
-  effectPass().apply(ctx, { effect, intensity, speed: 1, local, duration: 3 });
+  previewEffectPass().apply(ctx, { effect, intensity, speed: 1, local, duration: 3 });
 }
 
 /** Miniatura de un efecto como JPEG en data URL (un solo lienzo chico reutilizado). */

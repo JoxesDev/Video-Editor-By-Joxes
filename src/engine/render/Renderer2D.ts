@@ -8,7 +8,7 @@ import {
   type VideoFrameResolver,
 } from './overlays';
 import { onFontLoaded } from './fonts';
-import { FilterPass, isNeutralFilter, type FilterSettings } from './filters';
+import { sharedFilterPass, isNeutralFilter, type FilterSettings } from './filters';
 import { ease, type TransitionType } from './transitions';
 import { paintTransition } from './transitionPaint';
 
@@ -51,10 +51,10 @@ export class Renderer2D {
   private animated = false;
   /** El lienzo visible se está dibujando directo (reproducción): la base no está al día. */
   private live = false;
-  private filterPass: FilterPass | null = null;
   private readonly scratches: (HTMLCanvasElement | undefined)[] = [];
   /** Cuadro actual de cada capa de video (lo entrega el reproductor o la exportación). */
   private videoFrames?: VideoFrameResolver;
+  private offFont?: () => void;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -73,7 +73,7 @@ export class Renderer2D {
       if (!baseCtx) throw new Error('Canvas 2D no disponible.');
       this.baseCtx = baseCtx;
       // Al terminar de descargar una fuente, el texto se vuelve a dibujar con ella.
-      onFontLoaded(() => {
+      this.offFont = onFontLoaded(() => {
         if (!this.live && this.overlays.some((o) => o.kind === 'text')) this.present();
       });
     }
@@ -176,6 +176,7 @@ export class Renderer2D {
     } else {
       fw = f.width;
       fh = f.height;
+      if (!fw || !fh) return; // lienzo ya liberado: queda en negro
     }
     const scale = Math.min(W / fw, H / fh);
     const w = fw * scale;
@@ -184,8 +185,7 @@ export class Renderer2D {
     const y = (H - h) / 2;
     if (!isSample(f)) ctx.drawImage(f, x, y, w, h);
     if (layer.filter && !isNeutralFilter(layer.filter)) {
-      this.filterPass ??= new FilterPass();
-      this.filterPass.apply(ctx, layer.filter, x, y, w, h);
+      sharedFilterPass('clip').apply(ctx, layer.filter, x, y, w, h);
     }
   }
 
@@ -201,6 +201,18 @@ export class Renderer2D {
       c.height = this.canvas.height;
     }
     return c;
+  }
+
+  /**
+   * Libera los lienzos auxiliares (la exportación a 1080p usa dos de ~8 MB para las
+   * transiciones). Safari tarda en soltar la memoria de los lienzos que quedan sin uso.
+   */
+  dispose(): void {
+    this.offFont?.();
+    for (const c of this.scratches) if (c) c.width = c.height = 0;
+    this.scratches.length = 0;
+    this.overlays = [];
+    if (!this.direct) this.base.width = this.base.height = 0;
   }
 
   /** Hay capas animadas a la vista: hay que redibujar aunque el video no cambie. */

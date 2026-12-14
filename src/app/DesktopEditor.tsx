@@ -5,8 +5,8 @@ import { Button, ChannelBadge, DesktopLayout, IconButton, MenuBar, type MenuDef 
 import { useFilePicker } from '@/shared/hooks/useFilePicker';
 import { toast } from '@/shared/lib/toast';
 import { currentBuild } from '@/shared/lib/version';
-import { findSplitTarget, layoutClips, useProjectStore } from '@/features/project';
-import { PlaybackControls, Preview, usePlaybackStore } from '@/features/preview';
+import { useProjectStore } from '@/features/project';
+import { PlaybackControls, Preview, usePlaybackStore, useCanSplitClip, nowTime } from '@/features/preview';
 import { MediaLibrary, useImportMedia } from '@/features/media-library';
 import { Timeline } from '@/features/timeline';
 import { Inspector } from '@/features/inspector';
@@ -41,7 +41,7 @@ export function DesktopEditor({ onOpenExport, onOpenSettings, onOpenSubtitles }:
   const selectedId = useProjectStore((s) => s.selectedClipId);
   const canUndo = useProjectStore((s) => s.past.length > 0);
   const canRedo = useProjectStore((s) => s.future.length > 0);
-  const currentTime = usePlaybackStore((s) => s.currentTime);
+  const canSplit = useCanSplitClip(selectedId);
   const project = useProjectStore.getState();
   const hasOverlays = useProjectStore((s) => s.overlays.length > 0);
   const isEmpty = clips.length === 0 && !hasOverlays;
@@ -89,8 +89,8 @@ export function DesktopEditor({ onOpenExport, onOpenSettings, onOpenSubtitles }:
         {
           label: 'Dividir en el cursor',
           shortcut: 'Ctrl+B',
-          onSelect: () => project.splitAt(currentTime),
-          disabled: !findSplitTarget(layoutClips(clips), selectedId, currentTime),
+          onSelect: () => project.splitAt(nowTime()),
+          disabled: !canSplit,
           separatorBefore: true,
         },
         {

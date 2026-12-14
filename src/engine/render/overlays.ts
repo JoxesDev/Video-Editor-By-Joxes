@@ -13,7 +13,7 @@ import {
   type GlyphState,
   type OverlayAnimations,
 } from './animations';
-import { FilterPass, isNeutralFilter, type FilterSettings } from './filters';
+import { sharedFilterPass, isNeutralFilter, type FilterSettings } from './filters';
 import { effectDef, effectPass, type EffectId } from './effects';
 import { fontCss, fontWeight, isFontReady, loadFont, type FontId } from './fonts';
 
@@ -264,7 +264,6 @@ type DrawFn = (ctx: Ctx2D, x: number, y: number, w: number, h: number) => void;
 /** Lado mayor del lienzo auxiliar de los filtros de capa (cuida la memoria del iPhone). */
 const LAYER_FILTER_MAX = 960;
 let layerCanvas: HTMLCanvasElement | null = null;
-let layerPass: FilterPass | null = null;
 
 /**
  * Dibuja una imagen o un cuadro de video de una capa. Con filtro, se dibuja primero en un lienzo
@@ -289,8 +288,7 @@ function drawLayer(ctx: Ctx2D, filter: FilterSettings | null | undefined, box: O
   const c = layerCanvas.getContext('2d')!;
   c.clearRect(0, 0, w, h);
   draw(c, 0, 0, w, h);
-  layerPass ??= new FilterPass();
-  layerPass.apply(c, filter, 0, 0, w, h); // sin WebGL queda sin filtro
+  sharedFilterPass('layer').apply(c, filter, 0, 0, w, h); // sin WebGL queda sin filtro
   ctx.drawImage(layerCanvas, x, y, box.width, box.height);
 }
 

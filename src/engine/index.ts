@@ -10,12 +10,29 @@ export {
   type PlayerListener,
   type SourceResolver,
 } from './playback/TimelinePlayer';
-export {
-  exportComposition,
-  ExportCancelledError,
-  type ExportOptions,
-  type ExportResult,
-} from './export/exportComposition';
+export { ExportCancelledError } from './export/cancel';
+export type { ExportOptions, ExportResult } from './export/exportComposition';
+/**
+ * La exportación y la copia liviana usan la parte de Mediabunny que codifica: se descargan
+ * aparte la primera vez que hacen falta, así el editor abre antes (sobre todo en el celular).
+ */
+export const loadExporter = () => lazyChunk(() => import('./export/exportComposition')).then((m) => m.exportComposition);
+export const loadProxyMaker = () => lazyChunk(() => import('./decode/createProxy')).then((m) => m.createProxy);
+
+/** Si se publicó una versión nueva mientras el editor estaba abierto, el archivo viejo ya no está. */
+function lazyChunk<T>(load: () => Promise<T>): Promise<T> {
+  return load().catch(() => {
+    throw new Error('Se publicó una versión nueva del editor: recarga la página para continuar.');
+  });
+}
+
+/** Descarga por adelantado (sin apuro) la exportación y la copia liviana, ya abierto el editor. */
+export function prefetchEncoders(): void {
+  const run = () => void Promise.allSettled([loadExporter(), loadProxyMaker()]);
+  // Safari no tiene requestIdleCallback: ahí se espera un poco más.
+  const idle = (window as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+  setTimeout(() => (idle ? idle(run, { timeout: 5000 }) : run()), 4000);
+}
 export {
   BLEND_MODES,
   drawOverlay,
@@ -61,7 +78,7 @@ export {
   type OverlayAnim,
   type OverlayAnimations,
 } from './render/animations';
-export { createProxy, needsProxy, PROXY_SHORT_SIDE } from './decode/proxy';
+export { needsProxy, PROXY_SHORT_SIDE } from './decode/proxy';
 export {
   FILTER_PRESETS,
   FILTER_CATEGORIES,
@@ -90,7 +107,7 @@ export {
   type TransitionType,
 } from './render/transitions';
 export { drawTransitionPreview, transitionThumbnail } from './render/transitionPaint';
-export { mixAudio } from './export/exportComposition';
+export { mixAudio } from './export/mixAudio';
 export { AudioSource, type AudioInfo } from './decode/AudioSource';
 export type { CompositionAudio, AudioProvider, AudioResolver } from './playback/TimelinePlayer';
 export {

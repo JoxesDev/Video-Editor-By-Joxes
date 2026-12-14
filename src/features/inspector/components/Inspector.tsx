@@ -5,9 +5,9 @@ import { useEffect, useState } from 'react';
 import { ChevronLeft, Copy, MousePointerClick, Scissors, Trash2 } from 'lucide-react';
 import { Button } from '@/shared/ui';
 import { formatTime } from '@/shared/lib/time';
-import { findSplitTarget, layoutClips, overlayKindLabel, overlayLabel, useProjectStore } from '@/features/project';
+import { layoutClips, overlayKindLabel, overlayLabel, useProjectStore } from '@/features/project';
 import { OverlayForm } from '@/features/overlays';
-import { usePlaybackStore } from '@/features/preview';
+import { useCanSplitClip, nowTime } from '@/features/preview';
 import { useToolView } from '@/features/toolbox/store';
 
 interface InspectorProps {
@@ -92,7 +92,7 @@ function ClipProperties({ clipId }: { clipId: string }) {
   const clips = useProjectStore((s) => s.clips);
   const clip = clips.find((c) => c.id === clipId);
   const media = useProjectStore((s) => s.media.find((m) => m.id === clip?.mediaId));
-  const currentTime = usePlaybackStore((s) => s.currentTime);
+  const canSplit = useCanSplitClip(clipId);
   const { splitAt, deleteClip, duplicateClip } = useProjectStore.getState();
   const [section, setSection] = useState<ClipSectionId | null>(null);
   // Otro clip: se vuelve a la lista.
@@ -120,7 +120,6 @@ function ClipProperties({ clipId }: { clipId: string }) {
   }
 
   const placed = layoutClips(clips).find((c) => c.id === clipId)!;
-  const canSplit = !!findSplitTarget(layoutClips(clips), clipId, currentTime);
 
   return (
     <div className="inspector__body">
@@ -130,7 +129,7 @@ function ClipProperties({ clipId }: { clipId: string }) {
       </p>
 
       <div className="inspector__actions">
-        <Button disabled={!canSplit} onClick={() => splitAt(currentTime)} title="Ctrl+B">
+        <Button disabled={!canSplit} onClick={() => splitAt(nowTime())} title="Ctrl+B">
           <Scissors size={16} /> Dividir
         </Button>
         <Button onClick={() => duplicateClip(clipId)} title="Ctrl+D">
@@ -156,7 +155,6 @@ function ClipProperties({ clipId }: { clipId: string }) {
 function AudioProperties({ audioId }: { audioId: string }) {
   const a = useProjectStore((s) => s.audioClips.find((x) => x.id === audioId));
   const name = useProjectStore((s) => s.media.find((m) => m.id === a?.mediaId)?.name);
-  const currentTime = usePlaybackStore((s) => s.currentTime);
   if (!a) return null;
   const { splitAudioAt, duplicateAudio, deleteAudio } = useProjectStore.getState();
   return (
@@ -168,7 +166,7 @@ function AudioProperties({ audioId }: { audioId: string }) {
       <h3 className="inspector__section">Volumen y fundidos</h3>
       <AudioControls audioId={audioId} />
       <div className="inspector__actions">
-        <button className="chip" onClick={() => splitAudioAt(audioId, currentTime)}>
+        <button className="chip" onClick={() => splitAudioAt(audioId, nowTime())}>
           Dividir en el cursor
         </button>
         <button className="chip" onClick={() => duplicateAudio(audioId)}>

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Dibuja una transición entre dos cuadros ya listos (la usan el compositor y las miniaturas).
-import { effectPass } from './effects';
+import { effectPass, previewEffectPass, type EffectPass } from './effects';
 import { ease, transitionDef, type TransitionType } from './transitions';
 
 type Drawable = HTMLCanvasElement | OffscreenCanvas | HTMLImageElement;
@@ -15,6 +15,7 @@ export function paintTransition(
   b: Drawable,
   type: TransitionType,
   p: number,
+  pass: EffectPass = effectPass(),
 ): void {
   const { width: W, height: H } = ctx.canvas;
   ctx.save();
@@ -61,7 +62,7 @@ export function paintTransition(
     }
     default: {
       const def = transitionDef(type);
-      if (def?.glsl && effectPass().transition(ctx, a, b, type, p)) break;
+      if (def?.glsl && pass.transition(ctx, a, b, type, p)) break;
       // Fundido cruzado (y respaldo sin WebGL)
       ctx.drawImage(a, 0, 0, W, H);
       ctx.globalAlpha = p;
@@ -91,7 +92,7 @@ function cover(i: 0 | 1, img: Img, w: number, h: number): HTMLCanvasElement {
 /** Dibuja la transición entre dos imágenes chicas en `ctx` (miniaturas y vistas previas animadas). */
 export function drawTransitionPreview(ctx: CanvasRenderingContext2D, a: Img, b: Img, type: TransitionType, progress: number): void {
   const { width: w, height: h } = ctx.canvas;
-  paintTransition(ctx, cover(0, a, w, h), cover(1, b, w, h), type, ease(progress));
+  paintTransition(ctx, cover(0, a, w, h), cover(1, b, w, h), type, ease(progress), previewEffectPass());
 }
 
 let thumbCanvas: HTMLCanvasElement | null = null;

@@ -5,26 +5,16 @@ import { createPortal } from 'react-dom';
 import { Check } from 'lucide-react';
 import type { EffectId } from '@/engine';
 import { useProjectStore } from '@/features/project';
-import { usePlaybackStore } from '@/features/preview';
+import { playSegment, usePlaybackStore } from '@/features/preview';
 import { EffectGrid } from './EffectGrid';
 
 /** Reproduce el tramo de un efecto una vez (para verlo en vivo) y se detiene al terminar. */
 export function previewEffect(id: string): void {
-  const { player } = usePlaybackStore.getState();
   const o = useProjectStore.getState().overlays.find((x) => x.id === id);
-  if (!player || !o) return;
-  const end = o.start + o.duration;
-  void player.seek(o.start + 0.01).then(async () => {
-    await player.play();
-    const off = player.onChange(({ currentTime, playing }) => {
-      if (!playing) off();
-      else if (currentTime >= end - 0.03) {
-        off();
-        player.pause();
-        void player.seek(o.start + Math.min(o.duration / 2, 0.5));
-      }
-    });
-  });
+  if (!o) return;
+  // Saltar y reproducir en el mismo toque (en iPhone, el audio solo arranca así). playSegment
+  // además cancela la vista previa anterior si se tocan varios efectos seguidos.
+  playSegment(o.start + 0.01, o.start + o.duration - 0.02, o.start + Math.min(o.duration / 2, 0.5));
 }
 
 /** Agrega un efecto en el cursor y lo selecciona; devuelve su id. */

@@ -35,10 +35,14 @@ const PREVIEW_MAX = { width: 1280, height: 720 };
  * Abre un archivo local y entrega frames ya dibujados en canvases.
  */
 export class VideoSource {
+  private canvasSink: CanvasSink | null = null;
+  /** Lienzos que entregó el CanvasSink (para liberarlos a mano, ver releaseFrames). */
+  private readonly canvases = new Set<HTMLCanvasElement | OffscreenCanvas>();
+
   private constructor(
     private readonly input: Input,
     readonly info: VideoInfo,
-    readonly sink: CanvasSink,
+    private readonly track: InputVideoTrack,
     /**
      * Cuadros decodificados sin convertir a imagen, para la reproducción: así se pueden
      * descartar los atrasados sin el costo de convertirlos.
@@ -84,29 +88,60 @@ export class VideoSource {
         .catch(() => 30),
     };
 
+    const audio = audioTrack ? new AudioBufferSink(audioTrack) : null;
+    return new VideoSource(input, info, track, new VideoSampleSink(track), audio);
+  }
+
+  /**
+   * El cuadro en `time` (segundos del archivo) dibujado en un lienzo, para los saltos (seek) y
+   * las miniaturas. El lienzo se reutiliza en los pedidos siguientes: copiarlo si hay que
+   * guardarlo.
+   */
+  async frameAt(time: number): Promise<HTMLCanvasElement | OffscreenCanvas | null> {
+    const frame = await this.sink().getCanvas(time);
+    if (!frame) return null;
+    this.canvases.add(frame.canvas);
+    return frame.canvas;
+  }
+
+  /**
+   * Libera los lienzos de los saltos (hasta 2 de 1280×720, unos 7 MB). Se usa cuando el video
+   * ya no se muestra desde este archivo (por ejemplo, porque ya tiene su copia liviana): en el
+   * iPhone, Safari tiene un límite de memoria para todos los lienzos de la página.
+   */
+  releaseFrames(): void {
+    for (const c of this.canvases) c.width = c.height = 0;
+    this.canvases.clear();
+    this.canvasSink = null;
+  }
+
+  private sink(): CanvasSink {
+    if (this.canvasSink) return this.canvasSink;
+    const { info } = this;
     const scale = Math.min(1, PREVIEW_MAX.width / info.width, PREVIEW_MAX.height / info.height);
-    // Para saltos (seek) y miniaturas. Reutiliza 2 canvases en vez de crear uno nuevo por cada
-    // salto: al deslizar la línea de tiempo se piden decenas por segundo, y en iPhone esa
-    // memoria nueva constante puede hacer que el sistema cierre la página.
-    const sink = new CanvasSink(track, {
+    // Reutiliza 2 canvases en vez de crear uno nuevo por cada salto: al deslizar la línea de
+    // tiempo se piden decenas por segundo, y en iPhone esa memoria nueva constante puede hacer
+    // que el sistema cierre la página.
+    this.canvasSink = new CanvasSink(this.track, {
       width: Math.round((info.width * scale) / 2) * 2,
       height: Math.round((info.height * scale) / 2) * 2,
       fit: 'fill',
       poolSize: 2,
     });
-    const audio = audioTrack ? new AudioBufferSink(audioTrack) : null;
-    return new VideoSource(input, info, sink, new VideoSampleSink(track), audio);
+    return this.canvasSink;
   }
 
   /** Miniatura JPEG (data URL) para la biblioteca y los clips de la línea de tiempo. */
   async thumbnail(width = 160): Promise<string | null> {
-    const frame = await this.sink.getCanvas(Math.min(0.5, this.info.duration / 2));
+    const frame = await this.frameAt(Math.min(0.5, this.info.duration / 2));
     if (!frame) return null;
     const canvas = document.createElement('canvas');
     canvas.width = width;
     canvas.height = Math.round((width * this.info.height) / this.info.width);
-    canvas.getContext('2d')?.drawImage(frame.canvas, 0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL('image/jpeg', 0.7);
+    canvas.getContext('2d')?.drawImage(frame, 0, 0, canvas.width, canvas.height);
+    const url = canvas.toDataURL('image/jpeg', 0.7);
+    canvas.width = canvas.height = 0;
+    return url;
   }
 
   /**
@@ -118,6 +153,7 @@ export class VideoSource {
   }
 
   dispose(): void {
+    this.releaseFrames();
     this.input.dispose();
   }
 }

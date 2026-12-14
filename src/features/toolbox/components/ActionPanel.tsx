@@ -22,8 +22,8 @@ import {
 import { IconButton, RadialMenu } from '@/shared/ui';
 import { useFilePicker } from '@/shared/hooks/useFilePicker';
 import { toast } from '@/shared/lib/toast';
-import { findSplitTarget, layoutClips, overlayKindLabel, overlayLabel, useProjectStore } from '@/features/project';
-import { usePlaybackStore } from '@/features/preview';
+import { overlayKindLabel, overlayLabel, useProjectStore } from '@/features/project';
+import { usePlaybackStore, useCanSplitClip, useCanSplitAudio, nowTime } from '@/features/preview';
 import { useImportMedia } from '@/features/media-library';
 import { ClipFunctionList, EffectPicker, type ClipSectionId } from '@/features/effects';
 import { useToolView } from '../store';
@@ -227,10 +227,8 @@ function OverlayTools({
  */
 function ClipTools({ clipId, onEdit }: { clipId: string; onEdit: (section: ClipSectionId) => void }) {
   const toolView = useToolView();
-  const clips = useProjectStore((s) => s.clips);
   const { splitAt, deleteClip, duplicateClip } = useProjectStore.getState();
-  const currentTime = usePlaybackStore((s) => s.currentTime);
-  const canSplit = !!findSplitTarget(layoutClips(clips), clipId, currentTime);
+  const canSplit = useCanSplitClip(clipId);
 
   // La línea de tiempo pide abrir una función (por ejemplo, la transición de una unión).
   const pending = toolView.clipId === clipId && toolView.view !== 'main' ? toolView.view : null;
@@ -244,7 +242,7 @@ function ClipTools({ clipId, onEdit }: { clipId: string; onEdit: (section: ClipS
     <div className="clip-tools overlay-tools">
       <p className="clip-tools__title">Clip</p>
       <div className="overlay-tools__actions">
-        <button className="tool tool--row" disabled={!canSplit} onClick={() => splitAt(currentTime)} aria-label="Dividir">
+        <button className="tool tool--row" disabled={!canSplit} onClick={() => splitAt(nowTime())} aria-label="Dividir">
           <Scissors size={18} />
           <span>Dividir</span>
         </button>
@@ -269,10 +267,9 @@ function AudioTools({ audioId }: { audioId: string }) {
   const toolView = useToolView();
   const view = toolView.clipId === audioId ? toolView.view : 'main';
   const a = useProjectStore((s) => s.audioClips.find((x) => x.id === audioId));
-  const currentTime = usePlaybackStore((s) => s.currentTime);
+  const canSplit = useCanSplitAudio(audioId);
   const { splitAudioAt, duplicateAudio, deleteAudio } = useProjectStore.getState();
   if (!a) return null;
-  const canSplit = currentTime > a.start + 0.2 && currentTime < a.start + (a.out - a.in) - 0.2;
 
   if (view === 'volume')
     return (
@@ -285,7 +282,7 @@ function AudioTools({ audioId }: { audioId: string }) {
     <div className="clip-tools">
       <p className="clip-tools__title">Audio</p>
       <div className="clip-tools__grid clip-tools__grid--3">
-        <button className="tool" disabled={!canSplit} onClick={() => splitAudioAt(audioId, currentTime)}>
+        <button className="tool" disabled={!canSplit} onClick={() => splitAudioAt(audioId, nowTime())}>
           <Scissors size={26} />
           <span>Dividir</span>
         </button>

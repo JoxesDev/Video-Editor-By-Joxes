@@ -234,6 +234,8 @@ export class TimelinePlayer {
   private ctxStart = 0;
   private audioSession = 0;
   private readonly audioNodes = new Set<AudioBufferSourceNode>();
+  /** Volumen de cada trozo que suena: se desconectan al pausar para no acumularlos. */
+  private readonly audioGains = new Set<GainNode>();
 
   constructor(
     private readonly renderer: Renderer2D,
@@ -395,7 +397,13 @@ export class TimelinePlayer {
 
   dispose(): void {
     this.stopLoop();
+    this.generation++;
     this.listeners.clear();
+    // Lienzos propios: se liberan ya (Safari tarda en soltar la memoria de los lienzos).
+    for (const copy of this.overlayCopies.values()) copy.canvas.width = copy.canvas.height = 0;
+    this.overlayCopies.clear();
+    if (this.pausedCopy) this.pausedCopy.width = this.pausedCopy.height = 0;
+    this.pausedCopy = null;
     void this.audioCtx?.close();
     this.audioCtx = null;
   }
@@ -413,8 +421,8 @@ export class TimelinePlayer {
       return;
     }
     const grab = async (clip: CompositionClip, time: number): Promise<Layer | null> => {
-      const frame = await this.resolve(clip.sourceId)?.sink.getCanvas(time);
-      return frame ? { frame: frame.canvas, filter: clip.filter } : null;
+      const frame = await this.resolve(clip.sourceId)?.frameAt(time);
+      return frame ? { frame, filter: clip.filter } : null;
     };
     // De a uno: el CanvasSink reutiliza pocos lienzos (poolSize), así cada uno se dibuja antes
     // de pedir el siguiente.
@@ -453,9 +461,8 @@ export class TimelinePlayer {
     for (const o of visible) {
       const key = this.copyKey(o, t);
       if (this.overlayCopies.get(o.id)?.key === key) continue;
-      const frame = await this.resolve(o.videoId)?.sink.getCanvas(videoOverlayTime(o, t));
-      if (!frame) continue;
-      const src = frame.canvas;
+      const src = await this.resolve(o.videoId)?.frameAt(videoOverlayTime(o, t));
+      if (!src?.width) continue;
       const k = Math.min(1, OVERLAY_COPY_MAX / Math.max(src.width, src.height));
       let copy = this.overlayCopies.get(o.id);
       if (!copy) {
@@ -473,9 +480,9 @@ export class TimelinePlayer {
   private copyLayer(layer: Layer): Layer {
     const src = layer.frame as HTMLCanvasElement | OffscreenCanvas;
     this.pausedCopy ??= document.createElement('canvas');
-    this.pausedCopy.width = src.width;
-    this.pausedCopy.height = src.height;
-    this.pausedCopy.getContext('2d')!.drawImage(src, 0, 0);
+    this.pausedCopy.width = Math.max(1, src.width);
+    this.pausedCopy.height = Math.max(1, src.height);
+    if (src.width && src.height) this.pausedCopy.getContext('2d')!.drawImage(src, 0, 0);
     return { frame: this.pausedCopy, filter: layer.filter };
   }
 
@@ -541,6 +548,7 @@ export class TimelinePlayer {
     const gain = ctx.createGain();
     scheduleGain(gain.gain, it.gain, startT, (t) => this.ctxStart + (t - startT));
     gain.connect(ctx.destination);
+    this.audioGains.add(gain);
 
     for await (const { buffer, timestamp } of sink.buffers(from, it.out)) {
       if (session !== this.audioSession) return;
@@ -587,6 +595,8 @@ export class TimelinePlayer {
       }
     }
     this.audioNodes.clear();
+    for (const gain of this.audioGains) gain.disconnect();
+    this.audioGains.clear();
   }
 
   private stopLoop(): void {
@@ -724,6 +734,7 @@ class FrameStream {
   private next: VideoSample | null = null;
   private fetching = false;
   private closed = false;
+  private failed = false;
 
   constructor(
     /** Lo que se está leyendo (un clip o una capa de video): si cambia, se abre otro lector. */
@@ -747,7 +758,7 @@ class FrameStream {
 
   private fetch(): void {
     const it = this.it;
-    if (this.fetching || this.closed || !it) return;
+    if (this.fetching || this.closed || this.failed || !it) return;
     this.fetching = true;
     void (async () => {
       let dropped = 0;
@@ -770,6 +781,11 @@ class FrameStream {
           this.next = sample;
           break;
         }
+      } catch (err) {
+        // El decodificador falló (archivo dañado, memoria): el clip se queda en su último
+        // cuadro en vez de dejar un error sin atender que corte la reproducción.
+        console.warn('No se pudo leer un cuadro del video', err);
+        this.failed = true;
       } finally {
         this.fetching = false;
       }

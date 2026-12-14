@@ -10,6 +10,22 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
+## [1.1.0-alpha.14] - 2026-12-14
+
+### Rendimiento
+- Mientras se reproduce, la línea de tiempo ya no se vuelve a dibujar entera en cada cuadro: solo se mueven el cursor y el tiempo. Lo mismo en la barra de herramientas, el panel de propiedades, los menús del computador y el panel del clip en el celular (antes se redibujaban unas 60 veces por segundo).
+- El editor abre más rápido: la parte que exporta y crea las copias livianas se descarga aparte, unos segundos después de abrir (el archivo principal pesa ~130 kB menos).
+- Los filtros usan siempre los mismos dos contextos WebGL: antes cada exportación creaba uno nuevo, y Safari, al llegar a su límite, apagaba los más viejos (los filtros dejaban de verse).
+- Las galerías de efectos y transiciones animan sus miniaturas con su propio contexto WebGL chico: ya no obligan al del video a cambiar de tamaño en cada cuadro mientras se reproduce un tramo.
+- Las texturas WebGL de filtros, efectos y transiciones reutilizan su memoria en cada cuadro en vez de reservarla de nuevo.
+- Memoria (iPhone): las fotos grandes de las capas se guardan reducidas a 2048 px (una foto de 12 MP pasaba de ~48 MB a ~12 MB); al terminar de exportar se liberan al momento los lienzos de 1080p; un video que ya tiene su copia liviana suelta los lienzos del original (~7 MB por video); y el audio deja de acumular nodos cada vez que se reproduce y se pausa.
+
+### Corregido
+- Tocar un efecto en la galería del celular podía reproducir su tramo sin sonido en iPhone, y tocar varios seguidos podía pausar el video en el lugar equivocado.
+- Si el decodificador fallaba al leer un cuadro (archivo dañado o falta de memoria), quedaba un error sin atender; ahora el clip se queda en su último cuadro.
+- Una copia liviana que terminaba de crearse después de quitar el video ya no queda abierta en memoria.
+- Si se publica una versión nueva con el editor abierto, exportar muestra «recarga la página» en vez de fallar sin explicación.
+
 ## [1.1.0-alpha.13] - 2026-12-14
 
 ### Agregado

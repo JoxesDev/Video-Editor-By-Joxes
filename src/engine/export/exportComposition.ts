@@ -20,8 +20,6 @@ import { loadFonts } from '../render/fonts';
 import {
   activeAt,
   audioItems,
-  itemEnd,
-  scheduleGain,
   type AudioResolver,
   type Composition,
   type CompositionClip,
@@ -52,16 +50,12 @@ export interface ExportResult {
   audioSkipped: boolean;
 }
 
-const SAMPLE_RATE = 48000;
-const CHANNELS = 2;
+import { CHANNELS, mixAudio, SAMPLE_RATE } from './mixAudio';
+import { ExportCancelledError } from './cancel';
+
+export { ExportCancelledError };
 /** El audio se mezcla y codifica en bloques, intercalado con el video (menos memoria). */
 const CHUNK_SECONDS = 5;
-
-export class ExportCancelledError extends Error {
-  constructor() {
-    super('Exportación cancelada');
-  }
-}
 
 /** Elige contenedor y códec: MP4 con H.264 si el navegador puede codificarlo; si no, WebM. */
 async function pickFormat(width: number, height: number) {
@@ -83,50 +77,6 @@ async function pickFormat(width: number, height: number) {
     return { codec: webm, format: new WebMOutputFormat(), mimeType: 'video/webm', extension: 'webm' as const };
   }
   throw new Error('Este navegador no puede codificar video. Prueba con Chrome, Edge o Safari actualizados.');
-}
-
-/**
- * Mezcla el audio de todos los clips en el intervalo [from, to) de la línea de tiempo,
- * respetando recortes y volumen. Usa un OfflineAudioContext (renderiza más rápido que tiempo real).
- */
-export async function mixAudio(
-  comp: Composition,
-  resolve: AudioResolver,
-  from: number,
-  to: number,
-  sampleRate = SAMPLE_RATE,
-  channels = CHANNELS,
-): Promise<AudioBuffer> {
-  const length = Math.max(1, Math.round((to - from) * sampleRate));
-  const ctx = new OfflineAudioContext(channels, length, sampleRate);
-
-  for (const it of audioItems(comp)) {
-    if (itemEnd(it) <= from || it.start >= to) continue;
-    const sink = resolve(it.sourceId)?.audio;
-    if (!sink) continue;
-
-    // Parte del archivo que cae dentro del bloque
-    const srcFrom = it.in + (Math.max(it.start, from) - it.start) * it.speed;
-    const srcTo = Math.min(it.out, it.in + (to - it.start) * it.speed);
-    const gain = ctx.createGain();
-    // Volumen con subidas/bajadas (transiciones y fundidos de la música)
-    scheduleGain(gain.gain, it.gain, from, (t) => t - from);
-    gain.connect(ctx.destination);
-
-    for await (const { buffer, timestamp } of sink.buffers(srcFrom, srcTo)) {
-      const offset = Math.max(0, srcFrom - timestamp);
-      const end = Math.min(timestamp + buffer.duration, srcTo);
-      const duration = end - (timestamp + offset);
-      if (duration <= 0) continue;
-      const when = it.start + (timestamp + offset - it.in) / it.speed - from;
-      const node = ctx.createBufferSource();
-      node.buffer = buffer;
-      node.playbackRate.value = it.speed;
-      node.connect(gain);
-      node.start(Math.max(0, when), offset, duration);
-    }
-  }
-  return ctx.startRendering();
 }
 
 /**
@@ -320,6 +270,12 @@ export async function exportComposition(
     await closeAll();
     await output.cancel().catch(() => {});
     throw err;
+  } finally {
+    // El lienzo de salida (hasta 1920×1080) se libera ya: Safari tarda en soltar la memoria de
+    // los lienzos que quedan sin uso, y en el iPhone se acumula exportación tras exportación.
+    overlayFrames.clear();
+    renderer.dispose();
+    canvas.width = canvas.height = 0;
   }
 
   const buffer = (output.target as BufferTarget).buffer;

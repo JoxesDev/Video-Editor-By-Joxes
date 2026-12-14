@@ -2,7 +2,7 @@
 // Galería de transiciones (estilo CapCut): panel lateral sin oscurecer el video, con miniaturas
 // hechas con los dos clips. La elegida se mueve en su tarjeta (y en escritorio, la que está bajo
 // el mouse); al tocar una, se aplica y se reproduce sobre el video.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Ban, Check, CopyCheck, Play } from 'lucide-react';
 import {
@@ -297,15 +297,16 @@ function LivePreview({ a, b, type }: { a: Img; b: Img; type: TransitionType }) {
 export function TransitionLibrary() {
   const selectedClipId = useProjectStore((s) => s.selectedClipId);
   const clips = useProjectStore((s) => s.clips);
-  const currentTime = usePlaybackStore((s) => s.currentTime);
-  const placed = layoutClips(clips);
-  let target = placed.findIndex((c) => c.id === selectedClipId);
-  if (target < 1 && placed.length > 1) {
-    // La unión más cercana al cursor.
-    target = 1;
+  const placed = useMemo(() => layoutClips(clips), [clips]);
+  const selected = placed.findIndex((c) => c.id === selectedClipId);
+  // La unión más cercana al cursor (se elige con un selector: solo se redibuja si cambia).
+  const nearest = usePlaybackStore((s) => {
+    let best = 1;
     for (let i = 2; i < placed.length; i++)
-      if (Math.abs(placed[i].start - currentTime) < Math.abs(placed[target].start - currentTime)) target = i;
-  }
+      if (Math.abs(placed[i].start - s.currentTime) < Math.abs(placed[best].start - s.currentTime)) best = i;
+    return best;
+  });
+  const target = selected < 1 && placed.length > 1 ? nearest : selected;
   const clip = target > 0 ? placed[target] : null;
 
   return (

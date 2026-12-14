@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useCallback } from 'react';
-import { createProxy, needsProxy, UnsupportedMediaError } from '@/engine';
+import { loadProxyMaker, needsProxy, UnsupportedMediaError } from '@/engine';
 import { toast } from '@/shared/lib/toast';
 import { loadAudio, loadImage, sourcePool, useProjectStore } from '@/features/project';
 import { usePlaybackStore } from '@/features/preview';
@@ -30,6 +30,7 @@ function queueProxy(id: string, file: File): void {
     if (!media?.info) return;
     let shown = 0;
     try {
+      const createProxy = await loadProxyMaker();
       const blob = await createProxy(file, media.info, (p) => {
         // Se actualiza la interfaz cada 2 % para no redibujar de más.
         if (p - shown >= 0.02) {
@@ -37,6 +38,8 @@ function queueProxy(id: string, file: File): void {
           updateMedia(id, { proxy: { status: 'building', progress: p } });
         }
       });
+      // Si el video se quitó del proyecto mientras se creaba la copia, no se abre.
+      if (!useProjectStore.getState().media.some((m) => m.id === id)) return;
       await sourcePool.setProxy(id, blob);
       updateMedia(id, { proxy: { status: 'ready', progress: 1 } });
       usePlaybackStore.getState().player?.refreshSources();

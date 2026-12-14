@@ -49,8 +49,10 @@ export function Timeline({ variant = 'mobile', onAddText, onAddImage, onAddEffec
   const overlays = useProjectStore((s) => s.overlays);
   const selectedOverlayId = useProjectStore((s) => s.selectedOverlayId);
   const player = usePlaybackStore((s) => s.player);
-  const currentTime = usePlaybackStore((s) => s.currentTime);
-  const playing = usePlaybackStore((s) => s.playing);
+  // El tiempo actual NO se lee como estado: cambia 60 veces por segundo al reproducir y
+  // redibujaría toda la línea de tiempo (clips, ondas, capas) en cada cuadro. El cursor y el
+  // desplazamiento se actualizan directo en el DOM (ver más abajo).
+  const playheadRef = useRef<HTMLDivElement>(null);
 
   const [pxPerSecond, setPxPerSecond] = useState(ZOOM.initial);
   const scrollerRef = useRef<HTMLDivElement>(null);
@@ -75,17 +77,24 @@ export function Timeline({ variant = 'mobile', onAddText, onAddImage, onAddEffec
   );
 
   useLayoutEffect(() => {
-    const el = scrollerRef.current;
-    if (!el) return;
-    const x = currentTime * pxPerSecond;
-    if (!desktop) {
-      // Celular: el cursor manda; la pista se desplaza para dejarlo al centro.
-      if (Math.abs(el.scrollLeft - x) > 1) el.scrollLeft = x;
-    } else if (x < el.scrollLeft || x > el.scrollLeft + el.clientWidth - 80) {
-      // Escritorio: la vista sigue al cursor cuando se sale de pantalla.
-      el.scrollLeft = Math.max(0, x - (playing ? 40 : el.clientWidth / 3));
-    }
-  }, [desktop, currentTime, pxPerSecond, duration, playing]);
+    const follow = ({ currentTime, playing }: { currentTime: number; playing: boolean }) => {
+      const el = scrollerRef.current;
+      if (!el) return;
+      const x = currentTime * pxPerSecond;
+      if (playheadRef.current) playheadRef.current.style.left = `${x}px`;
+      if (!desktop) {
+        // Celular: el cursor manda; la pista se desplaza para dejarlo al centro.
+        if (Math.abs(el.scrollLeft - x) > 1) el.scrollLeft = x;
+      } else if (x < el.scrollLeft || x > el.scrollLeft + el.clientWidth - 80) {
+        // Escritorio: la vista sigue al cursor cuando se sale de pantalla.
+        el.scrollLeft = Math.max(0, x - (playing ? 40 : el.clientWidth / 3));
+      }
+    };
+    follow(usePlaybackStore.getState());
+    return usePlaybackStore.subscribe((s, prev) => {
+      if (s.currentTime !== prev.currentTime || s.playing !== prev.playing) follow(s);
+    });
+  }, [desktop, pxPerSecond, duration]);
 
   // Celular: deslizar la pista mueve el tiempo.
   const onScroll = () => {
@@ -307,7 +316,7 @@ export function Timeline({ variant = 'mobile', onAddText, onAddImage, onAddEffec
                 <AudioLanes pxPerSecond={pxPerSecond} drag={gestures.drag} />
 
                 {desktop && (
-                  <div className="timeline__playhead timeline__playhead--moving" style={{ left: currentTime * pxPerSecond }} />
+                  <div ref={playheadRef} className="timeline__playhead timeline__playhead--moving" />
                 )}
               </div>
             </div>
@@ -317,7 +326,7 @@ export function Timeline({ variant = 'mobile', onAddText, onAddImage, onAddEffec
             <>
               {/* Cursor fijo al centro con la píldora del tiempo actual */}
               <div className="timeline__playhead" />
-              <span className="timeline__pill timeline__pill--now">{formatTimecode(currentTime)}</span>
+              <NowPill />
               {duration > 0 && <span className="timeline__pill timeline__pill--total">{formatTimecode(duration)}</span>}
             </>
           )}
@@ -346,4 +355,10 @@ export function Timeline({ variant = 'mobile', onAddText, onAddImage, onAddEffec
       </div>
     </div>
   );
+}
+
+/** Píldora con el tiempo actual: solo ella se vuelve a dibujar mientras avanza el video. */
+function NowPill() {
+  const currentTime = usePlaybackStore((s) => s.currentTime);
+  return <span className="timeline__pill timeline__pill--now">{formatTimecode(currentTime)}</span>;
 }
