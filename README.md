@@ -2,7 +2,7 @@
 
 Editor de video online de código abierto, estilo CapCut. Todo el procesamiento ocurre en el navegador: los videos nunca se suben a un servidor.
 
-**Estado:** beta (v1.0.0-beta.1) — editar (dividir, recortar, mover, duplicar, deshacer), texto e imágenes, filtros de color, velocidad, transiciones, subtítulos automáticos, pista de música, audio con volumen y exportar a MP4. Interfaz estilo editor móvil en el celular y de escritorio en el computador. Ver el [CHANGELOG](CHANGELOG.md).
+**Estado:** beta (v1.1.0-beta.1) — editar (dividir, recortar, mover, duplicar, deshacer), texto avanzado (79 fuentes de Google Fonts, borde, sombra, brillo, fondo, modos de fusión y 56 animaciones, también por letra y por palabra), imágenes y video sobre video, 29 efectos de video estilo CapCut, filtros de color, velocidad, 57 transiciones estilo CapCut (cámara, 3D, formas y efectos), subtítulos automáticos, pista de música, audio con volumen y exportar a MP4. Interfaz estilo editor móvil en el celular y de escritorio en el computador. Ver el [CHANGELOG](CHANGELOG.md).
 
 ## Empezar
 
@@ -44,7 +44,7 @@ src/
 1. [x] Importar un video y reproducirlo en el canvas
 2. [x] Línea de tiempo de una pista: cortar, recortar y mover
 3. [x] Exportar a MP4 (con audio de los clips)
-4. [x] Texto y capas de imagen en filas sobre el video (pendiente: video sobre video)
+4. [x] Texto, capas de imagen y video sobre video en filas sobre el video
 5. [x] Transiciones, filtros y velocidad
 6. [ ] Subtítulos automáticos, quitar fondo, plantillas
 
@@ -96,3 +96,5 @@ Vercel despliega solo. Cada build publica `/version.json` (versión + commit) y 
 ## Licencia
 
 [GPL-3.0-or-later](LICENSE)
+
+Las fuentes de los textos son de Google Fonts, distribuidas con [Fontsource](https://fontsource.org) bajo la SIL Open Font License 1.1 o la Apache License 2.0 (según cada fuente). La licencia de cada una se publica con la app en `fonts/licenses/`.

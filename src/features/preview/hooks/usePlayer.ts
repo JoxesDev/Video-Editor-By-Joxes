@@ -80,6 +80,7 @@ export function useTimelinePlayer(canvasRef: RefObject<HTMLCanvasElement | null>
       offStore();
       offPlayer();
       player.dispose();
+      renderer.dispose();
       usePlaybackStore.setState({ player: null, playing: false });
     };
   }, [canvasRef]);

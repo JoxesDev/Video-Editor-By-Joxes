@@ -2,3 +2,5 @@
 export { Preview } from './components/Preview';
 export { PlaybackControls } from './components/PlaybackControls';
 export { usePlaybackStore } from './store';
+export { playSegment } from './lib/playSegment';
+export { useCanSplitClip, useCanSplitAudio, nowTime } from './hooks/useCanSplit';

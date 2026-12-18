@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { Copy, ImagePlus, Redo2, Scissors, Trash2, Type, Undo2, ZoomIn, ZoomOut } from 'lucide-react';
+import { Copy, ImagePlus, Redo2, Scissors, Sparkles, Trash2, Type, Undo2, ZoomIn, ZoomOut } from 'lucide-react';
 import { IconButton } from '@/shared/ui';
-import { findSplitTarget, layoutClips, useProjectStore } from '@/features/project';
-import { usePlaybackStore } from '@/features/preview';
+import { useProjectStore } from '@/features/project';
+import { useCanSplitClip, nowTime } from '@/features/preview';
 
 interface TimelineToolbarProps {
   pxPerSecond: number;
@@ -10,19 +10,18 @@ interface TimelineToolbarProps {
   onZoom: (pps: number) => void;
   onAddText?: () => void;
   onAddImage?: () => void;
+  onAddEffect?: () => void;
 }
 
 /** Barra de herramientas de la línea de tiempo (escritorio). */
-export function TimelineToolbar({ pxPerSecond, zoomRange, onZoom, onAddText, onAddImage }: TimelineToolbarProps) {
-  const clips = useProjectStore((s) => s.clips);
+export function TimelineToolbar({ pxPerSecond, zoomRange, onZoom, onAddText, onAddImage, onAddEffect }: TimelineToolbarProps) {
   const selectedId = useProjectStore((s) => s.selectedClipId);
   const selectedOverlayId = useProjectStore((s) => s.selectedOverlayId);
   const canUndo = useProjectStore((s) => s.past.length > 0);
   const canRedo = useProjectStore((s) => s.future.length > 0);
   const { splitAt, deleteClip, duplicateClip, deleteOverlay, duplicateOverlay, undo, redo } = useProjectStore.getState();
   const hasSelection = !!selectedId || !!selectedOverlayId;
-  const currentTime = usePlaybackStore((s) => s.currentTime);
-  const canSplit = !!findSplitTarget(layoutClips(clips), selectedId, currentTime);
+  const canSplit = useCanSplitClip(selectedId);
 
   // El zoom se muestra en escala logarítmica para que el control sea parejo.
   const toSlider = (pps: number) => Math.log(pps / zoomRange.min) / Math.log(zoomRange.max / zoomRange.min);
@@ -30,7 +29,7 @@ export function TimelineToolbar({ pxPerSecond, zoomRange, onZoom, onAddText, onA
 
   return (
     <div className="tl-toolbar" role="toolbar" aria-label="Herramientas de edición">
-      <IconButton label="Dividir (Ctrl+B)" icon={<Scissors size={18} />} disabled={!canSplit} onClick={() => splitAt(currentTime)} />
+      <IconButton label="Dividir (Ctrl+B)" icon={<Scissors size={18} />} disabled={!canSplit} onClick={() => splitAt(nowTime())} />
       <IconButton
         label="Duplicar (Ctrl+D)"
         icon={<Copy size={18} />}
@@ -46,6 +45,7 @@ export function TimelineToolbar({ pxPerSecond, zoomRange, onZoom, onAddText, onA
       <span className="tl-toolbar__sep" />
       <IconButton label="Agregar texto (T)" icon={<Type size={18} />} onClick={onAddText} />
       <IconButton label="Agregar imagen" icon={<ImagePlus size={18} />} onClick={onAddImage} />
+      {onAddEffect && <IconButton label="Efectos" icon={<Sparkles size={18} />} onClick={onAddEffect} />}
       <span className="tl-toolbar__sep" />
       <IconButton label="Deshacer (Ctrl+Z)" icon={<Undo2 size={18} />} disabled={!canUndo} onClick={undo} />
       <IconButton label="Rehacer (Ctrl+Shift+Z)" icon={<Redo2 size={18} />} disabled={!canRedo} onClick={redo} />

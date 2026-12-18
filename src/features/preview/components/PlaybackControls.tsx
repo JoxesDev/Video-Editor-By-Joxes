@@ -9,13 +9,12 @@ import { usePlaybackStore } from '../store';
 export function PlaybackControls() {
   const player = usePlaybackStore((s) => s.player);
   const playing = usePlaybackStore((s) => s.playing);
-  const currentTime = usePlaybackStore((s) => s.currentTime);
   const duration = usePlaybackStore((s) => s.duration);
   const isEmpty = useProjectStore((s) => s.clips.length === 0 && s.overlays.length === 0);
 
   return (
     <div className="transport">
-      <span className="transport__time">{formatTimecode(currentTime)}</span>
+      <CurrentTime />
       <div className="transport__buttons">
         <IconButton label="Ir al inicio (Inicio)" icon={<SkipBack size={18} />} disabled={isEmpty} onClick={() => void player?.seek(0)} />
         <IconButton
@@ -36,4 +35,10 @@ export function PlaybackControls() {
       <span className="transport__time transport__time--total">{formatTimecode(duration)}</span>
     </div>
   );
+}
+
+/** Solo el tiempo se vuelve a dibujar en cada cuadro, no los botones. */
+function CurrentTime() {
+  const currentTime = usePlaybackStore((s) => s.currentTime);
+  return <span className="transport__time">{formatTimecode(currentTime)}</span>;
 }

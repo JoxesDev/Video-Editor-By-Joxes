@@ -10,18 +10,34 @@ export const sourcePool = new SourcePool();
  * corto de memoria puede descartar la imagen decodificada, y un <img> el navegador lo vuelve
  * a decodificar solo; un ImageBitmap descartado se dibuja en blanco.
  */
-export const imagePool = new Map<string, HTMLImageElement>();
+export const imagePool = new Map<string, HTMLImageElement | HTMLCanvasElement>();
+/** Lado mayor con el que se guardan las imágenes de las capas (alcanza para exportar a 1080p). */
+const IMAGE_MAX = 2048;
 
 /** Abre una imagen (foto, logo, sticker) y genera su miniatura. */
 export async function loadImage(id: string, file: File): Promise<{ width: number; height: number; thumbnail: string }> {
   const img = new Image();
   img.decoding = 'async';
-  img.src = URL.createObjectURL(file);
+  const url = URL.createObjectURL(file);
+  img.src = url;
   await img.decode();
   // width/height fijos = tamaño original (los usa el motor para el tamaño de la capa)
-  img.width = img.naturalWidth;
-  img.height = img.naturalHeight;
-  imagePool.set(id, img);
+  const { naturalWidth: width, naturalHeight: height } = img;
+  img.width = width;
+  img.height = height;
+  const big = Math.max(width, height);
+  if (big > IMAGE_MAX) {
+    // Una foto del celular (4032×3024) ocupa ~48 MB ya decodificada y se redibuja en cada
+    // cuadro: se guarda una copia reducida (se ve igual hasta 1080p y pesa la cuarta parte).
+    const k = IMAGE_MAX / big;
+    const small = document.createElement('canvas');
+    small.width = Math.max(1, Math.round(img.naturalWidth * k));
+    small.height = Math.max(1, Math.round(img.naturalHeight * k));
+    small.getContext('2d')?.drawImage(img, 0, 0, small.width, small.height);
+    imagePool.set(id, small);
+  } else {
+    imagePool.set(id, img);
+  }
 
   const canvas = document.createElement('canvas');
   canvas.width = 160;
@@ -29,7 +45,11 @@ export async function loadImage(id: string, file: File): Promise<{ width: number
   canvas.getContext('2d')?.drawImage(img, 0, 0, canvas.width, canvas.height);
   const thumbnail = canvas.toDataURL('image/jpeg', 0.75);
   canvas.width = canvas.height = 0;
-  return { width: img.naturalWidth, height: img.naturalHeight, thumbnail };
+  if (big > IMAGE_MAX) {
+    img.src = '';
+    URL.revokeObjectURL(url);
+  }
+  return { width, height, thumbnail };
 }
 
 /** Archivos de audio importados (música, efectos). */

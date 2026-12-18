@@ -1,2 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-export { OverlayForm } from './components/OverlayForm';
+export {
+  OverlayForm,
+  OverlayFunctionList,
+  OverlaySectionPanel,
+  overlayItems,
+  type OverlaySectionId,
+} from './components/OverlayForm';
+export { FontPicker } from './components/FontPicker';

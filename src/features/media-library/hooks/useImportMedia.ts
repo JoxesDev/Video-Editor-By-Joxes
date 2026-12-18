@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useCallback } from 'react';
-import { createProxy, needsProxy, UnsupportedMediaError } from '@/engine';
+import { loadProxyMaker, needsProxy, UnsupportedMediaError } from '@/engine';
 import { toast } from '@/shared/lib/toast';
 import { loadAudio, loadImage, sourcePool, useProjectStore } from '@/features/project';
 import { usePlaybackStore } from '@/features/preview';
@@ -12,6 +12,16 @@ const isAudioFile = (f: File) =>
 // Las copias livianas se crean de a una, en segundo plano: mientras tanto se edita con el original.
 let proxyQueue: Promise<void> = Promise.resolve();
 
+/**
+ * Crea la copia liviana de un video si le hace falta y todavía no tiene (o se está creando).
+ * `forOverlay`: el video se usa como capa, que pide la copia desde menor resolución.
+ */
+export function ensureProxy(id: string, forOverlay = false): void {
+  const media = useProjectStore.getState().media.find((m) => m.id === id);
+  if (!media?.info || media.proxy?.status === 'building' || media.proxy?.status === 'ready') return;
+  if (needsProxy(media.info, forOverlay)) queueProxy(id, media.file);
+}
+
 function queueProxy(id: string, file: File): void {
   const { updateMedia } = useProjectStore.getState();
   updateMedia(id, { proxy: { status: 'building', progress: 0 } });
@@ -20,6 +30,7 @@ function queueProxy(id: string, file: File): void {
     if (!media?.info) return;
     let shown = 0;
     try {
+      const createProxy = await loadProxyMaker();
       const blob = await createProxy(file, media.info, (p) => {
         // Se actualiza la interfaz cada 2 % para no redibujar de más.
         if (p - shown >= 0.02) {
@@ -27,6 +38,8 @@ function queueProxy(id: string, file: File): void {
           updateMedia(id, { proxy: { status: 'building', progress: p } });
         }
       });
+      // Si el video se quitó del proyecto mientras se creaba la copia, no se abre.
+      if (!useProjectStore.getState().media.some((m) => m.id === id)) return;
       await sourcePool.setProxy(id, blob);
       updateMedia(id, { proxy: { status: 'ready', progress: 1 } });
       usePlaybackStore.getState().player?.refreshSources();
@@ -43,17 +56,22 @@ function queueProxy(id: string, file: File): void {
  * - Videos: se abren con el camino rápido (WebCodecs) y se agregan al final de la pista principal.
  *   Si son pesados (más de 720p o de 30 fps), se crea una copia liviana para editar.
  * - Imágenes: se agregan como capa en el instante donde está el cursor.
+ * - Con `asOverlay`, los videos también se agregan como capa (video sobre video) en el cursor.
  */
 export function useImportMedia() {
   const addMedia = useProjectStore((s) => s.addMedia);
   const updateMedia = useProjectStore((s) => s.updateMedia);
   const addClip = useProjectStore((s) => s.addClip);
   const addImageOverlay = useProjectStore((s) => s.addImageOverlay);
+  const addVideoOverlay = useProjectStore((s) => s.addVideoOverlay);
   const addAudioClip = useProjectStore((s) => s.addAudioClip);
 
   return useCallback(
-    /** `asAudio`: usar solo el sonido (música, o el audio de un video). */
-    async (files: File[], { asAudio = false }: { asAudio?: boolean } = {}) => {
+    /**
+     * `asAudio`: usar solo el sonido (música, o el audio de un video).
+     * `asOverlay`: los videos van como capa sobre el video principal.
+     */
+    async (files: File[], { asAudio = false, asOverlay = false }: { asAudio?: boolean; asOverlay?: boolean } = {}) => {
       for (const file of files) {
         if (asAudio || isAudioFile(file)) {
           const id = addMedia(file, 'audio');
@@ -86,8 +104,9 @@ export function useImportMedia() {
           const source = await sourcePool.load(id, file);
           const thumbnail = (await source.thumbnail()) ?? undefined;
           updateMedia(id, { status: 'ready', info: source.info, thumbnail });
-          addClip(id);
-          if (needsProxy(source.info)) queueProxy(id, file);
+          if (asOverlay) addVideoOverlay(id, usePlaybackStore.getState().currentTime);
+          else addClip(id);
+          ensureProxy(id, asOverlay);
         } catch (err) {
           // TODO (paso futuro): convertir a proxy con FFmpeg.wasm en vez de rechazarlo.
           const message =
@@ -96,6 +115,6 @@ export function useImportMedia() {
         }
       }
     },
-    [addMedia, updateMedia, addClip, addImageOverlay, addAudioClip],
+    [addMedia, updateMedia, addClip, addImageOverlay, addVideoOverlay, addAudioClip],
   );
 }

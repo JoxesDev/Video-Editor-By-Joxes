@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useEffect, useState } from 'react';
-import { Settings, Share } from 'lucide-react';
+import { ArrowLeftRight, Film, Settings, Share, Sparkles } from 'lucide-react';
 import { Button, ChannelBadge, DesktopLayout, IconButton, MenuBar, type MenuDef } from '@/shared/ui';
 import { useFilePicker } from '@/shared/hooks/useFilePicker';
 import { toast } from '@/shared/lib/toast';
 import { currentBuild } from '@/shared/lib/version';
-import { findSplitTarget, layoutClips, useProjectStore } from '@/features/project';
-import { PlaybackControls, Preview, usePlaybackStore } from '@/features/preview';
+import { useProjectStore } from '@/features/project';
+import { PlaybackControls, Preview, usePlaybackStore, useCanSplitClip, nowTime } from '@/features/preview';
 import { MediaLibrary, useImportMedia } from '@/features/media-library';
 import { Timeline } from '@/features/timeline';
 import { Inspector } from '@/features/inspector';
+import { EffectLibrary, TransitionLibrary } from '@/features/effects';
 
 interface DesktopEditorProps {
   onOpenExport: () => void;
@@ -22,7 +23,10 @@ export function DesktopEditor({ onOpenExport, onOpenSettings, onOpenSubtitles }:
   const importMedia = useImportMedia();
   const openPicker = useFilePicker(importMedia, 'video/*,image/*');
   const openImagePicker = useFilePicker(importMedia, 'image/*');
+  const openLayerPicker = useFilePicker((files) => void importMedia(files, { asOverlay: true }), 'video/*,image/*');
   const [focusKey, setFocusKey] = useState(0);
+  // Panel izquierdo: medios o efectos (como las pestañas de CapCut).
+  const [leftTab, setLeftTab] = useState<'media' | 'effects' | 'transitions'>('media');
   const selectedOverlayId = useProjectStore((s) => s.selectedOverlayId);
   // Agregar un texto en el cursor y enfocar su edición en el panel de propiedades.
   const addText = () => {
@@ -37,7 +41,7 @@ export function DesktopEditor({ onOpenExport, onOpenSettings, onOpenSubtitles }:
   const selectedId = useProjectStore((s) => s.selectedClipId);
   const canUndo = useProjectStore((s) => s.past.length > 0);
   const canRedo = useProjectStore((s) => s.future.length > 0);
-  const currentTime = usePlaybackStore((s) => s.currentTime);
+  const canSplit = useCanSplitClip(selectedId);
   const project = useProjectStore.getState();
   const hasOverlays = useProjectStore((s) => s.overlays.length > 0);
   const isEmpty = clips.length === 0 && !hasOverlays;
@@ -85,8 +89,8 @@ export function DesktopEditor({ onOpenExport, onOpenSettings, onOpenSubtitles }:
         {
           label: 'Dividir en el cursor',
           shortcut: 'Ctrl+B',
-          onSelect: () => project.splitAt(currentTime),
-          disabled: !findSplitTarget(layoutClips(clips), selectedId, currentTime),
+          onSelect: () => project.splitAt(nowTime()),
+          disabled: !canSplit,
           separatorBefore: true,
         },
         {
@@ -119,6 +123,8 @@ export function DesktopEditor({ onOpenExport, onOpenSettings, onOpenSubtitles }:
       items: [
         { label: 'Texto', shortcut: 'T', onSelect: addText },
         { label: 'Imagen o sticker…', onSelect: openImagePicker },
+        { label: 'Video como capa…', onSelect: openLayerPicker },
+        { label: 'Efecto…', onSelect: () => setLeftTab('effects') },
         { label: 'Subtítulos automáticos…', onSelect: onOpenSubtitles },
         { label: 'Video…', onSelect: openPicker, separatorBefore: true },
       ],
@@ -142,8 +148,33 @@ export function DesktopEditor({ onOpenExport, onOpenSettings, onOpenSubtitles }:
       }
       left={
         <div className="desk-panel">
-          <h2 className="panel-title">Medios</h2>
-          <MediaLibrary />
+          <div className="desk-tabs" role="tablist" aria-label="Biblioteca">
+            <button
+              role="tab"
+              aria-selected={leftTab === 'media'}
+              className={`desk-tabs__tab ${leftTab === 'media' ? 'is-active' : ''}`}
+              onClick={() => setLeftTab('media')}
+            >
+              <Film size={16} /> Medios
+            </button>
+            <button
+              role="tab"
+              aria-selected={leftTab === 'effects'}
+              className={`desk-tabs__tab ${leftTab === 'effects' ? 'is-active' : ''}`}
+              onClick={() => setLeftTab('effects')}
+            >
+              <Sparkles size={16} /> Efectos
+            </button>
+            <button
+              role="tab"
+              aria-selected={leftTab === 'transitions'}
+              className={`desk-tabs__tab ${leftTab === 'transitions' ? 'is-active' : ''}`}
+              onClick={() => setLeftTab('transitions')}
+            >
+              <ArrowLeftRight size={16} /> Transiciones
+            </button>
+          </div>
+          {leftTab === 'media' ? <MediaLibrary /> : leftTab === 'effects' ? <EffectLibrary /> : <TransitionLibrary />}
         </div>
       }
       center={
@@ -153,7 +184,9 @@ export function DesktopEditor({ onOpenExport, onOpenSettings, onOpenSubtitles }:
         </div>
       }
       right={<Inspector focusKey={focusKey} />}
-      timeline={<Timeline variant="desktop" onAddText={addText} onAddImage={openImagePicker} />}
+      timeline={
+        <Timeline variant="desktop" onAddText={addText} onAddImage={openImagePicker} onAddEffect={() => setLeftTab('effects')} />
+      }
     />
   );
 }

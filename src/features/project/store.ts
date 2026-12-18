@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { create } from 'zustand';
-import type { AudioInfo, VideoInfo } from '@/engine';
+import type { AudioInfo, EffectId, VideoInfo } from '@/engine';
 import { createId } from '@/shared/lib/time';
 import {
   MAX_VOLUME,
@@ -12,7 +12,7 @@ import {
   trimClip,
   type Clip,
 } from './timeline';
-import { MIN_OVERLAY, newImageOverlay, newTextOverlay, type Overlay } from './overlays';
+import { MIN_OVERLAY, newEffectOverlay, newImageOverlay, newTextOverlay, newVideoOverlay, type Overlay } from './overlays';
 import { MIN_AUDIO, audioDuration, type AudioClip } from './audio';
 
 export interface MediaItem {
@@ -77,6 +77,10 @@ interface ProjectState {
   /** Reemplaza los subtítulos automáticos por estos (un solo paso de deshacer). */
   setSubtitles: (subtitles: Overlay[]) => void;
   addImageOverlay: (mediaId: string, start: number) => string | null;
+  /** Video como capa sobre el video principal (picture-in-picture). */
+  addVideoOverlay: (mediaId: string, start: number) => string | null;
+  /** Agrega un efecto de video en `start` y lo selecciona. Devuelve su id. */
+  addEffectOverlay: (effect: EffectId, start: number) => string;
   selectOverlay: (id: string | null) => void;
   /** Cambio en vivo (arrastrar, escribir): sin historial; llamar antes a beginEdit. */
   updateOverlayLive: (id: string, patch: Partial<Overlay>) => void;
@@ -235,6 +239,20 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       return overlay.id;
     },
 
+    addVideoOverlay: (mediaId, start) => {
+      const media = get().media.find((m) => m.id === mediaId);
+      if (media?.kind !== 'video' || media.status !== 'ready' || !media.info) return null;
+      const overlay = newVideoOverlay(createId(), mediaId, Math.max(0, start), media.info);
+      commit({ overlays: [...get().overlays, overlay] }, only('overlay', overlay.id));
+      return overlay.id;
+    },
+
+    addEffectOverlay: (effect, start) => {
+      const overlay = newEffectOverlay(createId(), effect, Math.max(0, start));
+      commit({ overlays: [...get().overlays, overlay] }, only('overlay', overlay.id));
+      return overlay.id;
+    },
+
     selectOverlay: (id) => set(only('overlay', id)),
 
     updateOverlayLive: (id, patch) => set({ overlays: mapOverlay(id, (o) => ({ ...o, ...patch }) as Overlay) }),
@@ -261,8 +279,25 @@ export const useProjectStore = create<ProjectState>((set, get) => {
     trimOverlayLive: (id, range) =>
       set({
         overlays: mapOverlay(id, (o) => {
-          const start = Math.max(0, range.start);
-          return { ...o, start, duration: Math.max(MIN_OVERLAY, range.duration - (start - range.start)) };
+          let start = Math.max(0, range.start);
+          let duration = Math.max(MIN_OVERLAY, range.duration - (start - range.start));
+          if (o.kind !== 'video') return { ...o, start, duration };
+          // Video: el borde izquierdo también corre el inicio dentro del archivo, y no se
+          // puede alargar más allá del principio o del final del archivo.
+          const fileDuration = get().media.find((m) => m.id === o.videoId)?.info?.duration ?? Infinity;
+          const end = start + duration;
+          let inPoint = o.in + (start - o.start);
+          if (inPoint < 0) {
+            start -= inPoint;
+            inPoint = 0;
+          }
+          const maxIn = Math.max(0, fileDuration - MIN_OVERLAY);
+          if (inPoint > maxIn) {
+            start -= inPoint - maxIn;
+            inPoint = maxIn;
+          }
+          duration = Math.max(MIN_OVERLAY, Math.min(end - start, fileDuration - inPoint));
+          return { ...o, start, in: inPoint, duration };
         }),
       }),
 

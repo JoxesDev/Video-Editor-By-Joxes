@@ -89,15 +89,19 @@ export const useSubtitlesStore = create<SubtitlesState>((set, get) => ({
       );
 
       const captions = toCaptions(segments);
-      const subs: TextOverlay[] = captions.map((c) => ({
-        ...newTextOverlay(createId(), c.start),
-        duration: c.end - c.start,
-        text: c.text,
-        y: 0.86,
-        scale: 0.7,
-        outline: true,
-        subtitle: true,
-      }));
+      const subs: TextOverlay[] = captions.map((c) => {
+        const base = newTextOverlay(createId(), c.start);
+        return {
+          ...base,
+          duration: c.end - c.start,
+          text: c.text,
+          y: 0.86,
+          scale: 0.7,
+          stroke: { ...base.stroke, enabled: true },
+          shadow: { ...base.shadow, enabled: false },
+          subtitle: true,
+        };
+      });
       useProjectStore.getState().setSubtitles(subs);
       set({ status: 'done', count: subs.length, progress: 1 });
     } catch (err) {

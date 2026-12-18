@@ -10,6 +10,186 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
+## [1.1.0-beta.1] - 2026-12-18
+
+Segunda beta. Reúne todo lo hecho en las versiones alpha 1.1.0-alpha.0 a 1.1.0-alpha.16:
+
+- **Texto avanzado:** 79 fuentes libres de Google Fonts con ventana de vista previa y buscador; negrita y cursiva; borde, sombra, brillo y fondo; 16 modos de fusión (también para imágenes).
+- **Animaciones estilo CapCut:** 37 de entrada y salida y 19 generales en bucle, también letra por letra y palabra por palabra, con una galería donde cada animación se mueve en su tarjeta.
+- **Video sobre video:** capas de video que se mueven, escalan y recortan, con volumen propio, opacidad, modo de combinación, animaciones y filtros; usan una copia liviana para la vista previa.
+- **Efectos de video:** 29 efectos estilo CapCut (Sacudida, Glitch, VHS, Nieve, Neón, Caleidoscopio…) como capas con inicio y duración. En el celular desde «Capa» → «Efectos»; en el computador desde la pestaña «Efectos».
+- **Filtros:** 46 filtros con miniaturas por categorías, intensidad y 12 ajustes personalizados (tinte, matiz, luces, sombras, viñeta, nitidez, grano…). También en las capas de imagen y video.
+- **Transiciones estilo CapCut:** 57 (antes 5) en Populares, Básicas, Cámara, 3D, Formas y Efectos. Las de movimiento aceleran por la mitad con desenfoque de movimiento para que el corte no se note. Las que solo cambian de dirección (Empujar, Latigazo, Barrido, Persianas, Círculo) son una tarjeta con selector de dirección, que también se cambia desde el ajuste del clip. Galería animada con los dos clips, «Aplicar a todos», y tocar el «+» entre clips la abre directo.
+- **Interfaz:** textos, imágenes y clips muestran arriba sus acciones y debajo una lista de funciones con su valor; los paneles de ajustes ya no oscurecen el video. Nuevo Ajustes → «Novedades de esta versión».
+- **Rendimiento y memoria:** la línea de tiempo y los paneles ya no se redibujan 60 veces por segundo al reproducir; el editor abre más rápido; filtros, efectos y transiciones comparten pocos contextos WebGL; las fotos grandes y los lienzos usan mucha menos memoria en iPhone.
+- **Correcciones:** las animaciones y los efectos se reproducen bien con sonido en iPhone, y un error del decodificador ya no rompe la reproducción.
+
+Pendiente para próximas versiones: guardar el proyecto, quitar el fondo y plantillas.
+
+## [1.1.0-alpha.16] - 2026-12-18
+
+### Cambiado
+- Las transiciones que solo cambian de dirección ahora son una sola tarjeta en la galería, con un selector de dirección: Empujar y Latigazo (← → ↑ ↓), Barrido (→ ← ↑ ↓), Persianas (verticales u horizontales) y Círculo (abrir o cerrar). La galería pasa de 55 a 46 tarjetas.
+- La dirección también se cambia desde el ajuste de la transición del clip, sin abrir la galería.
+
+### Agregado
+- Latigazo → y Latigazo ↓.
+
+## [1.1.0-alpha.15] - 2026-12-18
+
+### Cambiado
+- Transiciones rehechas para que se sientan como en CapCut: las de movimiento arrancan lento, pasan muy rápido por la mitad y frenan, con desenfoque de movimiento según la velocidad, así el corte entre los clips no se nota. Empujar, Latigazo, Acercar, Alejar, Girar y Sacudida ahora tienen ese movimiento de cámara; Destello sobreexpone y pasa por blanco; Luz cálida es una fuga de luz naranja; Glitch salta en bloques con colores separados; Cubo y Voltear son 3D con perspectiva y sombra; las formas (Círculo, Diamante, Corazón, Barridos, Tinta, Disolver…) tienen un borde de luz.
+- Nuevas categorías en la galería: Populares, Básicas, Cámara, 3D, Formas y Efectos.
+
+### Agregado
+- 12 transiciones nuevas (55 en total): Sueño, Latigazo ↑, Giro y zoom, Estirar, Rebote, Puerta, Pasar página, Mosaico, TV apagada, Tiras, Tinta, Barrido de luz y Viento.
+
+## [1.1.0-alpha.14] - 2026-12-14
+
+### Rendimiento
+- Mientras se reproduce, la línea de tiempo ya no se vuelve a dibujar entera en cada cuadro: solo se mueven el cursor y el tiempo. Lo mismo en la barra de herramientas, el panel de propiedades, los menús del computador y el panel del clip en el celular (antes se redibujaban unas 60 veces por segundo).
+- El editor abre más rápido: la parte que exporta y crea las copias livianas se descarga aparte, unos segundos después de abrir (el archivo principal pesa ~130 kB menos).
+- Los filtros usan siempre los mismos dos contextos WebGL: antes cada exportación creaba uno nuevo, y Safari, al llegar a su límite, apagaba los más viejos (los filtros dejaban de verse).
+- Las galerías de efectos y transiciones animan sus miniaturas con su propio contexto WebGL chico: ya no obligan al del video a cambiar de tamaño en cada cuadro mientras se reproduce un tramo.
+- Las texturas WebGL de filtros, efectos y transiciones reutilizan su memoria en cada cuadro en vez de reservarla de nuevo.
+- Memoria (iPhone): las fotos grandes de las capas se guardan reducidas a 2048 px (una foto de 12 MP pasaba de ~48 MB a ~12 MB); al terminar de exportar se liberan al momento los lienzos de 1080p; un video que ya tiene su copia liviana suelta los lienzos del original (~7 MB por video); y el audio deja de acumular nodos cada vez que se reproduce y se pausa.
+
+### Corregido
+- Tocar un efecto en la galería del celular podía reproducir su tramo sin sonido en iPhone, y tocar varios seguidos podía pausar el video en el lugar equivocado.
+- Si el decodificador fallaba al leer un cuadro (archivo dañado o falta de memoria), quedaba un error sin atender; ahora el clip se queda en su último cuadro.
+- Una copia liviana que terminaba de crearse después de quitar el video ya no queda abierta en memoria.
+- Si se publica una versión nueva con el editor abierto, exportar muestra «recarga la página» en vez de fallar sin explicación.
+
+## [1.1.0-alpha.13] - 2026-12-14
+
+### Agregado
+- Animaciones estilo CapCut: 37 de entrada/salida (antes 11) y 19 generales en bucle (antes 6), en categorías Básicas, Movimiento, Divertidas y Letras. Nuevas: Elástico, Remolino, Voltear, Estirar, Aplastar, Columpio, Parpadeo, Sacudir, Rodar, Saltar, Corazón, Gelatina, Rebotar, Respirar, Glitch y Péndulo.
+- Animaciones por letra y por palabra (solo textos): Letra por letra, Letras suben, caen (con rebote), rebote, zoom, giran, voltean, deslizan, al azar, ola y brillan; Palabra por palabra, Palabras suben, rebote y deslizan. Y en bucle: Ola, Saltitos, Arcoíris, Letras gelatina, Luces, Nervioso y Letras péndulo.
+- Galería de animaciones (panel lateral, sin oscurecer el video): cada animación se mueve en su tarjeta; al tocar una se aplica y se reproduce sobre el video. Pestañas Entrada/General/Salida y duración en el mismo panel. En la lista del texto, «Animación» muestra las tres filas con lo elegido.
+- Transiciones estilo CapCut: 42 (antes 5) en Básicas, Movimiento, Formas y Efectos: Destello, Desenfoque, Disolver, Luz cálida, Por brillo, Empujar en 4 direcciones, Latigazo, Acercar, Alejar, Girar, Remolino, Cubo, Voltear, Sacudida, Barridos, Diagonal, Círculo, Cerrar círculo, Diamante, Corazón, Persianas, Cortina, Abrir, Reloj, Cuadros, Glitch, RGB, Pixelar, Ondas, Zoom radial, Caleidoscopio y Película.
+- Galería de transiciones con miniaturas hechas con los dos clips; la elegida (y en computador, la que está bajo el mouse) se mueve en su tarjeta. Al tocar una se aplica y se reproduce sobre el video. Nuevo «Aplicar a todos» para poner la misma transición entre todos los clips.
+- Tocar el «+» entre dos clips sin transición abre directo la galería (también en computador, donde antes solo seleccionaba el clip).
+- Computador: pestaña «Transiciones» en el panel izquierdo; un clic pone la transición en la unión del clip elegido (o la más cercana al cursor).
+
+### Rendimiento
+- Las transiciones nuevas usan el mismo contexto WebGL de los efectos y cada una se prepara solo la primera vez que se usa. Sin WebGL se ven como fundido.
+- En la galería de animaciones solo se mueven las tarjetas que están a la vista, a 30 cuadros por segundo, y las medidas de cada letra se guardan para no recalcularlas en cada cuadro.
+
+## [1.1.0-alpha.12] - 2026-12-14
+
+### Agregado
+- Efectos de video estilo CapCut: 29 efectos en 6 categorías (Básicos, Movimiento, Luces, Retro, Distorsión y Divididos), entre ellos Sacudida, Latido, Glitch, VHS, Película antigua, Destellos, Nieve, Luces bokeh, Neón, Flash, Desenfoque, Ojo de pez y Caleidoscopio. Cada efecto es una capa con inicio y duración (3 s al agregarlo) que se aplica a todo lo que se ve debajo: el video, los textos y las imágenes. Se ven en la vista previa y al exportar.
+- Celular: «Capa» en el menú circular ahora ofrece «Imagen o video» y «Efectos». La ventana de efectos (panel lateral, sin oscurecer el video) muestra cada efecto con su miniatura; al tocarlo se agrega en el cursor y se reproduce su tramo para verlo en vivo, y tocar otro lo cambia.
+- Computador: el panel izquierdo tiene las pestañas «Medios» y «Efectos». En la biblioteca de efectos, la miniatura se anima al pasar el mouse; un clic agrega el efecto en el cursor y también se puede arrastrar a la línea de tiempo. Además en Insertar → Efecto… y en el botón ✨ de la barra de la línea de tiempo.
+- Un efecto seleccionado muestra su lista de funciones: Efecto (cambiarlo), Fuerza/Cantidad/Partes según el efecto, y Velocidad de su animación. Los efectos van en su propia fila, arriba de las demás capas.
+
+### Rendimiento
+- Todos los efectos comparten un solo contexto WebGL y cada uno se prepara solo la primera vez que se usa, para cuidar la memoria del iPhone.
+
+## [1.1.0-alpha.11] - 2026-12-14
+
+### Agregado
+- Filtros en las capas de imagen y de video: nueva fila «Filtros» en su lista, con la misma ventana de filtros, intensidad y ajustes personalizados que los clips. Se ven en la vista previa y al exportar, y las imágenes PNG conservan su transparencia.
+
+### Rendimiento
+- El filtro de una capa se aplica sobre una copia chica (máx. 960 px) que se reutiliza, para cuidar la memoria del iPhone.
+
+## [1.1.0-alpha.10] - 2026-12-14
+
+### Cambiado
+- Los ajustes de textos y clips (filtros, fuentes, colores, animaciones…) ya no oscurecen el video: el panel lateral es más angosto y sin capa oscura, para ver el efecto en vivo mientras se ajusta.
+- Las ventanas de fuentes y de filtros ahora se abren como panel lateral (en vez de una ventana al centro), también sin oscurecer el video.
+
+## [1.1.0-alpha.9] - 2026-12-14
+
+### Agregado
+- Más ajustes personalizados en Filtros: Tinte (verde ↔ magenta), Matiz, Luces, Sombras, Desvanecer, Viñeta, Nitidez y Grano, además de Brillo, Contraste, Saturación, Temperatura e Intensidad.
+
+### Cambiado
+- Dentro de Filtros, los ajustes personalizados están en lista: cada fila muestra su valor (en celeste si cambió) y al tocarla se abre su deslizador grande, con «Restablecer».
+
+## [1.1.0-alpha.8] - 2026-12-14
+
+### Agregado
+- Ventana de filtros: en el ajuste Filtros, un botón abre una ventana con todos los filtros, cada uno con una miniatura sobre la imagen del clip, ordenados por categorías (Natural, Cálidos, Fríos, Cine, Retro, B/N y Creativos).
+- 46 filtros (antes 8), entre ellos Cine, Taquillero, Atardecer, Hielo, Noir, Polaroid, Lomo, Cyberpunk, Neón y Bicolor. Los filtros nuevos usan virado de sombras y luces, tinte y giro de tono, siempre con WebGL.
+- Intensidad del filtro elegido (0–100 %).
+
+### Cambiado
+- Debajo del botón de filtros quedan los ajustes personalizados (brillo, contraste, saturación y temperatura).
+- El filtro «Suave» de antes ahora se llama «Desvanecido»; «Suave» es un filtro nuevo más leve.
+
+## [1.1.0-alpha.7] - 2026-12-14
+
+### Cambiado
+- Clips de video con la misma interfaz que los textos: al seleccionar un clip, el panel muestra arriba Dividir, Duplicar y Eliminar, y debajo la lista de funciones (Volumen, Velocidad, Filtros y Transición) con su valor actual. Cada una abre su ajuste en la hoja lateral. En escritorio, el inspector muestra la misma lista.
+- El botón de transición de la línea de tiempo abre directamente el ajuste de la transición.
+
+### Agregado
+- Ajustes → «Novedades de esta versión»: muestra los cambios de la versión instalada.
+
+## [1.1.0-alpha.6] - 2026-12-14
+
+### Rendimiento
+- Los videos de las capas también se optimizan: se crea su copia liviana (540p, máx. 30 fps) desde más arriba de 540p (antes solo desde más de 720p), porque se decodifican al mismo tiempo que el video principal. También al agregar como capa un video que ya estaba en la biblioteca.
+- La barra de la capa en la línea de tiempo muestra «optimizando N %» mientras se crea la copia, y al terminar la vista previa pasa a usarla sola.
+
+## [1.1.0-alpha.5] - 2026-12-13
+
+### Agregado
+- Capas de video (video sobre video): un video encima del video principal, que se puede mover, agrandar o achicar, con opacidad, modo de combinación y animaciones como las imágenes. Se ve en la vista previa, al reproducir y al exportar.
+- Se agregan desde «Capa» en el menú circular del celular (ahora acepta imágenes y videos), con el botón «Capa» junto a cada video de la biblioteca, o en escritorio desde Insertar → Video como capa.
+- Recortar la capa de video desde sus bordes en la línea de tiempo: el borde izquierdo también corre el inicio dentro del video, y no se puede alargar más que el archivo.
+- Volumen propio de la capa de video (0–200 % y silenciar): su sonido se mezcla con el del video principal y la música, también al exportar.
+
+### Rendimiento
+- La capa usa la copia liviana del video en la vista previa (la exportación usa el original), y en pausa guarda solo una copia chica de su cuadro para cuidar la memoria del iPhone.
+
+## [1.1.0-alpha.4] - 2026-12-13
+
+### Cambiado
+- Celular, estilo KineMaster: al seleccionar un texto, el panel de herramientas muestra arriba Editar, Duplicar y Eliminar, y debajo la lista de funciones (Fuente, Estilo, Color, Tamaño, Opacidad, Combinación, Borde, Sombra, Brillo, Fondo, Animación). Cada función abre solo su ajuste en la hoja lateral.
+- «Editar» ahora solo cambia lo que dice el texto. Las imágenes muestran la misma lista con sus funciones.
+
+## [1.1.0-alpha.3] - 2026-12-13
+
+### Agregado
+- Ventana para elegir la fuente: muestra tu texto escrito con cada fuente, con buscador y categorías (Todas, Modernas, Títulos, Elegantes, A mano, Divertidas, Retro y Del sistema). Cada fuente se descarga cuando aparece en pantalla.
+- 53 fuentes libres más (79 en total, además de las del sistema), entre ellas Inter, Lato, Raleway, Teko, Cinzel, Lora, Kaushan Script, Amatic SC, Titan One, Orbitron, VT323 y Monoton.
+
+### Cambiado
+- Negrita, cursiva y alineación pasan a su propia fila «Estilo» en la lista.
+- Botones, colores y filas del panel de texto más grandes y separados para tocarlos mejor en el celular.
+- Al abrir un ajuste el panel vuelve arriba.
+
+## [1.1.0-alpha.2] - 2026-12-13
+
+### Corregido
+- iPhone: al elegir una animación o tocar «Ver animación» no se reproducía. Ahora la reproducción arranca dentro del mismo toque y se detiene según el tiempo del video, no con un temporizador.
+
+## [1.1.0-alpha.1] - 2026-12-13
+
+### Agregado
+- Edición avanzada de texto: al editar un texto, cada función aparece en una lista con su valor actual y se abre al tocarla (en el celular y en el inspector de escritorio).
+- 26 fuentes libres de Google Fonts (licencias OFL y Apache, vía Fontsource) en cinco categorías: modernas, títulos, elegantes, a mano y divertidas. Se sirven desde la app y solo se descargan al usarlas.
+- Negrita y cursiva.
+- Borde con color y grosor; sombra con color, opacidad, distancia, ángulo y difuminado; brillo (resplandor) con color, tamaño e intensidad; fondo con color, opacidad, redondeo y margen.
+- Combinación: 16 modos de fusión con el video (multiplicar, trama, superponer, diferencia…), también para imágenes.
+- Animaciones de entrada, general (en bucle) y salida, con su duración, para textos e imágenes. Al elegir una se reproduce para verla; también salen al exportar.
+
+### Cambiado
+- Los subtítulos automáticos usan el borde nuevo; los textos nuevos traen una sombra suave que se puede ajustar o quitar.
+
+## [1.1.0-alpha.0] - 2026-12-12
+
+### Cambiado
+- El canal Alpha sigue desde la 1.0.0-beta.1: aquí llegarán primero guardar el proyecto, quitar el fondo y las plantillas.
+
+## [1.0.0-alpha.2] - 2026-12-12
+
+### Cambiado
+- Canal Alpha en joxes-editor.vercel.app/alpha (se instala como "Editor α").
+
 ## [1.0.0-beta.1] - 2026-12-12
 
 Primera beta. Reúne todo lo hecho en las versiones alpha 0.1–0.12:

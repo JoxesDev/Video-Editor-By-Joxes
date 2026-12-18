@@ -1,8 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import type { VideoSample } from 'mediabunny';
-import { drawOverlay, type CompositionOverlay, type ImageResolver } from './overlays';
-import { FilterPass, isNeutralFilter, type FilterSettings } from './filters';
+import {
+  drawOverlay,
+  isAnimated,
+  type CompositionOverlay,
+  type ImageResolver,
+  type VideoFrameResolver,
+} from './overlays';
+import { onFontLoaded } from './fonts';
+import { sharedFilterPass, isNeutralFilter, type FilterSettings } from './filters';
 import { ease, type TransitionType } from './transitions';
+import { paintTransition } from './transitionPaint';
 
 type Drawable = HTMLCanvasElement | OffscreenCanvas;
 
@@ -38,10 +46,15 @@ export class Renderer2D {
   private readonly base: HTMLCanvasElement;
   private readonly baseCtx: CanvasRenderingContext2D;
   private overlays: CompositionOverlay[] = [];
+  /** Instante de la línea de tiempo de las capas (para sus animaciones). */
+  private time = 0;
+  private animated = false;
   /** El lienzo visible se está dibujando directo (reproducción): la base no está al día. */
   private live = false;
-  private filterPass: FilterPass | null = null;
   private readonly scratches: (HTMLCanvasElement | undefined)[] = [];
+  /** Cuadro actual de cada capa de video (lo entrega el reproductor o la exportación). */
+  private videoFrames?: VideoFrameResolver;
+  private offFont?: () => void;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -59,7 +72,16 @@ export class Renderer2D {
       const baseCtx = this.base.getContext('2d');
       if (!baseCtx) throw new Error('Canvas 2D no disponible.');
       this.baseCtx = baseCtx;
+      // Al terminar de descargar una fuente, el texto se vuelve a dibujar con ella.
+      this.offFont = onFontLoaded(() => {
+        if (!this.live && this.overlays.some((o) => o.kind === 'text')) this.present();
+      });
     }
+  }
+
+  /** De dónde sacar el cuadro actual de las capas de video. */
+  setVideoFrames(resolver: VideoFrameResolver): void {
+    this.videoFrames = resolver;
   }
 
   get width(): number {
@@ -97,10 +119,15 @@ export class Renderer2D {
       this.render(scene);
       return;
     }
+    if (this.animated) {
+      // Con capas animadas se pasa por la base: así se pueden redibujar entre cuadros de video.
+      this.render(scene);
+      return;
+    }
     const { width: W, height: H } = this.canvas;
     this.live = true;
     this.paint(this.ctx, scene);
-    for (const o of this.overlays) drawOverlay(this.ctx, o, W, H, this.getImage);
+    for (const o of this.overlays) drawOverlay(this.ctx, o, W, H, this.getImage, this.time, this.videoFrames);
   }
 
   /** Dibuja la escena en la base y presenta (vista previa en pausa y exportación). */
@@ -120,56 +147,18 @@ export class Renderer2D {
       return;
     }
     const p = ease(scene.progress ?? 0);
-    switch (transition) {
-      case 'black': {
-        // Primera mitad: el clip A se oscurece; segunda: el B aparece desde negro.
-        this.drawLayer(ctx, p < 0.5 ? a : b);
-        ctx.fillStyle = `rgba(0,0,0,${p < 0.5 ? p * 2 : (1 - p) * 2})`;
-        ctx.fillRect(0, 0, W, H);
-        break;
-      }
-      case 'slide': {
-        // El clip B empuja al A hacia la izquierda.
-        const sa = this.scratch(0);
-        const sb = this.scratch(1);
-        this.drawLayer(sa.getContext('2d')!, a);
-        this.drawLayer(sb.getContext('2d')!, b);
-        ctx.fillStyle = '#000';
-        ctx.fillRect(0, 0, W, H);
-        ctx.drawImage(sa, -p * W, 0);
-        ctx.drawImage(sb, (1 - p) * W, 0);
-        break;
-      }
-      case 'wipe': {
-        // El clip B se descubre de izquierda a derecha.
-        this.drawLayer(ctx, a);
-        const sb = this.scratch(1);
-        this.drawLayer(sb.getContext('2d')!, b);
-        const w = Math.round(p * W);
-        if (w > 0) ctx.drawImage(sb, 0, 0, w, H, 0, 0, w, H);
-        break;
-      }
-      case 'zoom': {
-        // El clip A se acerca y desaparece sobre el B.
-        this.drawLayer(ctx, b);
-        const sa = this.scratch(0);
-        this.drawLayer(sa.getContext('2d')!, a);
-        const s = 1 + 0.35 * p;
-        ctx.globalAlpha = 1 - p;
-        ctx.drawImage(sa, (W - W * s) / 2, (H - H * s) / 2, W * s, H * s);
-        ctx.globalAlpha = 1;
-        break;
-      }
-      default: {
-        // Fundido cruzado
-        this.drawLayer(ctx, a);
-        const sb = this.scratch(1);
-        this.drawLayer(sb.getContext('2d')!, b);
-        ctx.globalAlpha = p;
-        ctx.drawImage(sb, 0, 0);
-        ctx.globalAlpha = 1;
-      }
+    if (transition === 'black') {
+      // Solo hace falta uno de los dos cuadros: se dibuja directo, sin lienzos auxiliares.
+      this.drawLayer(ctx, p < 0.5 ? a : b);
+      ctx.fillStyle = `rgba(0,0,0,${p < 0.5 ? p * 2 : (1 - p) * 2})`;
+      ctx.fillRect(0, 0, W, H);
+      return;
     }
+    const sa = this.scratch(0);
+    const sb = this.scratch(1);
+    this.drawLayer(sa.getContext('2d')!, a);
+    this.drawLayer(sb.getContext('2d')!, b);
+    paintTransition(ctx as CanvasRenderingContext2D, sa, sb, transition, scene.progress ?? 0);
   }
 
   /** Fondo negro + cuadro ajustado (letterbox) + filtro del clip. */
@@ -187,6 +176,7 @@ export class Renderer2D {
     } else {
       fw = f.width;
       fh = f.height;
+      if (!fw || !fh) return; // lienzo ya liberado: queda en negro
     }
     const scale = Math.min(W / fw, H / fh);
     const w = fw * scale;
@@ -195,8 +185,7 @@ export class Renderer2D {
     const y = (H - h) / 2;
     if (!isSample(f)) ctx.drawImage(f, x, y, w, h);
     if (layer.filter && !isNeutralFilter(layer.filter)) {
-      this.filterPass ??= new FilterPass();
-      this.filterPass.apply(ctx, layer.filter, x, y, w, h);
+      sharedFilterPass('clip').apply(ctx, layer.filter, x, y, w, h);
     }
   }
 
@@ -214,20 +203,50 @@ export class Renderer2D {
     return c;
   }
 
-  /** Cambia las capas visibles y redibuja la composición (sin tocar el video). */
-  setOverlays(overlays: CompositionOverlay[]): void {
+  /**
+   * Libera los lienzos auxiliares (la exportación a 1080p usa dos de ~8 MB para las
+   * transiciones). Safari tarda en soltar la memoria de los lienzos que quedan sin uso.
+   */
+  dispose(): void {
+    this.offFont?.();
+    for (const c of this.scratches) if (c) c.width = c.height = 0;
+    this.scratches.length = 0;
+    this.overlays = [];
+    if (!this.direct) this.base.width = this.base.height = 0;
+  }
+
+  /** Hay capas animadas a la vista: hay que redibujar aunque el video no cambie. */
+  get hasAnimatedOverlays(): boolean {
+    return this.animated;
+  }
+
+  /** Redibuja solo las capas animadas sobre el último cuadro (entre cuadros de video). */
+  presentIfAnimated(): boolean {
+    if (!this.animated || this.live || this.direct) return false;
+    this.present();
+    return true;
+  }
+
+  /**
+   * Cambia las capas visibles (y el instante, para sus animaciones) y redibuja la composición
+   * sin tocar el video.
+   */
+  setOverlays(overlays: CompositionOverlay[], time = this.time): void {
     const same =
       overlays.length === this.overlays.length && overlays.every((o, i) => o === this.overlays[i]);
+    const moved = time !== this.time;
     this.overlays = overlays;
+    this.time = time;
+    this.animated = overlays.some(isAnimated);
     // En modo directo o durante la reproducción, las capas se dibujan con el próximo cuadro
     // (la base no tiene el cuadro actual).
-    if (!same && !this.direct && !this.live) this.present();
+    if ((!same || (moved && this.animated)) && !this.direct && !this.live) this.present();
   }
 
   /** Combina la base con las capas en el lienzo visible. */
   present(): void {
     const { width: W, height: H } = this.canvas;
     if (!this.direct) this.ctx.drawImage(this.base, 0, 0);
-    for (const o of this.overlays) drawOverlay(this.ctx, o, W, H, this.getImage);
+    for (const o of this.overlays) drawOverlay(this.ctx, o, W, H, this.getImage, this.time, this.videoFrames);
   }
 }

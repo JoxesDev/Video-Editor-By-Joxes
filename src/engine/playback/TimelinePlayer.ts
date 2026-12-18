@@ -2,7 +2,7 @@
 import type { AudioBufferSink, VideoSample } from 'mediabunny';
 import type { VideoSource } from '../decode/VideoSource';
 import type { Renderer2D } from '../render/Renderer2D';
-import { overlaysAt, type CompositionOverlay } from '../render/overlays';
+import { overlaysAt, videoOverlayTime, type CompositionOverlay, type VideoOverlay } from '../render/overlays';
 import type { FilterSettings } from '../render/filters';
 import type { Transition, TransitionType } from '../render/transitions';
 import type { Layer, Scene } from '../render/Renderer2D';
@@ -58,6 +58,12 @@ export function audioItems(comp: Composition): AudioItem[] {
     if (fo > 0) gain.push([end - fo, a.volume], [end, 0]);
     else gain.push([end, a.volume]);
     items.push({ sourceId: a.sourceId, start: a.start, in: a.in, out: a.out, speed: 1, gain });
+  }
+  // El sonido de las capas de video
+  for (const o of comp.overlays) {
+    if (o.kind !== 'video' || o.volume <= 0) continue;
+    const end = o.start + o.duration;
+    items.push({ sourceId: o.videoId, start: o.start, in: o.in, out: o.in + o.duration, speed: 1, gain: [[o.start, o.volume], [end, o.volume]] });
   }
   return items;
 }
@@ -179,6 +185,21 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const PREVIEW_MIN_FRAME_MS = 25; // 60 fps → ~30; los videos de 30 fps no pierden cuadros
 
 /**
+ * Lado mayor de la copia en pausa del cuadro de una capa de video. La capa suele ocupar una
+ * parte de la pantalla: una copia chica alcanza y ahorra memoria (importante en iPhone).
+ */
+const OVERLAY_COPY_MAX = 640;
+
+/** Resumen de lo que suena de las capas de video (para saber si hay que reprogramar el audio). */
+const videoSound = (overlays: CompositionOverlay[]): string =>
+  overlays
+    .map((o) => (o.kind === 'video' && o.volume > 0 ? `${o.videoId}:${o.start}:${o.in}:${o.duration}:${o.volume}` : ''))
+    .join('|');
+
+const visibleVideos = (overlays: CompositionOverlay[], t: number): VideoOverlay[] =>
+  overlaysAt(overlays, t).filter((o): o is VideoOverlay => o.kind === 'video');
+
+/**
  * Reproduce una composición de varios clips en secuencia, con video y audio.
  * Traduce el tiempo de la línea de tiempo al tiempo de cada archivo. El audio se programa con
  * Web Audio y su reloj manda: el video se sincroniza con él (si no hay audio disponible, con
@@ -196,6 +217,10 @@ export class TimelinePlayer {
 
   /** Un lector de cuadros por clip visible (dos durante una transición). */
   private readonly streams = new Map<string, FrameStream>();
+  /** Un lector por capa de video visible durante la reproducción. */
+  private readonly overlayStreams = new Map<string, FrameStream>();
+  /** Cuadro en pausa de cada capa de video visible (copiado a un lienzo chico). */
+  private readonly overlayCopies = new Map<string, { canvas: HTMLCanvasElement; key: string }>();
   private pausedCopy: HTMLCanvasElement | null = null;
   private generation = 0; // invalida dibujos viejos tras un seek
   private seeking = false;
@@ -209,12 +234,19 @@ export class TimelinePlayer {
   private ctxStart = 0;
   private audioSession = 0;
   private readonly audioNodes = new Set<AudioBufferSourceNode>();
+  /** Volumen de cada trozo que suena: se desconectan al pausar para no acumularlos. */
+  private readonly audioGains = new Set<GainNode>();
 
   constructor(
     private readonly renderer: Renderer2D,
     private readonly resolve: SourceResolver,
     private readonly resolveAudio: AudioResolver = resolve,
-  ) {}
+  ) {
+    // Al reproducir, el cuadro decodificado de la capa; en pausa (o mientras abre), su copia.
+    renderer.setVideoFrames(
+      (id) => this.overlayStreams.get(id)?.current ?? this.overlayCopies.get(id)?.canvas,
+    );
+  }
 
   get duration(): number {
     return this.comp.duration;
@@ -248,12 +280,29 @@ export class TimelinePlayer {
   }
 
   setOverlays(overlays: CompositionOverlay[], duration: number): void {
+    const soundBefore = videoSound(this.comp.overlays);
     this.comp = { ...this.comp, overlays, duration };
-    this.renderer.setOverlays(overlaysAt(overlays, this.time));
+    // Cambió el sonido de una capa de video (volumen, tiempo) mientras suena: se reprograma.
+    if (this.playing && videoSound(overlays) !== soundBefore) {
+      this.stopLoop();
+      this.startLoop();
+    }
+    this.renderer.setOverlays(overlaysAt(overlays, this.time), this.time);
+    // En pausa, una capa de video que ahora debe mostrar otro cuadro (se movió en el tiempo o se
+    // recortó, o recién se agregó): se vuelve a dibujar el instante actual.
+    if (!this.playing && !this.seeking) {
+      const stale = visibleVideos(overlays, this.time).some(
+        (o) => this.overlayCopies.get(o.id)?.key !== this.copyKey(o, this.time),
+      );
+      if (stale) void this.seek(this.time);
+    }
   }
 
   /** Los archivos cambiaron (por ejemplo, ya está lista una copia liviana): se vuelven a abrir. */
   refreshSources(): void {
+    // Las copias en pausa de las capas de video se vuelven a sacar de la fuente nueva.
+    for (const copy of this.overlayCopies.values()) copy.canvas.width = copy.canvas.height = 0;
+    this.overlayCopies.clear();
     if (this.playing) {
       this.stopLoop();
       this.startLoop();
@@ -348,7 +397,13 @@ export class TimelinePlayer {
 
   dispose(): void {
     this.stopLoop();
+    this.generation++;
     this.listeners.clear();
+    // Lienzos propios: se liberan ya (Safari tarda en soltar la memoria de los lienzos).
+    for (const copy of this.overlayCopies.values()) copy.canvas.width = copy.canvas.height = 0;
+    this.overlayCopies.clear();
+    if (this.pausedCopy) this.pausedCopy.width = this.pausedCopy.height = 0;
+    this.pausedCopy = null;
     void this.audioCtx?.close();
     this.audioCtx = null;
   }
@@ -356,7 +411,9 @@ export class TimelinePlayer {
   // --- interno -------------------------------------------------------------------------------
 
   private async drawAt(t: number, gen: number): Promise<void> {
-    this.renderer.setOverlays(overlaysAt(this.comp.overlays, t));
+    await this.drawOverlayVideos(t);
+    if (gen !== this.generation) return;
+    this.renderer.setOverlays(overlaysAt(this.comp.overlays, t), t);
     const hit = activeAt(this.comp, t);
     if (!hit) {
       this.showingClip = false;
@@ -364,8 +421,8 @@ export class TimelinePlayer {
       return;
     }
     const grab = async (clip: CompositionClip, time: number): Promise<Layer | null> => {
-      const frame = await this.resolve(clip.sourceId)?.sink.getCanvas(time);
-      return frame ? { frame: frame.canvas, filter: clip.filter } : null;
+      const frame = await this.resolve(clip.sourceId)?.frameAt(time);
+      return frame ? { frame, filter: clip.filter } : null;
     };
     // De a uno: el CanvasSink reutiliza pocos lienzos (poolSize), así cada uno se dibuja antes
     // de pedir el siguiente.
@@ -385,13 +442,47 @@ export class TimelinePlayer {
     this.showingClip = true;
   }
 
+  private copyKey(o: VideoOverlay, t: number): string {
+    return `${o.videoId}@${videoOverlayTime(o, t).toFixed(3)}`;
+  }
+
+  /**
+   * En pausa: copia el cuadro de cada capa de video visible a un lienzo chico propio (el del
+   * CanvasSink se reutiliza en el próximo pedido). Las capas que ya no se ven liberan su copia.
+   */
+  private async drawOverlayVideos(t: number): Promise<void> {
+    const visible = visibleVideos(this.comp.overlays, t);
+    for (const [id, copy] of this.overlayCopies) {
+      if (!visible.some((o) => o.id === id)) {
+        copy.canvas.width = copy.canvas.height = 0;
+        this.overlayCopies.delete(id);
+      }
+    }
+    for (const o of visible) {
+      const key = this.copyKey(o, t);
+      if (this.overlayCopies.get(o.id)?.key === key) continue;
+      const src = await this.resolve(o.videoId)?.frameAt(videoOverlayTime(o, t));
+      if (!src?.width) continue;
+      const k = Math.min(1, OVERLAY_COPY_MAX / Math.max(src.width, src.height));
+      let copy = this.overlayCopies.get(o.id);
+      if (!copy) {
+        copy = { canvas: document.createElement('canvas'), key };
+        this.overlayCopies.set(o.id, copy);
+      }
+      copy.key = key;
+      copy.canvas.width = Math.max(1, Math.round(src.width * k));
+      copy.canvas.height = Math.max(1, Math.round(src.height * k));
+      copy.canvas.getContext('2d')!.drawImage(src, 0, 0, copy.canvas.width, copy.canvas.height);
+    }
+  }
+
   /** Copia el cuadro a un lienzo propio (el del CanvasSink se reutiliza en el próximo pedido). */
   private copyLayer(layer: Layer): Layer {
     const src = layer.frame as HTMLCanvasElement | OffscreenCanvas;
     this.pausedCopy ??= document.createElement('canvas');
-    this.pausedCopy.width = src.width;
-    this.pausedCopy.height = src.height;
-    this.pausedCopy.getContext('2d')!.drawImage(src, 0, 0);
+    this.pausedCopy.width = Math.max(1, src.width);
+    this.pausedCopy.height = Math.max(1, src.height);
+    if (src.width && src.height) this.pausedCopy.getContext('2d')!.drawImage(src, 0, 0);
     return { frame: this.pausedCopy, filter: layer.filter };
   }
 
@@ -457,6 +548,7 @@ export class TimelinePlayer {
     const gain = ctx.createGain();
     scheduleGain(gain.gain, it.gain, startT, (t) => this.ctxStart + (t - startT));
     gain.connect(ctx.destination);
+    this.audioGains.add(gain);
 
     for await (const { buffer, timestamp } of sink.buffers(from, it.out)) {
       if (session !== this.audioSession) return;
@@ -503,6 +595,8 @@ export class TimelinePlayer {
       }
     }
     this.audioNodes.clear();
+    for (const gain of this.audioGains) gain.disconnect();
+    this.audioGains.clear();
   }
 
   private stopLoop(): void {
@@ -526,7 +620,8 @@ export class TimelinePlayer {
       return;
     }
     this.time = t;
-    this.renderer.setOverlays(overlaysAt(this.comp.overlays, t));
+    this.renderer.setOverlays(overlaysAt(this.comp.overlays, t), t);
+    this.advanceOverlayVideos(t);
 
     const hit = activeAt(this.comp, t);
     if (!hit && this.showingClip) {
@@ -557,6 +652,9 @@ export class TimelinePlayer {
         }
       }
     }
+    // Capas animadas sobre un cuadro quieto (imagen, video a pocos fps o fondo negro).
+    const now = performance.now();
+    if (now - this.lastDrawAt >= PREVIEW_MIN_FRAME_MS && this.renderer.presentIfAnimated()) this.lastDrawAt = now;
 
     this.emit();
     this.rafId = requestAnimationFrame(this.tick);
@@ -564,7 +662,7 @@ export class TimelinePlayer {
 
   private stream(clip: CompositionClip, from: number): FrameStream {
     let st = this.streams.get(clip.id);
-    if (!st || st.clip !== clip) {
+    if (!st || st.key !== clip) {
       st?.close();
       const source = this.resolve(clip.sourceId);
       st = new FrameStream(clip, source ? source.samples.samples(from, clip.out) : null, () =>
@@ -573,6 +671,34 @@ export class TimelinePlayer {
       this.streams.set(clip.id, st);
     }
     return st;
+  }
+
+  /**
+   * Reproducción: un lector por capa de video visible. Se dibujan con las capas (están marcadas
+   * como animadas, así que se redibujan aunque el video principal no cambie).
+   */
+  private advanceOverlayVideos(t: number): void {
+    const visible = visibleVideos(this.comp.overlays, t);
+    // Mover o cambiar el tamaño de la capa no cambia los cuadros: el lector sigue.
+    const sameVideo = (o: VideoOverlay, k: VideoOverlay) => o.videoId === k.videoId && o.in === k.in && o.start === k.start;
+    for (const [id, st] of this.overlayStreams) {
+      if (!visible.some((o) => o.id === id && sameVideo(o, st.key as VideoOverlay))) {
+        st.close();
+        this.overlayStreams.delete(id);
+      }
+    }
+    for (const o of visible) {
+      let st = this.overlayStreams.get(o.id);
+      if (!st) {
+        const source = this.resolve(o.videoId);
+        const from = videoOverlayTime(o, t);
+        st = new FrameStream(o, source ? source.samples.samples(from, o.in + o.duration) : null, () =>
+          this.playing ? videoOverlayTime(o, this.clockTime()) : -Infinity,
+        );
+        this.overlayStreams.set(o.id, st);
+      }
+      st.advance(videoOverlayTime(o, t));
+    }
   }
 
   private liveScene(hit: ActiveClips, main: FrameStream, prev: FrameStream | null): Scene | null {
@@ -587,6 +713,8 @@ export class TimelinePlayer {
   private closeStreams(): void {
     for (const st of this.streams.values()) st.close();
     this.streams.clear();
+    for (const st of this.overlayStreams.values()) st.close();
+    this.overlayStreams.clear();
   }
 
   private emit(): void {
@@ -606,9 +734,11 @@ class FrameStream {
   private next: VideoSample | null = null;
   private fetching = false;
   private closed = false;
+  private failed = false;
 
   constructor(
-    readonly clip: CompositionClip,
+    /** Lo que se está leyendo (un clip o una capa de video): si cambia, se abre otro lector. */
+    readonly key: object,
     private readonly it: AsyncGenerator<VideoSample, void, unknown> | null,
     private readonly sourceNow: () => number,
   ) {}
@@ -628,7 +758,7 @@ class FrameStream {
 
   private fetch(): void {
     const it = this.it;
-    if (this.fetching || this.closed || !it) return;
+    if (this.fetching || this.closed || this.failed || !it) return;
     this.fetching = true;
     void (async () => {
       let dropped = 0;
@@ -651,6 +781,11 @@ class FrameStream {
           this.next = sample;
           break;
         }
+      } catch (err) {
+        // El decodificador falló (archivo dañado, memoria): el clip se queda en su último
+        // cuadro en vez de dejar un error sin atender que corte la reproducción.
+        console.warn('No se pudo leer un cuadro del video', err);
+        this.failed = true;
       } finally {
         this.fetching = false;
       }

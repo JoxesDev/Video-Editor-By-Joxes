@@ -11,14 +11,15 @@ import { MediaLibrary } from '@/features/media-library';
 import { Preview } from '@/features/preview';
 import { Timeline } from '@/features/timeline';
 import { ActionPanel } from '@/features/toolbox';
-import { ChannelPicker, UpdateBanner, VersionBadge } from '@/features/app-update';
+import { ChannelPicker, UpdateBanner, VersionBadge, WhatsNew } from '@/features/app-update';
 import { ExportPanel, useExportStore } from '@/features/export';
-import { OverlayForm } from '@/features/overlays';
+import { ClipSectionBody, clipSectionLabel, type ClipSectionId } from '@/features/effects';
+import { OverlaySectionPanel, overlayItems, type OverlaySectionId } from '@/features/overlays';
 import { overlayLabel, useProjectStore } from '@/features/project';
 import { EditorRail } from './EditorRail';
 import { DesktopEditor } from './DesktopEditor';
 
-type OpenSheet = 'library' | 'settings' | 'export' | 'overlay' | 'subtitles' | null;
+type OpenSheet = 'library' | 'settings' | 'export' | 'overlay' | 'clip' | 'subtitles' | null;
 
 /** "Página" del atomic design: ensambla las features sobre el template. */
 export function App() {
@@ -28,15 +29,28 @@ export function App() {
   const fullscreen = useFullscreen();
   const [sheet, setSheet] = useState<OpenSheet>(null);
   const exporting = useExportStore((s) => s.status === 'exporting');
-  const [editingOverlay, setEditingOverlay] = useState<{ id: string; fresh: boolean } | null>(null);
+  const [editingOverlay, setEditingOverlay] = useState<{ id: string; fresh: boolean; section: OverlaySectionId | 'text' } | null>(null);
   const editedOverlay = useProjectStore((s) => s.overlays.find((o) => o.id === editingOverlay?.id));
-  // Celular: la edición de textos/imágenes se abre en una hoja lateral.
-  const editOverlay = (id: string) => {
+  // Celular: el contenido del texto, o el ajuste de una función, se abre en una hoja lateral
+  // (la lista de funciones está en el panel de herramientas).
+  const editOverlay = (id: string, section: OverlaySectionId | 'text' = 'text') => {
     const project = useProjectStore.getState();
     const isNew = project.past.length > 0 && !project.past.at(-1)!.overlays.some((o) => o.id === id);
     project.selectOverlay(id);
-    setEditingOverlay({ id, fresh: isNew });
+    const kind = project.overlays.find((o) => o.id === id)?.kind;
+    // Una imagen o un video no tienen texto: «editar» abre su tamaño (un efecto, su intensidad).
+    const fallback = kind === 'effect' ? 'intensity' : 'size';
+    setEditingOverlay({ id, fresh: isNew, section: kind !== 'text' && section === 'text' ? fallback : section });
     setSheet('overlay');
+  };
+  const sectionLabel = editedOverlay && editingOverlay && editingOverlay.section !== 'text'
+    ? overlayItems(editedOverlay).find((i) => i.id === editingOverlay.section)?.label
+    : undefined;
+  // Celular: el ajuste de una función de un clip (la lista está en el panel de herramientas).
+  const [editingClip, setEditingClip] = useState<{ id: string; section: ClipSectionId } | null>(null);
+  const editClip = (id: string, section: ClipSectionId) => {
+    setEditingClip({ id, section });
+    setSheet('clip');
   };
   const close = () => setSheet(null);
 
@@ -59,6 +73,7 @@ export function App() {
               onOpenExport={() => setSheet('export')}
               onOpenSubtitles={() => setSheet('subtitles')}
               onEditOverlay={editOverlay}
+              onEditClip={editClip}
             />
           }
           timeline={<Timeline />}
@@ -66,11 +81,26 @@ export function App() {
       )}
 
       <Sheet
-        title={editedOverlay?.kind === 'image' ? 'Imagen' : `Texto${editedOverlay ? ` · ${overlayLabel(editedOverlay)}` : ''}`}
+        title={sectionLabel ?? `Texto${editedOverlay ? ` · ${overlayLabel(editedOverlay)}` : ''}`}
         open={sheet === 'overlay' && !!editedOverlay}
         onClose={close}
+        live
       >
-        {editingOverlay && <OverlayForm overlayId={editingOverlay.id} autoFocus={editingOverlay.fresh} />}
+        {editingOverlay && (
+          <OverlaySectionPanel
+            overlayId={editingOverlay.id}
+            section={editingOverlay.section}
+            autoFocus={editingOverlay.fresh}
+          />
+        )}
+      </Sheet>
+      <Sheet
+        title={editingClip ? clipSectionLabel(editingClip.section) : 'Clip'}
+        open={sheet === 'clip' && !!editingClip}
+        onClose={close}
+        live
+      >
+        {editingClip && <ClipSectionBody clipId={editingClip.id} section={editingClip.section} />}
       </Sheet>
       <Sheet title="Medios" open={sheet === 'library'} onClose={close}>
         <MediaLibrary />
@@ -94,6 +124,8 @@ export function App() {
       <Sheet title="Ajustes" open={sheet === 'settings'} onClose={close}>
         <h3 className="sheet__section">Versión</h3>
         <VersionBadge />
+        <h3 className="sheet__section">Novedades de esta versión</h3>
+        <WhatsNew />
         <h3 className="sheet__section">Canal</h3>
         <ChannelPicker />
         <h3 className="sheet__section">App</h3>

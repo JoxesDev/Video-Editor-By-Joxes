@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { memo, useRef } from 'react';
-import { Image as ImageIcon, Type } from 'lucide-react';
+import { Film, Image as ImageIcon, Sparkles, Type } from 'lucide-react';
 import { overlayLabel, overlayLanes, useProjectStore, type Overlay } from '@/features/project';
 import { usePlaybackStore } from '@/features/preview';
 import type { DragTarget } from '../hooks/useTimelineGestures';
@@ -34,7 +34,9 @@ export const OverlayLanes = memo(function OverlayLanes({ pxPerSecond, drag, minL
       {overlays.map((o) => {
         const selected = o.id === selectedId;
         const dragging = drag?.type === 'overlay' && drag.id === o.id;
-        const thumb = o.kind === 'image' ? media.find((m) => m.id === o.imageId)?.thumbnail : undefined;
+        const mediaId = o.kind === 'image' ? o.imageId : o.kind === 'video' ? o.videoId : undefined;
+        const item = mediaId ? media.find((m) => m.id === mediaId) : undefined;
+        const thumb = item?.thumbnail;
         return (
           <div
             key={o.id}
@@ -56,8 +58,13 @@ export const OverlayLanes = memo(function OverlayLanes({ pxPerSecond, drag, minL
               if (currentTime < o.start || currentTime >= o.start + o.duration) void player?.seek(o.start + 0.01);
             }}
           >
-            {thumb ? <img className="overlay-bar__thumb" src={thumb} alt="" /> : o.kind === 'text' ? <Type size={12} /> : <ImageIcon size={12} />}
-            <span className="overlay-bar__label">{overlayLabel(o)}</span>
+            {thumb ? <img className="overlay-bar__thumb" src={thumb} alt="" /> : o.kind === 'text' ? <Type size={12} /> : o.kind === 'video' ? <Film size={12} /> : o.kind === 'effect' ? <Sparkles size={12} /> : <ImageIcon size={12} />}
+            <span className="overlay-bar__label">
+              {overlayLabel(o)}
+              {item?.proxy?.status === 'building' && (
+                <span className="clip__proxy"> · optimizando {Math.round(item.proxy.progress * 100)} %</span>
+              )}
+            </span>
             {selected && !dragging && (
               <>
                 <OverlayHandle edge="left" overlay={o} pxPerSecond={pxPerSecond} />

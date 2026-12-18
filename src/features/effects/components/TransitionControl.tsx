@@ -1,10 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { DEFAULT_TRANSITION, MAX_TRANSITION, MIN_TRANSITION, TRANSITION_TYPES } from '@/engine';
+import { useState } from 'react';
+import { ArrowLeftRight, ChevronRight, CopyCheck, Play } from 'lucide-react';
+import { MAX_TRANSITION, MIN_TRANSITION, transitionDef } from '@/engine';
 import { layoutClips, useProjectStore } from '@/features/project';
+import { TransitionDirection, TransitionPicker, applyTransitionToAll, previewTransition } from './TransitionPicker';
 
-/** Transición desde el clip anterior hacia este clip. */
+/** Transición desde el clip anterior hacia este clip: la elegida, su duración y la galería. */
 export function TransitionControl({ clipId }: { clipId: string }) {
   const clips = useProjectStore((s) => s.clips);
+  // Sin transición todavía, se abre directo la galería (como al tocar la unión de dos clips).
+  const [open, setOpen] = useState(() => {
+    const i = clips.findIndex((c) => c.id === clipId);
+    return i > 0 && !clips[i].transition;
+  });
   const { beginEdit, updateClipLive } = useProjectStore.getState();
   const index = clips.findIndex((c) => c.id === clipId);
   const clip = clips[index];
@@ -13,34 +21,20 @@ export function TransitionControl({ clipId }: { clipId: string }) {
 
   const tr = clip.transition;
   const placed = layoutClips(clips)[index];
-  const duration = tr?.duration ?? DEFAULT_TRANSITION;
 
   return (
     <div className="transition-control">
-      <div className="chips">
-        <button
-          className={`chip${!tr ? ' is-active' : ''}`}
-          onClick={() => {
-            if (!tr) return;
-            beginEdit();
-            updateClipLive(clipId, { transition: undefined });
-          }}
-        >
-          Ninguna
-        </button>
-        {TRANSITION_TYPES.map((t) => (
-          <button
-            key={t.id}
-            className={`chip${tr?.type === t.id ? ' is-active' : ''}`}
-            onClick={() => {
-              beginEdit();
-              updateClipLive(clipId, { transition: { type: t.id, duration } });
-            }}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <button className="filter-current" onClick={() => setOpen(true)}>
+        <ArrowLeftRight size={20} />
+        <span className="filter-current__text">
+          <span className="filter-current__label">Transición</span>
+          <span className="filter-current__name">{tr ? (transitionDef(tr.type)?.label ?? tr.type) : 'Ninguna'}</span>
+        </span>
+        <span className="filter-current__action">
+          Ver transiciones <ChevronRight size={16} />
+        </span>
+      </button>
+      <TransitionDirection clipId={clipId} />
       {tr && (
         <div className="filter-control__grid">
           <label className="filter-control__row">
@@ -63,6 +57,28 @@ export function TransitionControl({ clipId }: { clipId: string }) {
           Se acorta a {placed.transitionDuration.toFixed(1)} s: no puede durar más que la mitad de un clip.
         </p>
       )}
+      {tr && (
+        <div className="chips">
+          <button className="chip overlay-form__play" onClick={() => previewTransition(clipId)}>
+            <Play size={14} /> Ver en el video
+          </button>
+          {clips.length > 2 && (
+            <button className="chip overlay-form__play" onClick={() => applyTransitionToAll(tr.type, tr.duration)}>
+              <CopyCheck size={14} /> Aplicar a todos
+            </button>
+          )}
+          <button
+            className="chip"
+            onClick={() => {
+              beginEdit();
+              updateClipLive(clipId, { transition: undefined });
+            }}
+          >
+            Quitar
+          </button>
+        </div>
+      )}
+      {open && <TransitionPicker clipId={clipId} onClose={() => setOpen(false)} />}
     </div>
   );
 }
