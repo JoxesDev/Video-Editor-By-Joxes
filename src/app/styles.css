@@ -1519,3 +1519,8 @@ canvas.filter-card__img { height: auto; }
   .anim-picker__footer .chips { gap: 6px; }
   .anim-picker .anim-picker__footer .chip { min-height: 34px; padding: 4px 10px; }
 }
+/* Dirección de una transición (Empujar, Barrido…) */
+.transition-direction { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.transition-direction__label { font-size: 13px; color: var(--muted); min-width: 64px; }
+.transition-direction .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.transition-direction .chip { min-width: 44px; min-height: 36px; padding: 4px 12px; font-size: 15px; justify-content: center; }

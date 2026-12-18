@@ -245,7 +245,9 @@ vec3 transition(vec2 uv) {
   { id: 'push-up', label: 'Empujar ↑', category: 'camera', glsl: push('vec2(0.0, -1.0)') },
   { id: 'push-down', label: 'Empujar ↓', category: 'camera', glsl: push('vec2(0.0, 1.0)') },
   { id: 'whip', label: 'Latigazo', category: 'camera', popular: true, glsl: push('vec2(1.0, 0.0)', 0.7, 0.25) },
+  { id: 'whip-right', label: 'Latigazo →', category: 'camera', glsl: push('vec2(-1.0, 0.0)', 0.7, 0.25) },
   { id: 'whip-up', label: 'Latigazo ↑', category: 'camera', glsl: push('vec2(0.0, -1.0)', 0.7, 0.25) },
+  { id: 'whip-down', label: 'Latigazo ↓', category: 'camera', glsl: push('vec2(0.0, 1.0)', 0.7, 0.25) },
   {
     id: 'zoom',
     label: 'Zoom destello',
@@ -839,6 +841,76 @@ vec3 transition(vec2 uv) {
 }`,
   },
 ];
+
+/**
+ * Transiciones que son la misma con otra dirección: en la galería se ven como una sola tarjeta
+ * y la dirección se elige aparte. La primera de cada grupo es la que se pone al tocar la tarjeta.
+ */
+export const TRANSITION_GROUPS: { id: string; label: string; option: string; members: { id: TransitionType; label: string }[] }[] = [
+  {
+    id: 'push',
+    label: 'Empujar',
+    option: 'Dirección',
+    members: [
+      { id: 'slide', label: '←' },
+      { id: 'push-right', label: '→' },
+      { id: 'push-up', label: '↑' },
+      { id: 'push-down', label: '↓' },
+    ],
+  },
+  {
+    id: 'whip',
+    label: 'Latigazo',
+    option: 'Dirección',
+    members: [
+      { id: 'whip', label: '←' },
+      { id: 'whip-right', label: '→' },
+      { id: 'whip-up', label: '↑' },
+      { id: 'whip-down', label: '↓' },
+    ],
+  },
+  {
+    id: 'wipe',
+    label: 'Barrido',
+    option: 'Dirección',
+    members: [
+      { id: 'wipe', label: '→' },
+      { id: 'wipe-left', label: '←' },
+      { id: 'wipe-up', label: '↑' },
+      { id: 'wipe-down', label: '↓' },
+    ],
+  },
+  {
+    id: 'blinds',
+    label: 'Persianas',
+    option: 'Dirección',
+    members: [
+      { id: 'blinds', label: 'Verticales' },
+      { id: 'blinds-h', label: 'Horizontales' },
+    ],
+  },
+  {
+    id: 'circle',
+    label: 'Círculo',
+    option: 'Sentido',
+    members: [
+      { id: 'circle-open', label: 'Abrir' },
+      { id: 'circle-close', label: 'Cerrar' },
+    ],
+  },
+];
+
+const GROUP_OF = new Map(TRANSITION_GROUPS.flatMap((g) => g.members.map((m) => [m.id, g] as const)));
+/** Grupo de direcciones al que pertenece una transición (si tiene). */
+export const transitionGroup = (id: TransitionType) => GROUP_OF.get(id);
+
+/** Tarjetas de la galería: una por transición, salvo las de un grupo, que van juntas en la primera. */
+export const TRANSITION_CARDS: (TransitionDef & { members?: TransitionType[] })[] = TRANSITIONS.flatMap((t) => {
+  const g = GROUP_OF.get(t.id);
+  if (!g) return [t];
+  if (g.members[0].id !== t.id) return [];
+  return [{ ...t, label: g.label, members: g.members.map((m) => m.id) }];
+});
 
 const BY_ID = new Map(TRANSITIONS.map((t) => [t.id, t]));
 export const transitionDef = (id: TransitionType): TransitionDef | undefined => BY_ID.get(id);

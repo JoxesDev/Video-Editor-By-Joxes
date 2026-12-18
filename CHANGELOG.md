@@ -10,6 +10,15 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
+## [1.1.0-alpha.16] - 2026-12-18
+
+### Cambiado
+- Las transiciones que solo cambian de dirección ahora son una sola tarjeta en la galería, con un selector de dirección: Empujar y Latigazo (← → ↑ ↓), Barrido (→ ← ↑ ↓), Persianas (verticales u horizontales) y Círculo (abrir o cerrar). La galería pasa de 55 a 46 tarjetas.
+- La dirección también se cambia desde el ajuste de la transición del clip, sin abrir la galería.
+
+### Agregado
+- Latigazo → y Latigazo ↓.
+
 ## [1.1.0-alpha.15] - 2026-12-18
 
 ### Cambiado
