@@ -10,6 +10,15 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
+## [1.1.0-alpha.15] - 2026-12-18
+
+### Cambiado
+- Transiciones rehechas para que se sientan como en CapCut: las de movimiento arrancan lento, pasan muy rápido por la mitad y frenan, con desenfoque de movimiento según la velocidad, así el corte entre los clips no se nota. Empujar, Latigazo, Acercar, Alejar, Girar y Sacudida ahora tienen ese movimiento de cámara; Destello sobreexpone y pasa por blanco; Luz cálida es una fuga de luz naranja; Glitch salta en bloques con colores separados; Cubo y Voltear son 3D con perspectiva y sombra; las formas (Círculo, Diamante, Corazón, Barridos, Tinta, Disolver…) tienen un borde de luz.
+- Nuevas categorías en la galería: Populares, Básicas, Cámara, 3D, Formas y Efectos.
+
+### Agregado
+- 12 transiciones nuevas (55 en total): Sueño, Latigazo ↑, Giro y zoom, Estirar, Rebote, Puerta, Pasar página, Mosaico, TV apagada, Tiras, Tinta, Barrido de luz y Viento.
+
 ## [1.1.0-alpha.14] - 2026-12-14
 
 ### Rendimiento

@@ -138,7 +138,7 @@ export function TransitionGrid({ clipId, value, onPick, library }: TransitionGri
   const imgA = useImage(thumbA, () => samples()[0]);
   const imgB = useImage(thumbB, () => samples()[1]);
   const thumbs = useThumbnails(imgA, imgB, `${thumbA ?? 'a'}|${thumbB ?? 'b'}`);
-  const list = TRANSITIONS.filter((t) => filter === 'all' || t.category === filter);
+  const list = TRANSITIONS.filter((t) => filter === 'all' || t.category === filter || (filter === 'popular' && t.popular));
   const animating = desktop && hover ? hover : value;
 
   return (

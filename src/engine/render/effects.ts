@@ -659,6 +659,8 @@ export class EffectPass {
     to: TexImageSource,
     id: TransitionType,
     p: number,
+    /** Avance lineal (sin suavizar). */
+    t = p,
   ): boolean {
     if (this.broken) return false;
     const W = ctx.canvas.width;
@@ -686,6 +688,7 @@ export class EffectPass {
       gl.uniform1i(u.to, 1);
       gl.uniform2f(u.res, W, H);
       gl.uniform1f(u.p, Math.max(0, Math.min(1, p)));
+      gl.uniform1f(u.t, Math.max(0, Math.min(1, t)));
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
       ctx.save();
@@ -723,7 +726,7 @@ export class EffectPass {
     const result = def?.glsl
       ? this.link(
           `${TRANSITION_HEADER}\n${def.glsl}\nvoid main() { gl_FragColor = vec4(clamp(transition(v_uv), 0.0, 1.0), 1.0); }`,
-          ['from', 'to', 'res', 'p'],
+          ['from', 'to', 'res', 'p', 't'],
           `la transición ${id}`,
         )
       : null;
