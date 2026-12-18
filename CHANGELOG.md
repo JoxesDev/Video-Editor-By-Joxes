@@ -12,19 +12,37 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [1.1.0-beta.1] - 2026-12-18
 
-Segunda beta. Reúne todo lo hecho en las versiones alpha 1.1.0-alpha.0 a 1.1.0-alpha.14:
+Segunda beta. Reúne todo lo hecho en las versiones alpha 1.1.0-alpha.0 a 1.1.0-alpha.16:
 
 - **Texto avanzado:** 79 fuentes libres de Google Fonts con ventana de vista previa y buscador; negrita y cursiva; borde, sombra, brillo y fondo; 16 modos de fusión (también para imágenes).
 - **Animaciones estilo CapCut:** 37 de entrada y salida y 19 generales en bucle, también letra por letra y palabra por palabra, con una galería donde cada animación se mueve en su tarjeta.
 - **Video sobre video:** capas de video que se mueven, escalan y recortan, con volumen propio, opacidad, modo de combinación, animaciones y filtros; usan una copia liviana para la vista previa.
 - **Efectos de video:** 29 efectos estilo CapCut (Sacudida, Glitch, VHS, Nieve, Neón, Caleidoscopio…) como capas con inicio y duración. En el celular desde «Capa» → «Efectos»; en el computador desde la pestaña «Efectos».
 - **Filtros:** 46 filtros con miniaturas por categorías, intensidad y 12 ajustes personalizados (tinte, matiz, luces, sombras, viñeta, nitidez, grano…). También en las capas de imagen y video.
-- **Transiciones:** 42 (antes 5) con galería animada hecha con los dos clips y «Aplicar a todos». Tocar el «+» entre clips abre la galería directo.
+- **Transiciones estilo CapCut:** 57 (antes 5) en Populares, Básicas, Cámara, 3D, Formas y Efectos. Las de movimiento aceleran por la mitad con desenfoque de movimiento para que el corte no se note. Las que solo cambian de dirección (Empujar, Latigazo, Barrido, Persianas, Círculo) son una tarjeta con selector de dirección, que también se cambia desde el ajuste del clip. Galería animada con los dos clips, «Aplicar a todos», y tocar el «+» entre clips la abre directo.
 - **Interfaz:** textos, imágenes y clips muestran arriba sus acciones y debajo una lista de funciones con su valor; los paneles de ajustes ya no oscurecen el video. Nuevo Ajustes → «Novedades de esta versión».
 - **Rendimiento y memoria:** la línea de tiempo y los paneles ya no se redibujan 60 veces por segundo al reproducir; el editor abre más rápido; filtros, efectos y transiciones comparten pocos contextos WebGL; las fotos grandes y los lienzos usan mucha menos memoria en iPhone.
 - **Correcciones:** las animaciones y los efectos se reproducen bien con sonido en iPhone, y un error del decodificador ya no rompe la reproducción.
 
 Pendiente para próximas versiones: guardar el proyecto, quitar el fondo y plantillas.
+
+## [1.1.0-alpha.16] - 2026-12-18
+
+### Cambiado
+- Las transiciones que solo cambian de dirección ahora son una sola tarjeta en la galería, con un selector de dirección: Empujar y Latigazo (← → ↑ ↓), Barrido (→ ← ↑ ↓), Persianas (verticales u horizontales) y Círculo (abrir o cerrar). La galería pasa de 55 a 46 tarjetas.
+- La dirección también se cambia desde el ajuste de la transición del clip, sin abrir la galería.
+
+### Agregado
+- Latigazo → y Latigazo ↓.
+
+## [1.1.0-alpha.15] - 2026-12-18
+
+### Cambiado
+- Transiciones rehechas para que se sientan como en CapCut: las de movimiento arrancan lento, pasan muy rápido por la mitad y frenan, con desenfoque de movimiento según la velocidad, así el corte entre los clips no se nota. Empujar, Latigazo, Acercar, Alejar, Girar y Sacudida ahora tienen ese movimiento de cámara; Destello sobreexpone y pasa por blanco; Luz cálida es una fuga de luz naranja; Glitch salta en bloques con colores separados; Cubo y Voltear son 3D con perspectiva y sombra; las formas (Círculo, Diamante, Corazón, Barridos, Tinta, Disolver…) tienen un borde de luz.
+- Nuevas categorías en la galería: Populares, Básicas, Cámara, 3D, Formas y Efectos.
+
+### Agregado
+- 12 transiciones nuevas (55 en total): Sueño, Latigazo ↑, Giro y zoom, Estirar, Rebote, Puerta, Pasar página, Mosaico, TV apagada, Tiras, Tinta, Barrido de luz y Viento.
 
 ## [1.1.0-alpha.14] - 2026-12-14
 

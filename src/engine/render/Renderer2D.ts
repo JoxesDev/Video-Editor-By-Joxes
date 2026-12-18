@@ -158,7 +158,7 @@ export class Renderer2D {
     const sb = this.scratch(1);
     this.drawLayer(sa.getContext('2d')!, a);
     this.drawLayer(sb.getContext('2d')!, b);
-    paintTransition(ctx as CanvasRenderingContext2D, sa, sb, transition, p);
+    paintTransition(ctx as CanvasRenderingContext2D, sa, sb, transition, scene.progress ?? 0);
   }
 
   /** Fondo negro + cuadro ajustado (letterbox) + filtro del clip. */

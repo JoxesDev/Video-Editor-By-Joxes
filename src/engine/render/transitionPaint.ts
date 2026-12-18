@@ -7,17 +7,19 @@ type Drawable = HTMLCanvasElement | OffscreenCanvas | HTMLImageElement;
 
 /**
  * Deja en `ctx` la mezcla de los cuadros `a` (el que sale) y `b` (el que entra), del tamaño del
- * lienzo. p: avance ya suavizado, 0–1.
+ * lienzo. t: avance lineal, 0–1 (cada transición elige cómo suavizarlo).
  */
 export function paintTransition(
   ctx: CanvasRenderingContext2D,
   a: Drawable,
   b: Drawable,
   type: TransitionType,
-  p: number,
+  t: number,
   pass: EffectPass = effectPass(),
 ): void {
   const { width: W, height: H } = ctx.canvas;
+  const p = ease(t);
+  if (transitionDef(type)?.glsl && pass.transition(ctx, a, b, type, p, t)) return;
   ctx.save();
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = 'source-over';
@@ -61,8 +63,6 @@ export function paintTransition(
       break;
     }
     default: {
-      const def = transitionDef(type);
-      if (def?.glsl && pass.transition(ctx, a, b, type, p)) break;
       // Fundido cruzado (y respaldo sin WebGL)
       ctx.drawImage(a, 0, 0, W, H);
       ctx.globalAlpha = p;
@@ -92,16 +92,22 @@ function cover(i: 0 | 1, img: Img, w: number, h: number): HTMLCanvasElement {
 /** Dibuja la transición entre dos imágenes chicas en `ctx` (miniaturas y vistas previas animadas). */
 export function drawTransitionPreview(ctx: CanvasRenderingContext2D, a: Img, b: Img, type: TransitionType, progress: number): void {
   const { width: w, height: h } = ctx.canvas;
-  paintTransition(ctx, cover(0, a, w, h), cover(1, b, w, h), type, ease(progress), previewEffectPass());
+  paintTransition(ctx, cover(0, a, w, h), cover(1, b, w, h), type, progress, previewEffectPass());
 }
 
 let thumbCanvas: HTMLCanvasElement | null = null;
+
+/** Avance de la miniatura: las de cámara un poco antes de la mitad, donde el desenfoque aún deja ver la imagen. */
+function thumbProgress(type: TransitionType): number {
+  const def = transitionDef(type);
+  return def?.thumbAt ?? (def?.category === 'camera' ? 0.4 : 0.5);
+}
 
 /** Miniatura de una transición (a mitad de camino, o en su thumbAt) como JPEG en data URL. */
 export function transitionThumbnail(a: Img, b: Img, type: TransitionType, width = 160): string {
   thumbCanvas ??= document.createElement('canvas');
   thumbCanvas.width = width;
   thumbCanvas.height = Math.round((width * 9) / 16);
-  drawTransitionPreview(thumbCanvas.getContext('2d')!, a, b, type, transitionDef(type)?.thumbAt ?? 0.5);
+  drawTransitionPreview(thumbCanvas.getContext('2d')!, a, b, type, thumbProgress(type));
   return thumbCanvas.toDataURL('image/jpeg', 0.8);
 }

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { ArrowLeftRight, ChevronRight, CopyCheck, Play } from 'lucide-react';
 import { MAX_TRANSITION, MIN_TRANSITION, transitionDef } from '@/engine';
 import { layoutClips, useProjectStore } from '@/features/project';
-import { TransitionPicker, applyTransitionToAll, previewTransition } from './TransitionPicker';
+import { TransitionDirection, TransitionPicker, applyTransitionToAll, previewTransition } from './TransitionPicker';
 
 /** Transición desde el clip anterior hacia este clip: la elegida, su duración y la galería. */
 export function TransitionControl({ clipId }: { clipId: string }) {
@@ -34,6 +34,7 @@ export function TransitionControl({ clipId }: { clipId: string }) {
           Ver transiciones <ChevronRight size={16} />
         </span>
       </button>
+      <TransitionDirection clipId={clipId} />
       {tr && (
         <div className="filter-control__grid">
           <label className="filter-control__row">

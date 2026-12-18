@@ -10,6 +10,8 @@ import {
   MAX_TRANSITION,
   MIN_TRANSITION,
   TRANSITIONS,
+  TRANSITION_CARDS,
+  transitionGroup,
   TRANSITION_CATEGORIES,
   drawTransitionPreview,
   sampleFilterImage,
@@ -138,7 +140,7 @@ export function TransitionGrid({ clipId, value, onPick, library }: TransitionGri
   const imgA = useImage(thumbA, () => samples()[0]);
   const imgB = useImage(thumbB, () => samples()[1]);
   const thumbs = useThumbnails(imgA, imgB, `${thumbA ?? 'a'}|${thumbB ?? 'b'}`);
-  const list = TRANSITIONS.filter((t) => filter === 'all' || t.category === filter);
+  const list = TRANSITION_CARDS.filter((t) => filter === 'all' || t.category === filter || (filter === 'popular' && t.popular));
   const animating = desktop && hover ? hover : value;
 
   return (
@@ -159,30 +161,67 @@ export function TransitionGrid({ clipId, value, onPick, library }: TransitionGri
             <span className="filter-card__name">Ninguna</span>
           </button>
         )}
-        {list.map((t) => (
+        {list.map((t) => {
+          // Una tarjeta con direcciones muestra (y conserva) la dirección elegida.
+          const chosen = value && t.members?.includes(value) ? value : null;
+          const shown = chosen ?? t.id;
+          const active = value === t.id || !!chosen;
+          return (
           <button
             key={t.id}
-            className={`filter-card effect-card ${value === t.id ? 'is-active' : ''}`}
-            aria-pressed={value === t.id}
+            className={`filter-card effect-card ${active ? 'is-active' : ''}`}
+            aria-pressed={active}
             title={library ? `${t.label}: clic para ponerla en la unión de clips elegida` : undefined}
-            onClick={() => onPick(t.id)}
+            onClick={() => onPick(shown)}
             onMouseEnter={desktop ? () => setHover(t.id) : undefined}
             onMouseLeave={desktop ? () => setHover((h) => (h === t.id ? null : h)) : undefined}
           >
             <span className="effect-card__media">
-              {animating === t.id && imgA && imgB ? (
-                <LivePreview a={imgA} b={imgB} type={t.id} />
-              ) : thumbs?.get(t.id) ? (
-                <img className="filter-card__img" src={thumbs.get(t.id)} alt="" draggable={false} />
+              {(animating === t.id || (!!chosen && animating === chosen)) && imgA && imgB ? (
+                <LivePreview a={imgA} b={imgB} type={shown} />
+              ) : thumbs?.get(shown) ? (
+                <img className="filter-card__img" src={thumbs.get(shown)} alt="" draggable={false} />
               ) : (
                 <span className="filter-card__img filter-card__img--empty" />
               )}
             </span>
             <span className="filter-card__name">{t.label}</span>
           </button>
-        ))}
+          );
+        })}
       </div>
     </>
+  );
+}
+
+/** Botones para cambiar la dirección (o el sentido) de la transición de un clip, si tiene. */
+export function TransitionDirection({ clipId }: { clipId: string }) {
+  const type = useProjectStore((s) => s.clips.find((c) => c.id === clipId)?.transition?.type);
+  const group = type ? transitionGroup(type) : undefined;
+  if (!type || !group) return null;
+  return (
+    <div className="transition-direction">
+      <span className="transition-direction__label">{group.option}</span>
+      <div className="chips">
+        {group.members.map((m) => (
+          <button
+            key={m.id}
+            className={`chip ${m.id === type ? 'is-active' : ''}`}
+            aria-pressed={m.id === type}
+            onClick={() => {
+              const { clips, beginEdit, updateClipLive } = useProjectStore.getState();
+              const tr = clips.find((c) => c.id === clipId)?.transition;
+              if (!tr || tr.type === m.id) return;
+              beginEdit();
+              updateClipLive(clipId, { transition: { ...tr, type: m.id } });
+              previewTransition(clipId);
+            }}
+          >
+            {m.label}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -225,6 +264,7 @@ export function TransitionPicker({ clipId, onClose }: TransitionPickerProps) {
         <footer className="anim-picker__footer">
           {tr ? (
             <>
+              <TransitionDirection clipId={clipId} />
               <label className="overlay-form__slider">
                 <span>Duración</span>
                 <input

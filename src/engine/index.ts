@@ -96,7 +96,10 @@ export {
 export { clipLength, toSourceTime } from './playback/TimelinePlayer';
 export {
   TRANSITIONS,
+  TRANSITION_CARDS,
   TRANSITION_CATEGORIES,
+  TRANSITION_GROUPS,
+  transitionGroup,
   TRANSITION_TYPES,
   transitionDef,
   MIN_TRANSITION,
