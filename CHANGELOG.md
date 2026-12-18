@@ -10,6 +10,22 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
+## [1.1.0-beta.1] - 2026-12-18
+
+Segunda beta. Reúne todo lo hecho en las versiones alpha 1.1.0-alpha.0 a 1.1.0-alpha.14:
+
+- **Texto avanzado:** 79 fuentes libres de Google Fonts con ventana de vista previa y buscador; negrita y cursiva; borde, sombra, brillo y fondo; 16 modos de fusión (también para imágenes).
+- **Animaciones estilo CapCut:** 37 de entrada y salida y 19 generales en bucle, también letra por letra y palabra por palabra, con una galería donde cada animación se mueve en su tarjeta.
+- **Video sobre video:** capas de video que se mueven, escalan y recortan, con volumen propio, opacidad, modo de combinación, animaciones y filtros; usan una copia liviana para la vista previa.
+- **Efectos de video:** 29 efectos estilo CapCut (Sacudida, Glitch, VHS, Nieve, Neón, Caleidoscopio…) como capas con inicio y duración. En el celular desde «Capa» → «Efectos»; en el computador desde la pestaña «Efectos».
+- **Filtros:** 46 filtros con miniaturas por categorías, intensidad y 12 ajustes personalizados (tinte, matiz, luces, sombras, viñeta, nitidez, grano…). También en las capas de imagen y video.
+- **Transiciones:** 42 (antes 5) con galería animada hecha con los dos clips y «Aplicar a todos». Tocar el «+» entre clips abre la galería directo.
+- **Interfaz:** textos, imágenes y clips muestran arriba sus acciones y debajo una lista de funciones con su valor; los paneles de ajustes ya no oscurecen el video. Nuevo Ajustes → «Novedades de esta versión».
+- **Rendimiento y memoria:** la línea de tiempo y los paneles ya no se redibujan 60 veces por segundo al reproducir; el editor abre más rápido; filtros, efectos y transiciones comparten pocos contextos WebGL; las fotos grandes y los lienzos usan mucha menos memoria en iPhone.
+- **Correcciones:** las animaciones y los efectos se reproducen bien con sonido en iPhone, y un error del decodificador ya no rompe la reproducción.
+
+Pendiente para próximas versiones: guardar el proyecto, quitar el fondo y plantillas.
+
 ## [1.1.0-alpha.14] - 2026-12-14
 
 ### Rendimiento
