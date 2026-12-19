@@ -38,6 +38,7 @@ export {
   drawOverlay,
   isAnimated,
   measureOverlay,
+  IMAGE_FILL_SCALE,
   overlaysAt,
   videoOverlayTime,
   type BlendMode,

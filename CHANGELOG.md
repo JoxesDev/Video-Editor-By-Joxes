@@ -10,6 +10,13 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
+## [1.2.0-alpha.1] - 2026-12-19
+
+### Agregado
+- **Fondos ya hechos**: nueva pestaña "Fondos" en Medios con 45 fondos listos para usar: 16 colores (incluye pantalla verde), 14 degradados (atardecer, océano, aurora, malla…) y 15 diseños (lunares, rayas, cuadrícula, bokeh, confeti, rayos, ondas, retro, estrellas, geométrico, Memphis, papel, pizarra, neón…).
+- Al tocar uno se agrega en el cursor como capa que llena toda la pantalla, lista para ponerle texto encima. Se guarda y exporta como cualquier imagen; si ya estaba en el proyecto se reutiliza.
+- Los fondos se dibujan con código, así que no hacen la app más pesada ni necesitan internet.
+
 ## [1.2.0-alpha.0] - 2026-12-19
 
 ### Agregado

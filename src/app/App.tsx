@@ -111,7 +111,7 @@ export function App() {
         {editingClip && <ClipSectionBody clipId={editingClip.id} section={editingClip.section} />}
       </Sheet>
       <Sheet title="Medios" open={sheet === 'library'} onClose={close}>
-        <MediaLibrary />
+        <MediaLibrary onAdded={close} />
       </Sheet>
       {/* Mientras exporta no se puede cerrar: hay que cancelar */}
       <Sheet

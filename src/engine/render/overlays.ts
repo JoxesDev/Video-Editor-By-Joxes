@@ -146,6 +146,8 @@ export const videoOverlayTime = (o: VideoOverlay, t: number) => o.in + Math.max(
 const TEXT_BASE = 0.08;
 /** Ancho de una imagen con scale = 1: 30 % del ancho del lienzo. */
 const IMAGE_BASE = 0.3;
+/** scale con el que una imagen 16:9 llena todo el lienzo (fondos). */
+export const IMAGE_FILL_SCALE = 1 / IMAGE_BASE;
 /** Ancho de un video con scale = 1: 50 % del ancho del lienzo. */
 const VIDEO_BASE = 0.5;
 
