@@ -20,7 +20,10 @@ export interface MediaItem {
   name: string;
   file: File;
   kind: 'video' | 'image' | 'audio';
-  status: 'loading' | 'ready' | 'unsupported';
+  /** `missing`: el proyecto se abrió sin este archivo (importado en modo ligero). */
+  status: 'loading' | 'ready' | 'unsupported' | 'missing';
+  /** Clave del archivo en el almacenamiento de proyectos (se asigna al guardarlo). */
+  key?: string;
   info?: VideoInfo; // videos
   image?: { width: number; height: number }; // imágenes
   audio?: AudioInfo; // archivos de audio
@@ -101,6 +104,9 @@ interface ProjectState {
   splitAudioAt: (id: string, time: number) => void;
   /** Pasa el sonido de un clip a la pista de audio y silencia el clip (un solo paso de deshacer). */
   detachAudio: (clipId: string, audioMediaId: string, start: number) => void;
+
+  /** Reemplaza todo el proyecto (al abrir uno guardado). Borra el historial. */
+  replaceProject: (data: { media: MediaItem[]; clips: Clip[]; overlays: Overlay[]; audioClips: AudioClip[] }) => void;
 
   /** Guarda un punto de deshacer antes de una edición continua (arrastrar, escribir, deslizar). */
   beginEdit: () => void;
@@ -375,6 +381,16 @@ export const useProjectStore = create<ProjectState>((set, get) => {
         only('audio', right.id),
       );
     },
+
+    replaceProject: (data) =>
+      set({
+        ...data,
+        selectedClipId: null,
+        selectedOverlayId: null,
+        selectedAudioId: null,
+        past: [],
+        future: [],
+      }),
 
     // ── Historial ──────────────────────────────────────────────────────────
     beginEdit: () => set((s) => ({ past: [...s.past, snapshot(s)].slice(-HISTORY_LIMIT), future: [] })),

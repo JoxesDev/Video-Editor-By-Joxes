@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 export { useProjectStore, type MediaItem } from './store';
-export { audioPool, ensureWaveform, getImage, imagePool, loadAudio, loadImage, resolveAudio, sourcePool } from './sources';
+export { audioPool, ensureWaveform, getImage, imagePool, loadAudio, loadImage, proxyListeners, releaseAllSources, resolveAudio, sourcePool } from './sources';
 export { MAX_FADE, MIN_AUDIO, audioDuration, audioEnd, audioLanes, type AudioClip } from './audio';
 export {
   MIN_CLIP,

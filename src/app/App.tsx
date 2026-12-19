@@ -16,10 +16,11 @@ import { ExportPanel, useExportStore } from '@/features/export';
 import { ClipSectionBody, clipSectionLabel, type ClipSectionId } from '@/features/effects';
 import { OverlaySectionPanel, overlayItems, type OverlaySectionId } from '@/features/overlays';
 import { overlayLabel, useProjectStore } from '@/features/project';
+import { MissingMediaBanner, ProjectPanel, ProjectsHome, useProjectsStore } from '@/features/projects';
 import { EditorRail } from './EditorRail';
 import { DesktopEditor } from './DesktopEditor';
 
-type OpenSheet = 'library' | 'settings' | 'export' | 'overlay' | 'clip' | 'subtitles' | null;
+type OpenSheet = 'library' | 'settings' | 'export' | 'overlay' | 'clip' | 'subtitles' | 'project' | null;
 
 /** "Página" del atomic design: ensambla las features sobre el template. */
 export function App() {
@@ -53,19 +54,26 @@ export function App() {
     setSheet('clip');
   };
   const close = () => setSheet(null);
+  const currentProject = useProjectsStore((s) => s.currentId);
+  const projectName = useProjectsStore((s) => s.name);
+  const closing = useProjectsStore((s) => s.closing);
 
   return (
     <>
-      {/* Computador (mouse + pantalla ancha) y celular tienen distribuciones distintas */}
-      {isDesktop ? (
+      {/* Sin proyecto abierto: "Mis proyectos". Con proyecto: el editor (computador y celular
+          tienen distribuciones distintas). */}
+      {!currentProject ? (
+        <ProjectsHome onOpenSettings={() => setSheet('settings')} />
+      ) : isDesktop ? (
         <DesktopEditor
           onOpenExport={() => setSheet('export')}
           onOpenSettings={() => setSheet('settings')}
           onOpenSubtitles={() => setSheet('subtitles')}
+          onOpenProject={() => setSheet('project')}
         />
       ) : (
         <EditorLayout
-          rail={<EditorRail onOpenSettings={() => setSheet('settings')} />}
+          rail={<EditorRail onOpenSettings={() => setSheet('settings')} onOpenProject={() => setSheet('project')} />}
           preview={<Preview onEditOverlay={editOverlay} />}
           panel={
             <ActionPanel
@@ -118,10 +126,28 @@ export function App() {
       >
         <ExportPanel />
       </Sheet>
+      {currentProject && <MissingMediaBanner />}
+      <Sheet title={projectName || 'Proyecto'} open={sheet === 'project' && !!currentProject} onClose={close}>
+        <ProjectPanel />
+      </Sheet>
+      {closing && (
+        <div className="busy-overlay" role="status">
+          <span className="busy-overlay__spinner" />
+          Terminando de guardar los archivos…
+        </div>
+      )}
       <Sheet title="Subtítulos automáticos" open={sheet === 'subtitles'} onClose={close}>
         <SubtitlesPanel />
       </Sheet>
       <Sheet title="Ajustes" open={sheet === 'settings'} onClose={close}>
+        {currentProject && (
+          <>
+            <h3 className="sheet__section">Proyecto abierto</h3>
+            <button className="chip" onClick={() => setSheet('project')}>
+              {projectName}: guardar, puntos guardados y exportar .proyect
+            </button>
+          </>
+        )}
         <h3 className="sheet__section">Versión</h3>
         <VersionBadge />
         <h3 className="sheet__section">Novedades de esta versión</h3>
@@ -143,8 +169,13 @@ export function App() {
           </button>
         )}
         <h3 className="sheet__section">Pantalla</h3>
+        {fullscreen.supported && (
+          <button className="chip" onClick={fullscreen.toggle} style={{ marginBottom: 8 }}>
+            {fullscreen.isFullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'}
+          </button>
+        )}
         <ScreenInfo />
-        <h3 className="sheet__section">Proyecto</h3>
+        <h3 className="sheet__section">Código</h3>
         <p className="muted">
           Código abierto bajo licencia GPL-3.0.{' '}
           <a href="https://github.com/JoxesDev/Video-Editor-By-Joxes" target="_blank" rel="noreferrer">

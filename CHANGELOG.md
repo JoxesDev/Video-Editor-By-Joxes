@@ -10,6 +10,20 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
+## [1.2.0-alpha.0] - 2026-12-19
+
+### Agregado
+- **Mis proyectos**: al abrir la app aparece la lista de tus proyectos, con miniatura, nombre, duración, fecha y espacio que ocupan. Desde ahí puedes crear, abrir, renombrar, duplicar y borrar proyectos.
+- **Guardado automático**: todo se guarda solo unos segundos después de cada cambio y al salir de la app, en tu propio dispositivo (nada se sube a internet). Los videos, fotos y audios se copian al almacenamiento del navegador por pedazos, sin cargarlos enteros en memoria, y el mismo archivo usado en varios proyectos se guarda una sola vez.
+- **Botón Guardar**: además del guardado automático, crea un punto guardado con fecha. Desde el panel del proyecto puedes volver a cualquiera de los últimos 10; antes de restaurar se guarda el estado actual por si acaso.
+- Las copias livianas de los videos pesados también se guardan: al reabrir un proyecto no hay que esperar a que se vuelvan a crear.
+- **Archivo `.proyect`**: exporta un proyecto para pasarlo a otro equipo o tener un respaldo. **Completo** lleva los videos dentro y se abre igual en cualquier lado; **Ligero** lleva solo la edición (pocos KB) y al abrirlo pide buscar los archivos. Se importa desde "Mis proyectos".
+- Aviso "Faltan archivos" para volver a vincular los videos de un proyecto ligero, uno por uno o eligiendo varios a la vez (se reconocen por nombre y tamaño).
+- Computador: menú Archivo con Mis proyectos, Guardar (Ctrl+S) y el panel del proyecto; nombre del proyecto y estado del guardado en la barra superior.
+
+### Cambiado
+- Celular: el botón de pantalla completa pasa a Ajustes para dejar lugar a Mis proyectos y Guardar en la columna de la izquierda.
+
 ## [1.1.0-alpha.16] - 2026-12-18
 
 ### Cambiado

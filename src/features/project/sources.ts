@@ -82,3 +82,18 @@ export function ensureWaveform(mediaId: string): void {
     if (waveform) useProjectStore.getState().updateMedia(mediaId, { waveform });
   });
 }
+
+/**
+ * Avisos de copia liviana lista (id del medio y su archivo): el guardado de proyectos la
+ * copia al almacenamiento para no tener que volver a crearla al reabrir.
+ */
+export const proxyListeners = new Set<(mediaId: string, blob: Blob) => void>();
+
+/** Cierra todos los archivos abiertos del proyecto (al cambiar de proyecto). */
+export function releaseAllSources(ids: string[]): void {
+  for (const id of ids) sourcePool.release(id);
+  imagePool.clear();
+  for (const source of audioPool.values()) source.dispose();
+  audioPool.clear();
+  waveformsRequested.clear();
+}
