@@ -2,7 +2,7 @@
 // API pública del motor. Las features importan solo desde aquí.
 export { VideoSource, UnsupportedMediaError, WAVEFORM_RATE, type VideoInfo } from './decode/VideoSource';
 export { SourcePool } from './decode/SourcePool';
-export { Renderer2D } from './render/Renderer2D';
+export { Renderer2D, type VideoFit } from './render/Renderer2D';
 export {
   TimelinePlayer,
   type Composition,

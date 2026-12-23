@@ -33,6 +33,7 @@ export function useTimelinePlayer(canvasRef: RefObject<HTMLCanvasElement | null>
 
     const renderer = new Renderer2D(canvas, getImage);
     renderer.setResolution(...previewSize(canvas));
+    renderer.fit = useProjectStore.getState().fit;
     const player = new TimelinePlayer(renderer, (id) => sourcePool.preview(id), resolveAudio);
 
     // La resolución del lienzo sigue al tamaño en pantalla (en el celular, la mitad de píxeles).
@@ -53,6 +54,7 @@ export function useTimelinePlayer(canvasRef: RefObject<HTMLCanvasElement | null>
 
     const offStore = useProjectStore.subscribe((state, prev) => {
       if (state.aspect !== prev.aspect) player.setResolution(...previewSize(canvas));
+      if (state.fit !== prev.fit) player.setFit(state.fit);
       if (state.clips !== prev.clips) {
         // Cambiaron los clips: hay que volver a decodificar el cuadro.
         const next = buildComposition(state.clips, state.overlays, state.audioClips);

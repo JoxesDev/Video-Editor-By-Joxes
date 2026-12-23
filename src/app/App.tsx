@@ -8,7 +8,7 @@ import { useFullscreen } from '@/shared/hooks/useFullscreen';
 import { useAppHeight } from '@/shared/hooks/useAppHeight';
 import { useIsDesktop } from '@/shared/hooks/useIsDesktop';
 import { MediaLibrary } from '@/features/media-library';
-import { AspectButton, AspectPicker, Preview } from '@/features/preview';
+import { AspectButton, Preview, ProjectSettings } from '@/features/preview';
 import { Timeline } from '@/features/timeline';
 import { ActionPanel } from '@/features/toolbox';
 import { ChannelPicker, UpdateBanner, VersionBadge, WhatsNew } from '@/features/app-update';
@@ -20,7 +20,7 @@ import { MissingMediaBanner, ProjectPanel, ProjectsHome, useProjectsStore } from
 import { EditorRail } from './EditorRail';
 import { DesktopEditor } from './DesktopEditor';
 
-type OpenSheet = 'library' | 'settings' | 'export' | 'overlay' | 'clip' | 'subtitles' | 'project' | 'aspect' | null;
+type OpenSheet = 'library' | 'settings' | 'export' | 'overlay' | 'clip' | 'subtitles' | 'project' | 'projectSettings' | null;
 
 /** "Página" del atomic design: ensambla las features sobre el template. */
 export function App() {
@@ -70,7 +70,7 @@ export function App() {
           onOpenSettings={() => setSheet('settings')}
           onOpenSubtitles={() => setSheet('subtitles')}
           onOpenProject={() => setSheet('project')}
-          onOpenAspect={() => setSheet('aspect')}
+          onOpenProjectSettings={() => setSheet('projectSettings')}
         />
       ) : (
         <EditorLayout
@@ -78,7 +78,7 @@ export function App() {
           preview={
             <>
               <Preview onEditOverlay={editOverlay} />
-              <AspectButton className="aspect-btn--corner" onClick={() => setSheet('aspect')} />
+              <AspectButton className="aspect-btn--corner" onClick={() => setSheet('projectSettings')} />
             </>
           }
           panel={
@@ -142,8 +142,8 @@ export function App() {
           Terminando de guardar los archivos…
         </div>
       )}
-      <Sheet title="Formato" open={sheet === 'aspect' && !!currentProject} onClose={close} live>
-        <AspectPicker />
+      <Sheet title="Configuración del proyecto" open={sheet === 'projectSettings' && !!currentProject} onClose={close} live>
+        <ProjectSettings />
       </Sheet>
       <Sheet title="Subtítulos automáticos" open={sheet === 'subtitles'} onClose={close}>
         <SubtitlesPanel />
@@ -152,6 +152,9 @@ export function App() {
         {currentProject && (
           <>
             <h3 className="sheet__section">Proyecto abierto</h3>
+            <button className="chip" onClick={() => setSheet('projectSettings')} style={{ marginBottom: 8 }}>
+              Configuración del proyecto: formato y ajuste del video
+            </button>
             <button className="chip" onClick={() => setSheet('project')}>
               {projectName}: guardar, puntos guardados y exportar .proyect
             </button>

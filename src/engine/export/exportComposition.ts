@@ -14,7 +14,7 @@ import {
   type VideoSample,
   type VideoSampleSink,
 } from 'mediabunny';
-import { Renderer2D } from '../render/Renderer2D';
+import { Renderer2D, type VideoFit } from '../render/Renderer2D';
 import { overlaysAt, videoOverlayTime, type ImageResolver, type VideoOverlay } from '../render/overlays';
 import { loadFonts } from '../render/fonts';
 import {
@@ -30,6 +30,8 @@ export interface ExportOptions {
   width: number;
   height: number;
   fps: number;
+  /** Cómo entra el video en el lienzo (por defecto, completo con bandas). */
+  fit?: VideoFit;
   /** Progreso de 0 a 1. */
   onProgress?: (progress: number) => void;
   signal?: AbortSignal;
@@ -147,6 +149,7 @@ export async function exportComposition(
 
   const canvas = document.createElement('canvas');
   const renderer = new Renderer2D(canvas, options.getImage, true);
+  renderer.fit = options.fit ?? 'contain';
   renderer.setResolution(width, height);
 
   const output = new Output({ format, target: new BufferTarget() });

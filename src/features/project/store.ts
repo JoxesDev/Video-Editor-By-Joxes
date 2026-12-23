@@ -12,7 +12,7 @@ import {
   trimClip,
   type Clip,
 } from './timeline';
-import { DEFAULT_ASPECT, aspectRatio, type AspectId } from './aspect';
+import { DEFAULT_ASPECT, DEFAULT_FIT, aspectRatio, type AspectId, type VideoFit } from './aspect';
 import { MIN_OVERLAY, refitOverlay, newEffectOverlay, newImageOverlay, newTextOverlay, newVideoOverlay, type Overlay } from './overlays';
 import { MIN_AUDIO, audioDuration, type AudioClip } from './audio';
 
@@ -39,6 +39,7 @@ export interface MediaItem {
 /** Lo que guarda el historial para deshacer/rehacer. */
 interface Snapshot {
   aspect: AspectId;
+  fit: VideoFit;
   clips: Clip[];
   overlays: Overlay[];
   audioClips: AudioClip[];
@@ -53,6 +54,8 @@ const HISTORY_LIMIT = 100;
 interface ProjectState {
   /** Relación de aspecto del lienzo. */
   aspect: AspectId;
+  /** Cómo entra el video principal en el lienzo: con bandas o llenándolo. */
+  fit: VideoFit;
   media: MediaItem[];
   clips: Clip[];
   overlays: Overlay[];
@@ -69,6 +72,8 @@ interface ProjectState {
 
   /** Cambia el formato del lienzo (se puede deshacer). */
   setAspect: (aspect: AspectId) => void;
+  /** Cambia el ajuste del video al lienzo (se puede deshacer). */
+  setFit: (fit: VideoFit) => void;
 
   // Clips
   addClip: (mediaId: string) => void;
@@ -113,7 +118,7 @@ interface ProjectState {
   detachAudio: (clipId: string, audioMediaId: string, start: number) => void;
 
   /** Reemplaza todo el proyecto (al abrir uno guardado). Borra el historial. */
-  replaceProject: (data: { aspect: AspectId; media: MediaItem[]; clips: Clip[]; overlays: Overlay[]; audioClips: AudioClip[] }) => void;
+  replaceProject: (data: { aspect: AspectId; fit: VideoFit; media: MediaItem[]; clips: Clip[]; overlays: Overlay[]; audioClips: AudioClip[] }) => void;
 
   /** Guarda un punto de deshacer antes de una edición continua (arrastrar, escribir, deslizar). */
   beginEdit: () => void;
@@ -124,6 +129,7 @@ interface ProjectState {
 export const useProjectStore = create<ProjectState>((set, get) => {
   const snapshot = (s: ProjectState): Snapshot => ({
     aspect: s.aspect,
+    fit: s.fit,
     clips: s.clips,
     overlays: s.overlays,
     audioClips: s.audioClips,
@@ -142,6 +148,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
 
   const restore = (snap: Snapshot, s: ProjectState) => ({
     aspect: snap.aspect,
+    fit: snap.fit,
     clips: snap.clips,
     overlays: snap.overlays,
     audioClips: snap.audioClips,
@@ -169,6 +176,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
 
   return {
     aspect: DEFAULT_ASPECT,
+    fit: DEFAULT_FIT,
     media: [],
     clips: [],
     overlays: [],
@@ -198,6 +206,10 @@ export const useProjectStore = create<ProjectState>((set, get) => {
         aspect,
         overlays: overlays.map((o) => refitOverlay(o, aspectRatio(current), aspectRatio(aspect), imageRatio(o))),
       });
+    },
+
+    setFit: (fit) => {
+      if (fit !== get().fit) commit({ fit });
     },
 
     // ── Clips ──────────────────────────────────────────────────────────────

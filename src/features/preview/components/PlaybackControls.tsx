@@ -4,10 +4,10 @@ import { IconButton } from '@/shared/ui';
 import { formatTimecode } from '@/shared/lib/time';
 import { useProjectStore } from '@/features/project';
 import { usePlaybackStore } from '../store';
-import { AspectButton } from './AspectPicker';
+import { AspectButton } from './ProjectSettings';
 
 /** Controles de reproducción bajo la vista previa (escritorio). */
-export function PlaybackControls({ onOpenAspect }: { onOpenAspect: () => void }) {
+export function PlaybackControls({ onOpenProjectSettings }: { onOpenProjectSettings: () => void }) {
   const player = usePlaybackStore((s) => s.player);
   const playing = usePlaybackStore((s) => s.playing);
   const duration = usePlaybackStore((s) => s.duration);
@@ -35,7 +35,7 @@ export function PlaybackControls({ onOpenAspect }: { onOpenAspect: () => void })
       </div>
       <div className="transport__end">
         <span className="transport__time transport__time--total">{formatTimecode(duration)}</span>
-        <AspectButton onClick={onOpenAspect} />
+        <AspectButton onClick={onOpenProjectSettings} />
       </div>
     </div>
   );

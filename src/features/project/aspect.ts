@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Relación de aspecto (formato) del lienzo del proyecto y tamaños que salen de ella.
 
+import type { VideoFit } from '@/engine';
+
 /** Los ids se guardan en los proyectos: no cambiarlos. */
 export const ASPECTS = [
   { id: '16:9', ratio: 16 / 9, label: 'Horizontal', use: 'YouTube, TV' },
@@ -17,6 +19,10 @@ export const DEFAULT_ASPECT: AspectId = '16:9';
 
 export const isAspect = (v: unknown): v is AspectId => ASPECTS.some((a) => a.id === v);
 export const aspectRatio = (id: AspectId): number => ASPECTS.find((a) => a.id === id)!.ratio;
+
+export type { VideoFit };
+export const DEFAULT_FIT: VideoFit = 'contain';
+export const isFit = (v: unknown): v is VideoFit => v === 'contain' || v === 'cover';
 
 const even = (n: number) => Math.round(n / 2) * 2; // los códecs piden medidas pares
 

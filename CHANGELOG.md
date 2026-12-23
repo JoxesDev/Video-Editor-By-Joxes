@@ -10,6 +10,12 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
+## [1.2.0-alpha.3] - 2026-12-23
+
+### Agregado
+- **Configuración del proyecto**: el formato y el ajuste del video están juntos en un solo lugar. Se abre con el botón del formato (en la vista previa del celular o junto a la duración en el computador), desde Ajustes o desde Archivo → Configuración del proyecto.
+- **Ajuste del video**: «Ajustar» muestra el video completo con bandas negras (como hasta ahora) y «Llenar» lo recorta para que ocupe toda la pantalla. Vale para todos los clips del video principal, se ve en vivo, se puede deshacer, se guarda con el proyecto y se respeta al exportar.
+
 ## [1.2.0-alpha.2] - 2026-12-23
 
 ### Agregado

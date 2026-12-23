@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { create } from 'zustand';
 import { ExportCancelledError, loadExporter } from '@/engine';
-import { aspectRatio, buildComposition, canvasSize, getImage, resolveAudio, sourcePool, useProjectStore, type AspectId } from '@/features/project';
+import { aspectRatio, buildComposition, canvasSize, getImage, resolveAudio, sourcePool, useProjectStore, type AspectId, type VideoFit } from '@/features/project';
 import { usePlaybackStore } from '@/features/preview';
 
 /** Lado corto del video exportado; el otro lado sale del formato del proyecto. */
@@ -70,7 +70,7 @@ export const useExportStore = create<ExportState>((set, get) => ({
     if (get().status === 'exporting') return;
     get().reset();
     const { resolution, fps } = get();
-    const { aspect, clips, overlays, audioClips } = useProjectStore.getState();
+    const { aspect, fit, clips, overlays, audioClips } = useProjectStore.getState();
     const comp = buildComposition(clips, overlays, audioClips);
     usePlaybackStore.getState().player?.pause();
 
@@ -84,6 +84,7 @@ export const useExportStore = create<ExportState>((set, get) => ({
       const out = await exportComposition(comp, (id) => sourcePool.get(id), {
         ...canvasSize(aspect, RESOLUTIONS[resolution]),
         fps,
+        fit,
         getImage,
         resolveAudio,
         signal: controller.signal,
@@ -128,6 +129,7 @@ export const useExportStore = create<ExportState>((set, get) => ({
 export function suggestExport(
   sources: { width: number; height: number; fps: number }[],
   aspect: AspectId,
+  fit: VideoFit,
 ): {
   resolution: Resolution;
   fps: number;
@@ -136,11 +138,11 @@ export function suggestExport(
 } {
   if (sources.length === 0) return { resolution: '1080p', fps: 30, sourceFps: 30, sourceHeight: 1080 };
   const sourceFps = Math.max(...sources.map((s) => s.fps));
-  // Lado corto que debe tener el lienzo para que el video, ajustado adentro, no pierda detalle.
+  // Lado corto que debe tener el lienzo para que el video, ajustado o recortado, no pierda detalle.
   const ratio = aspectRatio(aspect);
   const sourceHeight = Math.max(
     ...sources.map((s) => {
-      const width = Math.max(s.width, s.height * ratio);
+      const width = (fit === 'cover' ? Math.min : Math.max)(s.width, s.height * ratio);
       return Math.min(width, width / ratio);
     }),
   );

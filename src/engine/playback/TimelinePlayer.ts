@@ -5,7 +5,7 @@ import type { Renderer2D } from '../render/Renderer2D';
 import { overlaysAt, videoOverlayTime, type CompositionOverlay, type VideoOverlay } from '../render/overlays';
 import type { FilterSettings } from '../render/filters';
 import type { Transition, TransitionType } from '../render/transitions';
-import type { Layer, Scene } from '../render/Renderer2D';
+import type { Layer, Scene, VideoFit } from '../render/Renderer2D';
 
 /** Un clip ya ubicado en la línea de tiempo. Todos los tiempos en segundos. */
 export interface CompositionClip {
@@ -343,6 +343,13 @@ export class TimelinePlayer {
   setResolution(width: number, height: number): void {
     if (width === this.renderer.width && height === this.renderer.height) return;
     this.renderer.setResolution(width, height);
+    void this.seek(this.time);
+  }
+
+  /** Cambia cómo entra el video en el lienzo (con bandas o llenándolo). */
+  setFit(fit: VideoFit): void {
+    if (fit === this.renderer.fit) return;
+    this.renderer.fit = fit;
     void this.seek(this.time);
   }
 

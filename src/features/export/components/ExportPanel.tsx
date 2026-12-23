@@ -17,7 +17,8 @@ export function ExportPanel() {
   const media = useProjectStore((s) => s.media);
   const sources = media.filter((m) => m.info && clips.some((c) => c.mediaId === m.id)).map((m) => m.info!);
   const aspect = useProjectStore((s) => s.aspect);
-  const suggestion = suggestExport(sources, aspect);
+  const fit = useProjectStore((s) => s.fit);
+  const suggestion = suggestExport(sources, aspect, fit);
   const size = canvasSize(aspect, RESOLUTIONS[state.resolution]);
   const applySuggestion = state.applySuggestion;
   const suggestedResolution = suggestion.resolution;
