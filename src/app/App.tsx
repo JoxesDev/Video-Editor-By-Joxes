@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
+import { ChevronRight, History, SlidersHorizontal } from 'lucide-react';
 import { SubtitlesPanel } from '@/features/subtitles';
 import { InstallGuide, isInstalled, useInstallStore } from '@/features/install';
 import { EditorLayout, RotateDeviceOverlay, Sheet, Toaster } from '@/shared/ui';
@@ -152,12 +153,20 @@ export function App() {
         {currentProject && (
           <>
             <h3 className="sheet__section">Proyecto abierto</h3>
-            <button className="chip" onClick={() => setSheet('projectSettings')} style={{ marginBottom: 8 }}>
-              Configuración del proyecto: formato y ajuste del video
-            </button>
-            <button className="chip" onClick={() => setSheet('project')}>
-              {projectName}: guardar, puntos guardados y exportar .proyect
-            </button>
+            <div className="link-rows">
+              <LinkRow
+                icon={<SlidersHorizontal size={20} />}
+                title="Configuración del proyecto"
+                detail="Formato y ajuste del video"
+                onClick={() => setSheet('projectSettings')}
+              />
+              <LinkRow
+                icon={<History size={20} />}
+                title={projectName}
+                detail="Nombre, puntos guardados y exportar .proyect"
+                onClick={() => setSheet('project')}
+              />
+            </div>
           </>
         )}
         <h3 className="sheet__section">Versión</h3>
@@ -203,6 +212,20 @@ export function App() {
       )}
       <InstallGuide />
     </>
+  );
+}
+
+/** Fila de Ajustes que abre otro panel. */
+function LinkRow({ icon, title, detail, onClick }: { icon: ReactNode; title: string; detail: string; onClick: () => void }) {
+  return (
+    <button className="link-row" onClick={onClick}>
+      {icon}
+      <span className="link-row__text">
+        <strong>{title}</strong>
+        <span className="muted">{detail}</span>
+      </span>
+      <ChevronRight size={18} />
+    </button>
   );
 }
 

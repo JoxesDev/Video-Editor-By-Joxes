@@ -10,6 +10,13 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
+## [1.2.0-alpha.4] - 2026-12-23
+
+### Cambiado
+- **Configuración del proyecto** rediseñada: los formatos son tarjetas con su forma y se ven los 7 a la vez, sin deslizar una lista larga. Debajo se indica para qué sirve el elegido y el tamaño máximo al exportar.
+- El ajuste del video se elige con dos miniaturas de tu propio video, que muestran cómo queda con «Ajustar» y con «Llenar» en el formato actual. Si el video ya calza con el formato, lo dice.
+- En Ajustes, las entradas del proyecto abierto ahora son filas con ícono.
+
 ## [1.2.0-alpha.3] - 2026-12-23
 
 ### Agregado

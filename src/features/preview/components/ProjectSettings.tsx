@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { ASPECTS, aspectRatio, useProjectStore, type AspectId, type VideoFit } from '@/features/project';
+import { ASPECTS, aspectRatio, canvasSize, useProjectStore, type AspectId, type VideoFit } from '@/features/project';
 
 /** Rectángulo con la forma del formato, dentro de un cuadro de `size` px. */
 function Shape({ aspect, size }: { aspect: AspectId; size: number }) {
@@ -22,70 +22,99 @@ export function AspectButton({ onClick, className = '' }: { onClick: () => void;
   );
 }
 
-/** Lista de formatos: al tocar uno, el lienzo cambia en vivo (se puede deshacer). */
+/** Tarjetas de formatos: al tocar una, el lienzo cambia en vivo (se puede deshacer). */
 function AspectPicker() {
   const aspect = useProjectStore((s) => s.aspect);
   const setAspect = useProjectStore((s) => s.setAspect);
+  const current = ASPECTS.find((a) => a.id === aspect)!;
+  const { width, height } = canvasSize(aspect, 1080);
   return (
-    <div className="aspect-list" role="radiogroup" aria-label="Formato">
-      {ASPECTS.map((a) => (
-        <button
-          key={a.id}
-          role="radio"
-          aria-checked={a.id === aspect}
-          className={`aspect-option ${a.id === aspect ? 'is-active' : ''}`}
-          onClick={() => setAspect(a.id)}
-        >
-          <Shape aspect={a.id} size={28} />
-          <span className="aspect-option__text">
-            <strong>
-              {a.id} · {a.label}
-            </strong>
-            <span className="muted">{a.use}</span>
-          </span>
-        </button>
-      ))}
-    </div>
+    <>
+      <div className="aspect-grid" role="radiogroup" aria-label="Formato">
+        {ASPECTS.map((a) => (
+          <button
+            key={a.id}
+            role="radio"
+            aria-checked={a.id === aspect}
+            aria-label={`${a.id} ${a.label}, ${a.use}`}
+            className={`setting-card aspect-card ${a.id === aspect ? 'is-active' : ''}`}
+            onClick={() => setAspect(a.id)}
+          >
+            <Shape aspect={a.id} size={26} />
+            <strong>{a.id}</strong>
+            <span className="muted">{a.short}</span>
+          </button>
+        ))}
+      </div>
+      <p className="muted project-settings__hint">
+        {current.label} · {current.use} · <span className="nowrap">hasta {width} × {height}</span>
+      </p>
+    </>
   );
 }
 
 const FITS: { id: VideoFit; label: string; hint: string }[] = [
-  { id: 'contain', label: 'Ajustar', hint: 'El video se ve completo, con bandas negras si no calza con el formato.' },
-  { id: 'cover', label: 'Llenar', hint: 'El video ocupa toda la pantalla; lo que sobra a los lados o arriba y abajo se recorta.' },
+  { id: 'contain', label: 'Ajustar', hint: 'Se ve el video completo, con bandas negras.' },
+  { id: 'cover', label: 'Llenar', hint: 'Ocupa toda la pantalla; se recorta lo que sobra.' },
 ];
 
-/** Cómo entra el video principal en el lienzo. */
+/** Espacio máximo del lienzo en miniatura de las tarjetas de ajuste, en px. */
+const FIT_PREVIEW = { width: 76, height: 44 };
+
+/** Cómo entra el video principal en el lienzo, mostrado con el primer clip del proyecto. */
 function FitPicker() {
   const fit = useProjectStore((s) => s.fit);
   const setFit = useProjectStore((s) => s.setFit);
+  const canvas = aspectRatio(useProjectStore((s) => s.aspect));
+  const media = useProjectStore((s) => s.media.find((m) => m.id === s.clips[0]?.mediaId));
+  // Sin video todavía: un ejemplo de la orientación contraria, para que se note la diferencia.
+  const video = media?.info?.height ? media.info.width / media.info.height : canvas >= 1 ? 9 / 16 : 16 / 9;
+  const matches = Math.abs(video / canvas - 1) < 0.02;
+  const width = Math.min(FIT_PREVIEW.width, FIT_PREVIEW.height * canvas);
   return (
     <>
-      <div className="segmented" role="radiogroup" aria-label="Ajuste del video">
+      <div className="fit-grid" role="radiogroup" aria-label="Ajuste del video">
         {FITS.map((f) => (
           <button
             key={f.id}
             role="radio"
             aria-checked={f.id === fit}
-            className={f.id === fit ? 'is-active' : ''}
+            className={`setting-card fit-card ${f.id === fit ? 'is-active' : ''}`}
             onClick={() => setFit(f.id)}
           >
-            {f.label}
+            <span className="fit-card__stage" style={{ height: FIT_PREVIEW.height }}>
+              <span className="fit-card__canvas" style={{ width, height: width / canvas }}>
+                <span
+                  className="fit-card__video"
+                  style={
+                    f.id === 'cover'
+                      ? { width: '100%', height: '100%' }
+                      : { width: `${Math.min(1, video / canvas) * 100}%`, height: `${Math.min(1, canvas / video) * 100}%` }
+                  }
+                >
+                  {media?.thumbnail && <img src={media.thumbnail} alt="" />}
+                </span>
+              </span>
+            </span>
+            <strong>{f.label}</strong>
           </button>
         ))}
       </div>
-      <p className="muted project-settings__hint">{FITS.find((f) => f.id === fit)!.hint}</p>
+      <p className="muted project-settings__hint">
+        {matches ? 'Tu video ya calza con este formato: se ve igual de las dos formas.' : FITS.find((f) => f.id === fit)!.hint}
+      </p>
     </>
   );
 }
 
-/** Configuración del proyecto: ajuste del video y formato. Se guarda con él y se puede deshacer. */
+/** Configuración del proyecto: formato y ajuste del video. Se guarda con él y se puede deshacer. */
 export function ProjectSettings() {
   return (
     <div className="project-settings">
-      <h3 className="sheet__section">Ajuste del video</h3>
-      <FitPicker />
       <h3 className="sheet__section">Formato</h3>
       <AspectPicker />
+      <h3 className="sheet__section">Ajuste del video</h3>
+      <FitPicker />
     </div>
   );
 }

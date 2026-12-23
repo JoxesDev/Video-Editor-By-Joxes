@@ -5,13 +5,13 @@ import type { VideoFit } from '@/engine';
 
 /** Los ids se guardan en los proyectos: no cambiarlos. */
 export const ASPECTS = [
-  { id: '16:9', ratio: 16 / 9, label: 'Horizontal', use: 'YouTube, TV' },
-  { id: '9:16', ratio: 9 / 16, label: 'Vertical', use: 'TikTok, Reels, Shorts' },
-  { id: '1:1', ratio: 1, label: 'Cuadrado', use: 'Publicaciones' },
-  { id: '4:5', ratio: 4 / 5, label: 'Retrato', use: 'Feed de Instagram' },
-  { id: '3:4', ratio: 3 / 4, label: 'Vertical clásico', use: 'Fotos y feed' },
-  { id: '4:3', ratio: 4 / 3, label: 'Clásico', use: 'TV antigua, tablets' },
-  { id: '21:9', ratio: 21 / 9, label: 'Cine', use: 'Pantalla ancha' },
+  { id: '16:9', ratio: 16 / 9, label: 'Horizontal', short: 'YouTube', use: 'YouTube, TV' },
+  { id: '9:16', ratio: 9 / 16, label: 'Vertical', short: 'TikTok', use: 'TikTok, Reels, Shorts' },
+  { id: '1:1', ratio: 1, label: 'Cuadrado', short: 'Cuadrado', use: 'Publicaciones' },
+  { id: '4:5', ratio: 4 / 5, label: 'Retrato', short: 'Instagram', use: 'Feed de Instagram' },
+  { id: '3:4', ratio: 3 / 4, label: 'Vertical clásico', short: 'Fotos', use: 'Fotos y feed' },
+  { id: '4:3', ratio: 4 / 3, label: 'Clásico', short: 'Clásico', use: 'TV antigua, tablets' },
+  { id: '21:9', ratio: 21 / 9, label: 'Cine', short: 'Cine', use: 'Pantalla ancha' },
 ] as const;
 
 export type AspectId = (typeof ASPECTS)[number]['id'];

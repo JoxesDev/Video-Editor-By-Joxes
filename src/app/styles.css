@@ -323,14 +323,43 @@ a { color: var(--accent); }
 .aspect-shape > span { border: 2px solid currentColor; border-radius: 3px; }
 .project-settings .sheet__section:first-child { margin-top: 0; }
 .project-settings__hint { margin: 8px 0 0; font-size: 12px; }
-.aspect-list { display: flex; flex-direction: column; gap: 8px; }
-.aspect-option {
+.project-settings .nowrap { white-space: nowrap; }
+.aspect-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.fit-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.setting-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  border: 1.5px solid transparent;
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.setting-card:hover { border-color: var(--border); }
+.setting-card.is-active { border-color: var(--accent); background: rgba(34, 211, 238, 0.12); }
+.setting-card.is-active strong, .setting-card.is-active .aspect-shape { color: var(--accent); }
+.aspect-card { gap: 1px; padding: 8px 2px 6px; }
+.aspect-card .aspect-shape { margin-bottom: 4px; }
+.aspect-card .muted { font-size: 10.5px; }
+.fit-card { gap: 6px; padding: 8px 6px; }
+.fit-card__stage { display: grid; place-items: center; }
+.fit-card__canvas { display: grid; place-items: center; overflow: hidden; border-radius: 4px; background: #000; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.35); }
+.fit-card__video { display: block; overflow: hidden; background: linear-gradient(135deg, #22d3ee, #8b5cf6); }
+.fit-card__video img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+/* Entradas de Ajustes que llevan a otro panel */
+.link-rows { display: flex; flex-direction: column; gap: 8px; }
+.link-row {
   display: flex;
   align-items: center;
   gap: 12px;
   min-height: 48px;
   padding: 8px 12px;
-  border: 1px solid var(--border);
+  border: 0;
   border-radius: 12px;
   background: var(--surface-2);
   color: var(--text);
@@ -338,10 +367,11 @@ a { color: var(--accent); }
   text-align: left;
   cursor: pointer;
 }
-.aspect-option.is-active { border-color: var(--accent); background: rgba(34, 211, 238, 0.12); }
-.aspect-option.is-active .aspect-shape { color: var(--accent); }
-.aspect-option__text { display: flex; flex-direction: column; gap: 1px; font-size: 13px; }
-.aspect-option__text .muted { font-size: 12px; }
+.link-row:hover { background: #3a3a42; }
+.link-row svg { flex: none; }
+.link-row__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; font-size: 13px; }
+.link-row__text strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.link-row__text .muted { font-size: 12px; }
 
 /* ── Feature: toolbox (panel derecho) ───────────────────────────────────── */
 .action-panel { position: relative; height: 100%; container-type: size; }
@@ -1391,6 +1421,14 @@ a { color: var(--accent); }
   .timeline__track { margin: 2px 0 8px; }
   .timeline__add { top: 30px; bottom: 8px; }
   .preview__empty { inset: 4px; }
+  /* Configuración del proyecto: que entre completa sin deslizar */
+  .project-settings { margin-top: -6px; }
+  .project-settings .sheet__section { margin: 10px 0 6px; }
+  .project-settings__hint { margin-top: 5px; }
+  .aspect-grid { gap: 6px; }
+  .aspect-card { padding: 5px 2px 4px; line-height: 1.2; }
+  .aspect-card .aspect-shape { margin-bottom: 2px; }
+  .fit-card { flex-direction: row; justify-content: center; gap: 10px; padding: 6px; }
   .preview__empty svg { width: 28px; height: 28px; }
   .clip__label { font-size: 10px; }
   .timeline__done { width: 44px; height: 44px; right: 6px; bottom: 6px; }
