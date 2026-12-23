@@ -10,6 +10,14 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
+## [1.2.0-alpha.5] - 2026-12-23
+
+### Corregido
+- iPhone con la app instalada: al abrirla en horizontal, la interfaz podía quedar cortada, con una franja vacía abajo del alto de la barra de estado. Es un error de iOS al calcular el tamaño de la ventana; ahora el editor le pide la pantalla completa al abrir, al girar y al volver a la app.
+
+### Cambiado
+- Ajustes → Pantalla muestra también el alto del documento, para diagnosticar problemas de tamaño.
+
 ## [1.2.0-alpha.4] - 2026-12-23
 
 ### Cambiado

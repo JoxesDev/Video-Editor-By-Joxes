@@ -238,7 +238,8 @@ function ScreenInfo() {
   return (
     <p className="muted screen-info">
       Ventana {window.innerWidth}×{window.innerHeight} · visible {Math.round(vv?.width ?? 0)}×
-      {Math.round(vv?.height ?? 0)} · pantalla {screen.width}×{screen.height} ·{' '}
+      {Math.round(vv?.height ?? 0)} · documento {document.documentElement.offsetHeight} · pantalla{' '}
+      {screen.width}×{screen.height} ·{' '}
       {standalone ? 'app instalada' : 'navegador'}
     </p>
   );

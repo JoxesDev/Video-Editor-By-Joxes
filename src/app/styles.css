@@ -17,7 +17,14 @@
 }
 
 * { box-sizing: border-box; }
-html, body { height: 100%; height: var(--app-height, 100%); overflow: hidden; }
+html, body { height: 100%; height: var(--doc-height, 100%); overflow: hidden; }
+/* App instalada en iOS: el documento mide la pantalla completa desde el primer momento, para que
+   iOS no deje corta la ventana (ver useAppHeight). */
+@supports (-webkit-touch-callout: none) {
+  @media (display-mode: standalone), (display-mode: fullscreen) {
+    html, body { height: var(--doc-height, 100vh); }
+  }
+}
 body {
   margin: 0;
   background: var(--bg);
