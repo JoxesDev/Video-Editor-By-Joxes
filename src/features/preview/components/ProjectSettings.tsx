@@ -40,26 +40,26 @@ function AspectPicker() {
             className={`setting-card aspect-card ${a.id === aspect ? 'is-active' : ''}`}
             onClick={() => setAspect(a.id)}
           >
-            <Shape aspect={a.id} size={26} />
+            <Shape aspect={a.id} size={22} />
             <strong>{a.id}</strong>
             <span className="muted">{a.short}</span>
           </button>
         ))}
       </div>
       <p className="muted project-settings__hint">
-        {current.label} · {current.use} · <span className="nowrap">hasta {width} × {height}</span>
+        {current.label} · hasta {width} × {height}
       </p>
     </>
   );
 }
 
 const FITS: { id: VideoFit; label: string; hint: string }[] = [
-  { id: 'contain', label: 'Ajustar', hint: 'Se ve el video completo, con bandas negras.' },
-  { id: 'cover', label: 'Llenar', hint: 'Ocupa toda la pantalla; se recorta lo que sobra.' },
+  { id: 'contain', label: 'Ajustar', hint: 'Video completo, con bandas negras.' },
+  { id: 'cover', label: 'Llenar', hint: 'Sin bandas; se recorta lo que sobra.' },
 ];
 
 /** Espacio máximo del lienzo en miniatura de las tarjetas de ajuste, en px. */
-const FIT_PREVIEW = { width: 76, height: 44 };
+const FIT_PREVIEW = { width: 72, height: 38 };
 
 /** Cómo entra el video principal en el lienzo, mostrado con el primer clip del proyecto. */
 function FitPicker() {
@@ -101,7 +101,7 @@ function FitPicker() {
         ))}
       </div>
       <p className="muted project-settings__hint">
-        {matches ? 'Tu video ya calza con este formato: se ve igual de las dos formas.' : FITS.find((f) => f.id === fit)!.hint}
+        {matches ? 'Tu video ya calza: se ve igual en los dos.' : FITS.find((f) => f.id === fit)!.hint}
       </p>
     </>
   );

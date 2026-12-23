@@ -330,7 +330,6 @@ a { color: var(--accent); }
 .aspect-shape > span { border: 2px solid currentColor; border-radius: 3px; }
 .project-settings .sheet__section:first-child { margin-top: 0; }
 .project-settings__hint { margin: 8px 0 0; font-size: 12px; }
-.project-settings .nowrap { white-space: nowrap; }
 .aspect-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .fit-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .setting-card {
@@ -1435,7 +1434,10 @@ a { color: var(--accent); }
   .aspect-grid { gap: 6px; }
   .aspect-card { padding: 5px 2px 4px; line-height: 1.2; }
   .aspect-card .aspect-shape { margin-bottom: 2px; }
-  .fit-card { flex-direction: row; justify-content: center; gap: 10px; padding: 6px; }
+  .fit-card { gap: 3px; padding: 6px 4px 4px; line-height: 1.2; }
+  /* En el iPhone la zona segura le quita unos 60 px de ancho al panel. */
+  .sheet--live .sheet__title { font-size: 15px; }
+  .sheet--live .sheet__body:has(.project-settings) { padding: 12px 14px 8px; }
   .preview__empty svg { width: 28px; height: 28px; }
   .clip__label { font-size: 10px; }
   .timeline__done { width: 44px; height: 44px; right: 6px; bottom: 6px; }

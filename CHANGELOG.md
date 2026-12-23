@@ -10,6 +10,11 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
+## [1.2.0-alpha.6] - 2026-12-23
+
+### Corregido
+- Configuración del proyecto en iPhone: las miniaturas de «Ajustar» y «Llenar» se salían de sus tarjetas y tapaban el texto. Ahora la miniatura va arriba y el nombre abajo, el título cabe en una línea y todo entra sin deslizar aunque la zona de la cámara le quite ancho al panel.
+
 ## [1.2.0-alpha.5] - 2026-12-23
 
 ### Corregido
