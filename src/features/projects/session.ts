@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { create } from 'zustand';
 import {
+  DEFAULT_ASPECT,
   loadAudio,
   loadImage,
   proxyListeners,
@@ -76,7 +77,7 @@ let restoring = false;
 
 /** La edición actual en el formato guardado. */
 function buildDoc(): ProjectDoc {
-  const { media, clips, overlays, audioClips } = project();
+  const { aspect, media, clips, overlays, audioClips } = project();
   const saved: SavedMedia[] = [];
   for (const m of media) {
     if (m.status === 'unsupported') continue;
@@ -100,6 +101,7 @@ function buildDoc(): ProjectDoc {
   return {
     format: PROJECT_FORMAT,
     app: __APP_VERSION__,
+    aspect,
     media: saved,
     clips: clips.filter((c) => used.has(c.mediaId)),
     overlays: overlays.filter(
@@ -178,7 +180,13 @@ useProjectStore.subscribe((s, prev) => {
   if (s.media !== prev.media) {
     for (const m of s.media) if (m.status === 'ready' && !m.key && !persisting.has(m.id)) void persistMedia(m);
   }
-  if (s.media !== prev.media || s.clips !== prev.clips || s.overlays !== prev.overlays || s.audioClips !== prev.audioClips) {
+  if (
+    s.aspect !== prev.aspect ||
+    s.media !== prev.media ||
+    s.clips !== prev.clips ||
+    s.overlays !== prev.overlays ||
+    s.audioClips !== prev.audioClips
+  ) {
     scheduleSave();
   }
 });
@@ -282,7 +290,13 @@ export async function openProject(id: string): Promise<void> {
       thumbnail: m.thumbnail,
     }));
     restoring = true;
-    project().replaceProject({ media, clips: doc.clips, overlays: doc.overlays, audioClips: doc.audioClips });
+    project().replaceProject({
+      aspect: doc.aspect ?? DEFAULT_ASPECT,
+      media,
+      clips: doc.clips,
+      overlays: doc.overlays,
+      audioClips: doc.audioClips,
+    });
     restoring = false;
     setState({ currentId: id, name: meta.name, saveState: 'saved', savedAt: meta.updatedAt });
 
@@ -325,7 +339,7 @@ export async function closeProject(): Promise<void> {
   await flush();
   resetSession();
   restoring = true;
-  project().replaceProject({ media: [], clips: [], overlays: [], audioClips: [] });
+  project().replaceProject({ aspect: DEFAULT_ASPECT, media: [], clips: [], overlays: [], audioClips: [] });
   restoring = false;
   setState({ currentId: null, name: '', closing: false, saveState: 'saved', savedAt: null });
 }

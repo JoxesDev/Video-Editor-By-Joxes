@@ -12,7 +12,8 @@ import {
   trimClip,
   type Clip,
 } from './timeline';
-import { MIN_OVERLAY, newEffectOverlay, newImageOverlay, newTextOverlay, newVideoOverlay, type Overlay } from './overlays';
+import { DEFAULT_ASPECT, aspectRatio, type AspectId } from './aspect';
+import { MIN_OVERLAY, refitOverlay, newEffectOverlay, newImageOverlay, newTextOverlay, newVideoOverlay, type Overlay } from './overlays';
 import { MIN_AUDIO, audioDuration, type AudioClip } from './audio';
 
 export interface MediaItem {
@@ -37,6 +38,7 @@ export interface MediaItem {
 
 /** Lo que guarda el historial para deshacer/rehacer. */
 interface Snapshot {
+  aspect: AspectId;
   clips: Clip[];
   overlays: Overlay[];
   audioClips: AudioClip[];
@@ -49,6 +51,8 @@ const HISTORY_LIMIT = 100;
  * (texto/imagen) e historial. Cada cambio guarda el estado anterior para deshacer/rehacer.
  */
 interface ProjectState {
+  /** Relación de aspecto del lienzo. */
+  aspect: AspectId;
   media: MediaItem[];
   clips: Clip[];
   overlays: Overlay[];
@@ -62,6 +66,9 @@ interface ProjectState {
 
   addMedia: (file: File, kind: MediaItem['kind']) => string;
   updateMedia: (id: string, patch: Partial<MediaItem>) => void;
+
+  /** Cambia el formato del lienzo (se puede deshacer). */
+  setAspect: (aspect: AspectId) => void;
 
   // Clips
   addClip: (mediaId: string) => void;
@@ -106,7 +113,7 @@ interface ProjectState {
   detachAudio: (clipId: string, audioMediaId: string, start: number) => void;
 
   /** Reemplaza todo el proyecto (al abrir uno guardado). Borra el historial. */
-  replaceProject: (data: { media: MediaItem[]; clips: Clip[]; overlays: Overlay[]; audioClips: AudioClip[] }) => void;
+  replaceProject: (data: { aspect: AspectId; media: MediaItem[]; clips: Clip[]; overlays: Overlay[]; audioClips: AudioClip[] }) => void;
 
   /** Guarda un punto de deshacer antes de una edición continua (arrastrar, escribir, deslizar). */
   beginEdit: () => void;
@@ -115,7 +122,12 @@ interface ProjectState {
 }
 
 export const useProjectStore = create<ProjectState>((set, get) => {
-  const snapshot = (s: ProjectState): Snapshot => ({ clips: s.clips, overlays: s.overlays, audioClips: s.audioClips });
+  const snapshot = (s: ProjectState): Snapshot => ({
+    aspect: s.aspect,
+    clips: s.clips,
+    overlays: s.overlays,
+    audioClips: s.audioClips,
+  });
 
   /** Aplica un cambio guardando el estado anterior en el historial. */
   const commit = (change: Partial<Snapshot>, patch: Partial<ProjectState> = {}) =>
@@ -129,6 +141,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
   const keep = (list: { id: string }[], id: string | null) => (id && list.some((x) => x.id === id) ? id : null);
 
   const restore = (snap: Snapshot, s: ProjectState) => ({
+    aspect: snap.aspect,
     clips: snap.clips,
     overlays: snap.overlays,
     audioClips: snap.audioClips,
@@ -155,6 +168,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
     get().overlays.map((o) => (o.id === id ? fn(o) : o));
 
   return {
+    aspect: DEFAULT_ASPECT,
     media: [],
     clips: [],
     overlays: [],
@@ -172,6 +186,19 @@ export const useProjectStore = create<ProjectState>((set, get) => {
     },
     updateMedia: (id, patch) =>
       set((s) => ({ media: s.media.map((m) => (m.id === id ? { ...m, ...patch } : m)) })),
+
+    setAspect: (aspect) => {
+      const { aspect: current, overlays, media } = get();
+      if (aspect === current) return;
+      const imageRatio = (o: Overlay) => {
+        const image = o.kind === 'image' ? media.find((m) => m.id === o.imageId)?.image : undefined;
+        return image && image.height > 0 ? image.width / image.height : undefined;
+      };
+      commit({
+        aspect,
+        overlays: overlays.map((o) => refitOverlay(o, aspectRatio(current), aspectRatio(aspect), imageRatio(o))),
+      });
+    },
 
     // ── Clips ──────────────────────────────────────────────────────────────
     addClip: (mediaId) => {

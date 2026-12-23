@@ -8,7 +8,7 @@ import { useFullscreen } from '@/shared/hooks/useFullscreen';
 import { useAppHeight } from '@/shared/hooks/useAppHeight';
 import { useIsDesktop } from '@/shared/hooks/useIsDesktop';
 import { MediaLibrary } from '@/features/media-library';
-import { Preview } from '@/features/preview';
+import { AspectButton, AspectPicker, Preview } from '@/features/preview';
 import { Timeline } from '@/features/timeline';
 import { ActionPanel } from '@/features/toolbox';
 import { ChannelPicker, UpdateBanner, VersionBadge, WhatsNew } from '@/features/app-update';
@@ -20,7 +20,7 @@ import { MissingMediaBanner, ProjectPanel, ProjectsHome, useProjectsStore } from
 import { EditorRail } from './EditorRail';
 import { DesktopEditor } from './DesktopEditor';
 
-type OpenSheet = 'library' | 'settings' | 'export' | 'overlay' | 'clip' | 'subtitles' | 'project' | null;
+type OpenSheet = 'library' | 'settings' | 'export' | 'overlay' | 'clip' | 'subtitles' | 'project' | 'aspect' | null;
 
 /** "Página" del atomic design: ensambla las features sobre el template. */
 export function App() {
@@ -70,11 +70,17 @@ export function App() {
           onOpenSettings={() => setSheet('settings')}
           onOpenSubtitles={() => setSheet('subtitles')}
           onOpenProject={() => setSheet('project')}
+          onOpenAspect={() => setSheet('aspect')}
         />
       ) : (
         <EditorLayout
           rail={<EditorRail onOpenSettings={() => setSheet('settings')} onOpenProject={() => setSheet('project')} />}
-          preview={<Preview onEditOverlay={editOverlay} />}
+          preview={
+            <>
+              <Preview onEditOverlay={editOverlay} />
+              <AspectButton className="aspect-btn--corner" onClick={() => setSheet('aspect')} />
+            </>
+          }
           panel={
             <ActionPanel
               onOpenLibrary={() => setSheet('library')}
@@ -136,6 +142,9 @@ export function App() {
           Terminando de guardar los archivos…
         </div>
       )}
+      <Sheet title="Formato" open={sheet === 'aspect' && !!currentProject} onClose={close} live>
+        <AspectPicker />
+      </Sheet>
       <Sheet title="Subtítulos automáticos" open={sheet === 'subtitles'} onClose={close}>
         <SubtitlesPanel />
       </Sheet>

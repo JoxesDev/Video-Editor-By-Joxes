@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Capas de texto, imagen y video: valores por defecto y distribución en filas de la línea de tiempo.
-import { effectDef, type CompositionOverlay, type EffectId, type EffectOverlay, type ImageOverlay, type TextOverlay, type VideoInfo, type VideoOverlay } from '@/engine';
+import { coverScale, effectDef, type CompositionOverlay, type EffectId, type EffectOverlay, type ImageOverlay, type TextOverlay, type VideoInfo, type VideoOverlay } from '@/engine';
 
 export type Overlay = CompositionOverlay;
 export type { EffectOverlay, ImageOverlay, TextOverlay, VideoOverlay };
@@ -64,6 +64,24 @@ export function newVideoOverlay(id: string, videoId: string, start: number, info
 /** Efecto de video: 3 s, intensidad media y velocidad normal. */
 export function newEffectOverlay(id: string, effect: EffectId, start: number): EffectOverlay {
   return { id, kind: 'effect', effect, intensity: 0.7, speed: 1, start, duration: DEFAULT_OVERLAY_DURATION, x: 0.5, y: 0.5, scale: 1, opacity: 1 };
+}
+
+/**
+ * Al cambiar el formato del lienzo: una imagen o un video que cubría todo el cuadro (un fondo)
+ * lo sigue cubriendo. Las demás capas quedan igual (su posición es relativa al lienzo).
+ * `mediaRatio`: ancho/alto de la imagen de la capa, si se conoce.
+ */
+export function refitOverlay(o: Overlay, from: number, to: number, mediaRatio?: number): Overlay {
+  if (o.kind !== 'image' && o.kind !== 'video') return o;
+  const ratio = o.kind === 'video' ? o.aspect : mediaRatio;
+  if (!ratio) return o;
+  // Tamaño respecto del mínimo que cubre el lienzo; descentrada, tiene que sobrar para tapar.
+  const before = coverScale(o.kind, ratio, from);
+  const size = o.scale / before;
+  const width = size * Math.max(1, ratio / from);
+  const height = size * Math.max(1, from / ratio);
+  const covers = width / 2 >= Math.abs(o.x - 0.5) + 0.49 && height / 2 >= Math.abs(o.y - 0.5) + 0.49;
+  return covers ? { ...o, scale: size * coverScale(o.kind, ratio, to) } : o;
 }
 
 export const overlayEnd = (o: Overlay) => o.start + o.duration;

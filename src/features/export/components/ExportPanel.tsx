@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 import { Download, Share } from 'lucide-react';
 import { Button } from '@/shared/ui';
 import { formatTime } from '@/shared/lib/time';
-import { projectDuration, useProjectStore } from '@/features/project';
+import { canvasSize, projectDuration, useProjectStore } from '@/features/project';
 import { FPS_OPTIONS, RESOLUTIONS, suggestExport, useExportStore, type Resolution } from '../store';
 
 const formatSize = (bytes: number) =>
@@ -16,7 +16,9 @@ export function ExportPanel() {
   const clips = useProjectStore((s) => s.clips);
   const media = useProjectStore((s) => s.media);
   const sources = media.filter((m) => m.info && clips.some((c) => c.mediaId === m.id)).map((m) => m.info!);
-  const suggestion = suggestExport(sources);
+  const aspect = useProjectStore((s) => s.aspect);
+  const suggestion = suggestExport(sources, aspect);
+  const size = canvasSize(aspect, RESOLUTIONS[state.resolution]);
   const applySuggestion = state.applySuggestion;
   const suggestedResolution = suggestion.resolution;
   const suggestedFps = suggestion.fps;
@@ -29,7 +31,7 @@ export function ExportPanel() {
   // Solo se avisa si se eligió más de lo que conviene (no si ya es la opción más baja).
   const moreFps = sources.length > 0 && state.fps > suggestion.fps;
   const moreRes =
-    sources.length > 0 && RESOLUTIONS[state.resolution].height > RESOLUTIONS[suggestion.resolution].height;
+    sources.length > 0 && RESOLUTIONS[state.resolution] > RESOLUTIONS[suggestion.resolution];
 
   if (state.status === 'exporting') return <Progress />;
   if (state.status === 'done' && state.result) return <Done />;
@@ -50,6 +52,10 @@ export function ExportPanel() {
           </button>
         ))}
       </div>
+
+      <p className="muted export__note">
+        Formato {aspect} · {size.width} × {size.height}
+      </p>
 
       <h3 className="sheet__section">Cuadros por segundo</h3>
       <div className="segmented">

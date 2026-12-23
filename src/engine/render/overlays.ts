@@ -142,14 +142,24 @@ export type VideoFrameResolver = (overlayId: string) => VideoFrame | undefined;
 /** Instante de la línea de tiempo → tiempo dentro del archivo de una capa de video. */
 export const videoOverlayTime = (o: VideoOverlay, t: number) => o.in + Math.max(0, t - o.start);
 
-/** Tamaño de letra con scale = 1: 8 % del alto del lienzo. */
+/** Tamaño de letra con scale = 1: 8 % del lado corto del lienzo (el alto, en horizontal). */
 const TEXT_BASE = 0.08;
 /** Ancho de una imagen con scale = 1: 30 % del ancho del lienzo. */
 const IMAGE_BASE = 0.3;
-/** scale con el que una imagen 16:9 llena todo el lienzo (fondos). */
-export const IMAGE_FILL_SCALE = 1 / IMAGE_BASE;
 /** Ancho de un video con scale = 1: 50 % del ancho del lienzo. */
 const VIDEO_BASE = 0.5;
+/** Ancho máximo de una línea de subtítulos, en fracción del ancho del lienzo. */
+const SUBTITLE_MAX_WIDTH = 0.92;
+
+/**
+ * scale con el que una imagen o un video (de proporción `media`) cubre todo un lienzo de
+ * proporción `canvas`. Lleva un margen mínimo para que el redondeo a píxeles no deje un borde.
+ */
+export const coverScale = (kind: 'image' | 'video', media: number, canvas: number): number =>
+  (Math.max(1, media / canvas) / (kind === 'image' ? IMAGE_BASE : VIDEO_BASE)) * 1.004;
+
+/** Unidad de los textos y sus movimientos: el lado corto, para que se vean igual en vertical. */
+const unit = (W: number, H: number) => Math.min(W, H);
 
 const isSample = (f: VideoFrame): f is VideoSample => 'drawWithFit' in f;
 
@@ -165,10 +175,32 @@ type Ctx2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 const fontString = (o: TextOverlay, px: number) =>
   `${o.italic ? 'italic ' : ''}${fontWeight(o.font, o.bold)} ${px}px ${fontCss(o.font)}`;
 
-function textMetrics(ctx: Ctx2D, o: TextOverlay, H: number) {
-  const fontPx = Math.max(4, o.scale * TEXT_BASE * H);
+/** Parte por palabras las líneas que no caben en `max` px. */
+function wrapLines(ctx: Ctx2D, lines: string[], max: number): string[] {
+  return lines.flatMap((line) => {
+    if (ctx.measureText(line).width <= max) return [line];
+    const out: string[] = [];
+    let current = '';
+    for (const word of line.split(' ')) {
+      const next = current ? `${current} ${word}` : word;
+      if (current && ctx.measureText(next).width > max) {
+        out.push(current);
+        current = word;
+      } else {
+        current = next;
+      }
+    }
+    out.push(current);
+    return out;
+  });
+}
+
+function textMetrics(ctx: Ctx2D, o: TextOverlay, W: number, H: number) {
+  const fontPx = Math.max(4, o.scale * TEXT_BASE * unit(W, H));
   ctx.font = fontString(o, fontPx);
-  const lines = (o.text || ' ').split('\n');
+  let lines = (o.text || ' ').split('\n');
+  // Los subtítulos se acomodan solos al ancho (en vertical, una frase ocupa dos o tres líneas).
+  if (o.subtitle) lines = wrapLines(ctx, lines, W * SUBTITLE_MAX_WIDTH);
   const textWidth = Math.max(...lines.map((l) => ctx.measureText(l || ' ').width));
   const lineHeight = fontPx * 1.2;
   const pad = o.bg.enabled ? fontPx * o.bg.padding : fontPx * 0.1;
@@ -181,7 +213,7 @@ export function measureOverlay(ctx: Ctx2D, o: CompositionOverlay, W: number, H: 
   const cy = o.y * H;
   if (o.kind === 'effect') return { cx: W / 2, cy: H / 2, width: W, height: H };
   if (o.kind === 'text') {
-    const m = textMetrics(ctx, o, H);
+    const m = textMetrics(ctx, o, W, H);
     return { cx, cy, width: m.width, height: m.height };
   }
   if (o.kind === 'video') {
@@ -230,7 +262,7 @@ export function drawOverlay(
     if (a && (a.dx || a.dy || a.scale !== 1 || a.sx !== 1 || a.sy !== 1 || a.rotate)) {
       const cx = o.x * W;
       const cy = o.y * H;
-      ctx.translate(cx + a.dx * H, cy + a.dy * H);
+      ctx.translate(cx + a.dx * unit(W, H), cy + a.dy * unit(W, H));
       if (a.rotate) ctx.rotate(a.rotate);
       if (a.scale !== 1 || a.sx !== 1 || a.sy !== 1) ctx.scale(a.scale * a.sx, a.scale * a.sy);
       ctx.translate(-cx, -cy);
@@ -400,7 +432,7 @@ interface Piece {
  */
 function drawText(ctx: Ctx2D, o: TextOverlay, W: number, H: number, chars: number, t?: number): void {
   if (!isFontReady(o.font)) void loadFont(o.font); // mientras tanto, la fuente de respaldo
-  const m = textMetrics(ctx, o, H);
+  const m = textMetrics(ctx, o, W, H);
   const left = o.x * W - m.width / 2;
   const top = o.y * H - m.height / 2;
   const alpha = ctx.globalAlpha;

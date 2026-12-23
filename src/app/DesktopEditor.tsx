@@ -18,10 +18,11 @@ interface DesktopEditorProps {
   onOpenSettings: () => void;
   onOpenSubtitles: () => void;
   onOpenProject: () => void;
+  onOpenAspect: () => void;
 }
 
 /** Página de escritorio: barra de menús, medios, vista previa, propiedades y línea de tiempo ancha. */
-export function DesktopEditor({ onOpenExport, onOpenSettings, onOpenSubtitles, onOpenProject }: DesktopEditorProps) {
+export function DesktopEditor({ onOpenExport, onOpenSettings, onOpenSubtitles, onOpenProject, onOpenAspect }: DesktopEditorProps) {
   const projectName = useProjectsStore((s) => s.name);
   const importMedia = useImportMedia();
   const openPicker = useFilePicker(importMedia, 'video/*,image/*');
@@ -85,6 +86,7 @@ export function DesktopEditor({ onOpenExport, onOpenSettings, onOpenSubtitles, o
         { label: 'Mis proyectos', onSelect: () => void closeProject() },
         { label: 'Guardar', shortcut: 'Ctrl+S', onSelect: () => void saveCheckpoint() },
         { label: 'Proyecto y puntos guardados…', onSelect: onOpenProject },
+        { label: 'Formato (relación de aspecto)…', onSelect: onOpenAspect },
         { label: 'Importar video o imagen…', shortcut: 'Ctrl+I', onSelect: openPicker, separatorBefore: true },
         { label: 'Exportar video…', shortcut: 'Ctrl+E', onSelect: exportVideo, disabled: isEmpty, separatorBefore: true },
         { label: 'Ajustes', onSelect: onOpenSettings, separatorBefore: true },
@@ -194,7 +196,7 @@ export function DesktopEditor({ onOpenExport, onOpenSettings, onOpenSubtitles, o
       center={
         <div className="desk-preview">
           <Preview onEditOverlay={editOverlay} />
-          <PlaybackControls />
+          <PlaybackControls onOpenAspect={onOpenAspect} />
         </div>
       }
       right={<Inspector focusKey={focusKey} />}

@@ -1,14 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useEffect, type RefObject } from 'react';
 import { Renderer2D, TimelinePlayer } from '@/engine';
-import { buildComposition, getImage, projectDuration, resolveAudio, sourcePool, useProjectStore } from '@/features/project';
+import { aspectRatio, buildComposition, canvasSize, getImage, projectDuration, resolveAudio, sourcePool, useProjectStore } from '@/features/project';
 import { usePlaybackStore } from '../store';
 
-/** Resolución del lienzo del proyecto (16:9). Los videos de otra proporción se ven con bandas. */
-export const PROJECT_SIZE = { width: 1280, height: 720 };
-
-/** Resoluciones 16:9 posibles para la vista previa (la exportación usa la que se elija al exportar). */
-const PREVIEW_WIDTHS = [640, 854, 960, 1280];
+/** Lado corto de las resoluciones de la vista previa (la exportación usa la que se elija al exportar). */
+const PREVIEW_SIDES = [360, 480, 540, 720];
 
 /**
  * Resolución de la vista previa según su tamaño en pantalla: no tiene sentido dibujar 1280×720
@@ -17,10 +14,12 @@ const PREVIEW_WIDTHS = [640, 854, 960, 1280];
  */
 function previewSize(canvas: HTMLCanvasElement): [number, number] {
   const box = (canvas.parentElement ?? canvas).getBoundingClientRect();
-  const cssWidth = Math.min(box.width, (box.height * 16) / 9);
+  const { aspect } = useProjectStore.getState();
+  const cssWidth = Math.min(box.width, box.height * aspectRatio(aspect));
   const needed = cssWidth * Math.min(window.devicePixelRatio || 1, 2);
-  const width = PREVIEW_WIDTHS.find((w) => w >= needed) ?? PREVIEW_WIDTHS.at(-1)!;
-  return [width, Math.round((width * 9) / 16)];
+  const sizes = PREVIEW_SIDES.map((side) => canvasSize(aspect, side));
+  const { width, height } = sizes.find((s) => s.width >= needed) ?? sizes.at(-1)!;
+  return [width, height];
 }
 
 /**
@@ -53,6 +52,7 @@ export function useTimelinePlayer(canvasRef: RefObject<HTMLCanvasElement | null>
     player.setComposition(comp);
 
     const offStore = useProjectStore.subscribe((state, prev) => {
+      if (state.aspect !== prev.aspect) player.setResolution(...previewSize(canvas));
       if (state.clips !== prev.clips) {
         // Cambiaron los clips: hay que volver a decodificar el cuadro.
         const next = buildComposition(state.clips, state.overlays, state.audioClips);

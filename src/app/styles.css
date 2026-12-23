@@ -52,7 +52,7 @@ a { color: var(--accent); }
 }
 .editor-layout > * { min-width: 0; min-height: 0; }
 .editor-layout__rail { grid-area: rail; }
-.editor-layout__preview { grid-area: preview; overflow: hidden; }
+.editor-layout__preview { grid-area: preview; position: relative; overflow: hidden; }
 .editor-layout__panel { grid-area: panel; }
 .editor-layout__timeline { grid-area: timeline; overflow: hidden; }
 
@@ -298,6 +298,48 @@ a { color: var(--accent); }
   color: var(--muted);
 }
 .preview__empty p { margin: 0; }
+
+/* Formato del lienzo (relación de aspecto) */
+.aspect-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.aspect-btn:hover { border-color: var(--accent); }
+/* Celular: en la esquina de la vista previa, en el espacio que deja libre el video. */
+.aspect-btn--corner { position: absolute; z-index: 3; top: 6px; left: 6px; flex-direction: column; gap: 3px; min-width: 48px; min-height: 48px; padding: 4px; font-size: 11px; }
+.aspect-shape { flex: none; display: grid; place-items: center; }
+.aspect-shape > span { border: 2px solid currentColor; border-radius: 3px; }
+.aspect-list { display: flex; flex-direction: column; gap: 8px; }
+.aspect-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.aspect-option.is-active { border-color: var(--accent); background: rgba(34, 211, 238, 0.12); }
+.aspect-option.is-active .aspect-shape { color: var(--accent); }
+.aspect-option__text { display: flex; flex-direction: column; gap: 1px; font-size: 13px; }
+.aspect-option__text .muted { font-size: 12px; }
 
 /* ── Feature: toolbox (panel derecho) ───────────────────────────────────── */
 .action-panel { position: relative; height: 100%; container-type: size; }
@@ -1016,7 +1058,8 @@ a { color: var(--accent); }
 .transport__buttons .transport__play { width: 44px; height: 44px; background: var(--text); color: var(--bg); }
 .transport__buttons .transport__play:hover:not(:disabled) { background: #fff; }
 .transport__time { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--playhead); }
-.transport__time--total { justify-self: end; color: var(--muted); }
+.transport__time--total { color: var(--muted); }
+.transport__end { justify-self: end; display: flex; align-items: center; gap: 12px; }
 
 /* Propiedades */
 .inspector { padding: 14px; }

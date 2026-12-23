@@ -1,6 +1,6 @@
 {
   "name": "editor-video",
-  "version": "1.2.0-alpha.1",
+  "version": "1.2.0-alpha.2",
   "description": "Editor de video online de código abierto, estilo CapCut",
   "scripts": {
     "dev": "vite",

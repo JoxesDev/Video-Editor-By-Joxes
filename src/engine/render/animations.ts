@@ -171,7 +171,7 @@ export interface OverlayAnimations {
 export const DEFAULT_IN_OUT_DURATION = 0.5;
 export const DEFAULT_LOOP_DURATION = 1.2;
 
-/** Cómo se ve la capa en un instante. dx/dy en fracción del alto del lienzo, rotate en radianes. */
+/** Cómo se ve la capa en un instante. dx/dy en fracción del lado corto del lienzo, rotate en radianes. */
 export interface AnimState {
   alpha: number;
   dx: number;

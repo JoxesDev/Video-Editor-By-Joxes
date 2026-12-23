@@ -10,6 +10,24 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
+## [1.2.0-alpha.2] - 2026-12-23
+
+### Agregado
+- **Relaciones de aspecto**: el proyecto ya no es solo 16:9. Ahora puedes elegir entre 7 formatos: 16:9 (YouTube), 9:16 (TikTok, Reels, Shorts), 1:1, 4:5, 3:4, 4:3 y 21:9 (cine).
+- Celular: botón con el formato actual en la esquina de la vista previa. Computador: botón junto a la duración, en las propiedades del proyecto y en Archivo → Formato.
+- El cambio se ve en vivo, se puede deshacer, se guarda con el proyecto y viaja en el archivo `.proyect`. Los proyectos de antes siguen en 16:9.
+- Se exporta en el formato elegido (por ejemplo 1080 × 1920 en vertical); Exportar muestra el tamaño exacto.
+
+### Cambiado
+- Los fondos se dibujan con el formato del proyecto, y al cambiar de formato un fondo que llenaba la pantalla la sigue llenando.
+- Los subtítulos automáticos se parten en varias líneas cuando no caben a lo ancho.
+- El tamaño de los textos se mide por el lado corto del lienzo, para que no queden enormes en vertical (en 16:9 no cambia nada).
+
+### Corregido
+- Al exportar, los videos verticales ya no se sugieren en 720p cuando en 1080p se ven con más detalle.
+- Los videos verticales se ven más nítidos en la vista previa en pausa.
+- Error ocasional al cerrar un proyecto mientras se dibujaba un cuadro.
+
 ## [1.2.0-alpha.1] - 2026-12-19
 
 ### Agregado

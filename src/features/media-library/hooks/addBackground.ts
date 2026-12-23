@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { IMAGE_FILL_SCALE } from '@/engine';
+import { coverScale } from '@/engine';
 import { toast } from '@/shared/lib/toast';
-import { loadImage, useProjectStore } from '@/features/project';
+import { aspectRatio, loadImage, useProjectStore } from '@/features/project';
 import { usePlaybackStore } from '@/features/preview';
 import { backgroundFileName, renderBackgroundFile, type Background } from '../lib/backgrounds';
 
@@ -18,10 +18,10 @@ export async function addBackground(bg: Background): Promise<void> {
   pending.add(bg.id);
   try {
     const store = useProjectStore.getState();
-    const name = backgroundFileName(bg);
+    const name = backgroundFileName(bg, store.aspect);
     let mediaId = store.media.find((m) => m.kind === 'image' && m.status === 'ready' && m.name === name)?.id;
     if (!mediaId) {
-      const file = await renderBackgroundFile(bg);
+      const file = await renderBackgroundFile(bg, store.aspect);
       const id = store.addMedia(file, 'image');
       try {
         const { width, height, thumbnail } = await loadImage(id, file);
@@ -34,7 +34,12 @@ export async function addBackground(bg: Background): Promise<void> {
     }
     const overlayId = useProjectStore.getState().addImageOverlay(mediaId, usePlaybackStore.getState().currentTime);
     // Sin pasar por el historial: deshacer quita el fondo de una vez.
-    if (overlayId) useProjectStore.getState().updateOverlayLive(overlayId, { scale: IMAGE_FILL_SCALE });
+    if (overlayId) {
+      const { aspect, media, updateOverlayLive } = useProjectStore.getState();
+      const image = media.find((m) => m.id === mediaId)?.image;
+      const canvas = aspectRatio(aspect);
+      updateOverlayLive(overlayId, { scale: coverScale('image', image ? image.width / image.height : canvas, canvas) });
+    }
   } catch (err) {
     console.warn('No se pudo agregar el fondo', err);
     toast('No se pudo agregar el fondo.');

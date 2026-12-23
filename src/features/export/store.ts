@@ -1,13 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { create } from 'zustand';
 import { ExportCancelledError, loadExporter } from '@/engine';
-import { buildComposition, getImage, resolveAudio, sourcePool, useProjectStore } from '@/features/project';
+import { aspectRatio, buildComposition, canvasSize, getImage, resolveAudio, sourcePool, useProjectStore, type AspectId } from '@/features/project';
 import { usePlaybackStore } from '@/features/preview';
 
-export const RESOLUTIONS = {
-  '720p': { width: 1280, height: 720 },
-  '1080p': { width: 1920, height: 1080 },
-} as const;
+/** Lado corto del video exportado; el otro lado sale del formato del proyecto. */
+export const RESOLUTIONS = { '720p': 720, '1080p': 1080 } as const;
 export type Resolution = keyof typeof RESOLUTIONS;
 export const FPS_OPTIONS = [24, 30, 60] as const;
 
@@ -72,7 +70,7 @@ export const useExportStore = create<ExportState>((set, get) => ({
     if (get().status === 'exporting') return;
     get().reset();
     const { resolution, fps } = get();
-    const { clips, overlays, audioClips } = useProjectStore.getState();
+    const { aspect, clips, overlays, audioClips } = useProjectStore.getState();
     const comp = buildComposition(clips, overlays, audioClips);
     usePlaybackStore.getState().player?.pause();
 
@@ -84,7 +82,7 @@ export const useExportStore = create<ExportState>((set, get) => ({
     try {
       const exportComposition = await loadExporter();
       const out = await exportComposition(comp, (id) => sourcePool.get(id), {
-        ...RESOLUTIONS[resolution],
+        ...canvasSize(aspect, RESOLUTIONS[resolution]),
         fps,
         getImage,
         resolveAudio,
@@ -127,7 +125,10 @@ export const useExportStore = create<ExportState>((set, get) => ({
  * Resolución y fps que convienen según los videos del proyecto: exportar más que el original
  * no mejora la calidad, solo hace el archivo más pesado y la exportación más lenta.
  */
-export function suggestExport(sources: { width: number; height: number; fps: number }[]): {
+export function suggestExport(
+  sources: { width: number; height: number; fps: number }[],
+  aspect: AspectId,
+): {
   resolution: Resolution;
   fps: number;
   sourceFps: number;
@@ -135,8 +136,14 @@ export function suggestExport(sources: { width: number; height: number; fps: num
 } {
   if (sources.length === 0) return { resolution: '1080p', fps: 30, sourceFps: 30, sourceHeight: 1080 };
   const sourceFps = Math.max(...sources.map((s) => s.fps));
-  // Altura "útil" del video dentro del lienzo 16:9 (un video vertical se ve más chico).
-  const sourceHeight = Math.max(...sources.map((s) => Math.min(s.height, s.width * (9 / 16))));
+  // Lado corto que debe tener el lienzo para que el video, ajustado adentro, no pierda detalle.
+  const ratio = aspectRatio(aspect);
+  const sourceHeight = Math.max(
+    ...sources.map((s) => {
+      const width = Math.max(s.width, s.height * ratio);
+      return Math.min(width, width / ratio);
+    }),
+  );
   const fps = FPS_OPTIONS.reduce((best, f) => (Math.abs(f - sourceFps) < Math.abs(best - sourceFps) ? f : best), 30);
   return { resolution: sourceHeight > 800 ? '1080p' : '720p', fps, sourceFps, sourceHeight };
 }

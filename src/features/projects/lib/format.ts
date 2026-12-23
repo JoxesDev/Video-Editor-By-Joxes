@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import type { AudioInfo, VideoInfo } from '@/engine';
-import type { AudioClip, Clip, Overlay } from '@/features/project';
+import { isAspect, type AspectId, type AudioClip, type Clip, type Overlay } from '@/features/project';
 
 /**
  * Versión del formato de los proyectos guardados (y de los archivos .proyect).
@@ -34,6 +34,8 @@ export interface ProjectDoc {
   format: number;
   /** Versión de la app que lo guardó (para diagnosticar). */
   app: string;
+  /** Relación de aspecto del lienzo (sin ella: 16:9, como todos los proyectos de antes). */
+  aspect?: AspectId;
   media: SavedMedia[];
   clips: Clip[];
   overlays: Overlay[];
@@ -88,6 +90,7 @@ export function migrate(raw: unknown): ProjectDoc {
   return {
     format: PROJECT_FORMAT,
     app: doc.app ?? '',
+    aspect: isAspect(doc.aspect) ? doc.aspect : undefined,
     media: doc.media,
     clips: doc.clips,
     overlays: doc.overlays ?? [],

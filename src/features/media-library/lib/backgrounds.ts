@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Fondos ya hechos (colores, degradados y diseños). No se descargan: se dibujan con código, así
-// que no pesan en la app. Al elegir uno se dibuja a 1920×1080 y se agrega como una imagen más.
+// que no pesan en la app. Al elegir uno se dibuja al tamaño del
+// lienzo del proyecto en 1080p y se agrega como una imagen más.
+
+import { DEFAULT_ASPECT, canvasSize, type AspectId } from '@/features/project';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -19,10 +22,6 @@ export interface Background {
   /** Dibuja el fondo en un lienzo de w×h (todo proporcional al alto, para que la miniatura se vea igual). */
   draw: (ctx: Ctx, w: number, h: number) => void;
 }
-
-/** Tamaño con el que se agregan al proyecto (el lienzo del editor es 16:9). */
-export const BACKGROUND_WIDTH = 1920;
-export const BACKGROUND_HEIGHT = 1080;
 
 /** Números "al azar" que siempre salen iguales (la miniatura y el fondo grande coinciden). */
 function rng(seed: number) {
@@ -532,14 +531,14 @@ export function backgroundThumbnail(bg: Background): string {
 }
 
 /** Nombre del archivo del fondo (sirve también para reconocer si ya está en el proyecto). */
-export const backgroundFileName = (bg: Background) =>
-  `Fondo ${bg.label}.${bg.category === 'colors' ? 'png' : 'jpg'}`;
+export const backgroundFileName = (bg: Background, aspect: AspectId) =>
+  // En 16:9 sin sufijo: así se reconocen los fondos de los proyectos de antes.
+  `Fondo ${bg.label}${aspect === DEFAULT_ASPECT ? '' : ` ${aspect.replace(':', 'x')}`}.${bg.category === 'colors' ? 'png' : 'jpg'}`;
 
-/** Dibuja el fondo a 1920×1080 y lo devuelve como archivo de imagen. */
-export async function renderBackgroundFile(bg: Background): Promise<File> {
+/** Dibuja el fondo con el formato del proyecto (en 1080p) y lo devuelve como archivo de imagen. */
+export async function renderBackgroundFile(bg: Background, aspect: AspectId): Promise<File> {
   const canvas = document.createElement('canvas');
-  canvas.width = BACKGROUND_WIDTH;
-  canvas.height = BACKGROUND_HEIGHT;
+  Object.assign(canvas, canvasSize(aspect, 1080));
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('No se pudo dibujar el fondo.');
   bg.draw(ctx, canvas.width, canvas.height);
@@ -549,5 +548,5 @@ export async function renderBackgroundFile(bg: Background): Promise<File> {
   // Se libera enseguida: en el iPhone un lienzo de 1920×1080 ocupa ~8 MB.
   canvas.width = canvas.height = 0;
   if (!blob) throw new Error('No se pudo dibujar el fondo.');
-  return new File([blob], backgroundFileName(bg), { type });
+  return new File([blob], backgroundFileName(bg, aspect), { type });
 }

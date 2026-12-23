@@ -27,8 +27,8 @@ export class UnsupportedMediaError extends Error {}
 /** Puntos por segundo de las formas de onda. */
 export const WAVEFORM_RATE = 40;
 
-/** Tamaño máximo de los frames de previsualización (los videos 4K se reducen). */
-const PREVIEW_MAX = { width: 1280, height: 720 };
+/** Tamaño máximo de los frames de previsualización, acostados o parados (los videos 4K se reducen). */
+const PREVIEW_MAX = { long: 1280, short: 720 };
 
 /**
  * Fuente de video basada en Mediabunny + WebCodecs (camino rápido).
@@ -118,7 +118,11 @@ export class VideoSource {
   private sink(): CanvasSink {
     if (this.canvasSink) return this.canvasSink;
     const { info } = this;
-    const scale = Math.min(1, PREVIEW_MAX.width / info.width, PREVIEW_MAX.height / info.height);
+    const scale = Math.min(
+      1,
+      PREVIEW_MAX.long / Math.max(info.width, info.height),
+      PREVIEW_MAX.short / Math.min(info.width, info.height),
+    );
     // Reutiliza 2 canvases en vez de crear uno nuevo por cada salto: al deslizar la línea de
     // tiempo se piden decenas por segundo, y en iPhone esa memoria nueva constante puede hacer
     // que el sistema cierre la página.

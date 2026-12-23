@@ -398,6 +398,7 @@ export class TimelinePlayer {
   dispose(): void {
     this.stopLoop();
     this.generation++;
+    this.seekTarget = null; // un salto en curso no debe dibujar en un lienzo ya liberado
     this.listeners.clear();
     // Lienzos propios: se liberan ya (Safari tarda en soltar la memoria de los lienzos).
     for (const copy of this.overlayCopies.values()) copy.canvas.width = copy.canvas.height = 0;
