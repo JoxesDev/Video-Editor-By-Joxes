@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useEffect, useRef, useState, type PointerEvent, type RefObject } from 'react';
 import { measureOverlay, overlaysAt } from '@/engine';
-import { getImage, useProjectStore, type Overlay } from '@/features/project';
+import { canvasSize, getImage, useProjectStore, type AspectId, type Overlay } from '@/features/project';
 import { usePlaybackStore } from '../store';
-import { PROJECT_SIZE } from '../hooks/usePlayer';
 
 const SNAP = 0.015; // distancia (fracción del lienzo) para ajustar al centro
 
@@ -20,11 +19,15 @@ interface Rect {
   height: number;
 }
 
+/** Lienzo de referencia para medir y arrastrar capas (se ven igual a cualquier resolución). */
+const projectSize = (aspect: AspectId) => canvasSize(aspect, 720);
+
 /** Medición de texto con el mismo motor que dibuja el lienzo. */
 let measureCtx: CanvasRenderingContext2D | null = null;
 function boxOf(o: Overlay) {
+  const { width, height } = projectSize(useProjectStore.getState().aspect);
   measureCtx ??= document.createElement('canvas').getContext('2d');
-  return measureOverlay(measureCtx!, o, PROJECT_SIZE.width, PROJECT_SIZE.height, getImage);
+  return measureOverlay(measureCtx!, o, width, height, getImage);
 }
 
 /**
@@ -33,6 +36,7 @@ function boxOf(o: Overlay) {
  */
 export function OverlayLayer({ canvasRef, onEditOverlay }: OverlayLayerProps) {
   const overlays = useProjectStore((s) => s.overlays);
+  const aspect = useProjectStore((s) => s.aspect);
   const selectedId = useProjectStore((s) => s.selectedOverlayId);
   // Mientras se reproduce no se muestra el recuadro: así esta capa no se vuelve a calcular
   // (ni a medir el texto) en cada cuadro.
@@ -53,24 +57,25 @@ export function OverlayLayer({ canvasRef, onEditOverlay }: OverlayLayerProps) {
     const canvas = canvasRef.current;
     const layer = layerRef.current;
     if (!canvas || !layer) return;
+    const size = projectSize(aspect);
     const update = () => {
       const c = canvas.getBoundingClientRect();
       const l = layer.getBoundingClientRect();
-      const s = Math.min(c.width / PROJECT_SIZE.width, c.height / PROJECT_SIZE.height);
-      const width = PROJECT_SIZE.width * s;
-      const height = PROJECT_SIZE.height * s;
+      const s = Math.min(c.width / size.width, c.height / size.height);
+      const width = size.width * s;
+      const height = size.height * s;
       setRect({ left: c.left - l.left + (c.width - width) / 2, top: c.top - l.top + (c.height - height) / 2, width, height });
     };
     update();
     const ro = new ResizeObserver(update);
     ro.observe(canvas);
     return () => ro.disconnect();
-  }, [canvasRef]);
+  }, [canvasRef, aspect]);
 
   // Los efectos cubren todo el cuadro: no se tocan ni se arrastran en la vista previa.
   const active = playing ? [] : overlaysAt(overlays, currentTime).filter((o) => o.kind !== 'effect');
   const selected = active.find((o) => o.id === selectedId);
-  const k = rect ? rect.width / PROJECT_SIZE.width : 1; // px de pantalla por px del lienzo
+  const k = rect ? rect.width / projectSize(aspect).width : 1; // px de pantalla por px del lienzo
 
   /** Punto de la pantalla → coordenadas del lienzo. */
   const toCanvas = (e: PointerEvent) => {

@@ -7,7 +7,7 @@ import { Button } from '@/shared/ui';
 import { formatTime } from '@/shared/lib/time';
 import { layoutClips, overlayKindLabel, overlayLabel, useProjectStore } from '@/features/project';
 import { OverlayForm } from '@/features/overlays';
-import { useCanSplitClip, nowTime } from '@/features/preview';
+import { ProjectSettings, useCanSplitClip, nowTime } from '@/features/preview';
 import { useToolView } from '@/features/toolbox/store';
 
 interface InspectorProps {
@@ -80,7 +80,7 @@ function ProjectProperties() {
       <Row label="Clips" value={String(clips.length)} />
       <Row label="Capas" value={String(useProjectStore.getState().overlays.length)} />
       <Row label="Medios" value={String(media.length)} />
-      <Row label="Lienzo" value="1280 × 720 · 16:9" />
+      <ProjectSettings />
       <p className="inspector__hint">
         <MousePointerClick size={16} /> Selecciona un clip en la línea de tiempo para ver y cambiar sus propiedades.
       </p>

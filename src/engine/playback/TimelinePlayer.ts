@@ -5,7 +5,7 @@ import type { Renderer2D } from '../render/Renderer2D';
 import { overlaysAt, videoOverlayTime, type CompositionOverlay, type VideoOverlay } from '../render/overlays';
 import type { FilterSettings } from '../render/filters';
 import type { Transition, TransitionType } from '../render/transitions';
-import type { Layer, Scene } from '../render/Renderer2D';
+import type { Layer, Scene, VideoFit } from '../render/Renderer2D';
 
 /** Un clip ya ubicado en la línea de tiempo. Todos los tiempos en segundos. */
 export interface CompositionClip {
@@ -346,6 +346,13 @@ export class TimelinePlayer {
     void this.seek(this.time);
   }
 
+  /** Cambia cómo entra el video en el lienzo (con bandas o llenándolo). */
+  setFit(fit: VideoFit): void {
+    if (fit === this.renderer.fit) return;
+    this.renderer.fit = fit;
+    void this.seek(this.time);
+  }
+
   toggle(): void {
     if (this.playing) this.pause();
     else void this.play();
@@ -398,6 +405,7 @@ export class TimelinePlayer {
   dispose(): void {
     this.stopLoop();
     this.generation++;
+    this.seekTarget = null; // un salto en curso no debe dibujar en un lienzo ya liberado
     this.listeners.clear();
     // Lienzos propios: se liberan ya (Safari tarda en soltar la memoria de los lienzos).
     for (const copy of this.overlayCopies.values()) copy.canvas.width = copy.canvas.height = 0;

@@ -10,6 +10,87 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
+## [1.2.0-beta.1] - 2026-12-23
+
+Tercera beta. Reúne todo lo hecho en las versiones alpha 1.2.0-alpha.0 a 1.2.0-alpha.6:
+
+- **Mis proyectos:** al abrir la app aparece la lista de tus proyectos, con miniatura, duración, fecha y espacio que ocupan. Puedes crear, abrir, renombrar, duplicar y borrar.
+- **Guardado automático y puntos guardados:** todo se guarda solo en tu dispositivo, sin subir nada a internet. El botón Guardar crea además un punto guardado, y puedes volver a cualquiera de los últimos 10.
+- **Archivo .proyect:** exporta un proyecto para respaldarlo o abrirlo en otro equipo. «Completo» lleva los videos dentro; «Ligero» lleva solo la edición y al abrirlo pide buscar los archivos.
+- **Relaciones de aspecto:** 7 formatos: 16:9, 9:16 (TikTok, Reels, Shorts), 1:1, 4:5, 3:4, 4:3 y 21:9. Se exporta en el formato elegido.
+- **Configuración del proyecto:** el formato y el ajuste del video en un solo lugar. «Ajustar» muestra el video completo con bandas y «Llenar» lo recorta para ocupar toda la pantalla.
+- **Fondos ya hechos:** 45 fondos en Medios → Fondos (16 colores, 14 degradados y 15 diseños), que funcionan sin internet.
+- **Interfaz:** en el celular, el botón de pantalla completa pasa a Ajustes para dejar lugar a Mis proyectos y Guardar. En el computador, el menú Archivo suma Mis proyectos, Guardar (Ctrl+S) y el formato.
+- **Subtítulos y textos:** los subtítulos automáticos se parten en varias líneas cuando no caben, y los textos mantienen un tamaño razonable en vertical.
+- **Correcciones:** en iPhone, la app instalada ya no queda cortada con una franja vacía abajo al abrirla en horizontal; los videos verticales se ven más nítidos en pausa y se sugieren en 1080p al exportar.
+
+Pendiente para próximas versiones: quitar el fondo y plantillas.
+
+## [1.2.0-alpha.6] - 2026-12-23
+
+### Corregido
+- Configuración del proyecto en iPhone: las miniaturas de «Ajustar» y «Llenar» se salían de sus tarjetas y tapaban el texto. Ahora la miniatura va arriba y el nombre abajo, el título cabe en una línea y todo entra sin deslizar aunque la zona de la cámara le quite ancho al panel.
+
+## [1.2.0-alpha.5] - 2026-12-23
+
+### Corregido
+- iPhone con la app instalada: al abrirla en horizontal, la interfaz podía quedar cortada, con una franja vacía abajo del alto de la barra de estado. Es un error de iOS al calcular el tamaño de la ventana; ahora el editor le pide la pantalla completa al abrir, al girar y al volver a la app.
+
+### Cambiado
+- Ajustes → Pantalla muestra también el alto del documento, para diagnosticar problemas de tamaño.
+
+## [1.2.0-alpha.4] - 2026-12-23
+
+### Cambiado
+- **Configuración del proyecto** rediseñada: los formatos son tarjetas con su forma y se ven los 7 a la vez, sin deslizar una lista larga. Debajo se indica para qué sirve el elegido y el tamaño máximo al exportar.
+- El ajuste del video se elige con dos miniaturas de tu propio video, que muestran cómo queda con «Ajustar» y con «Llenar» en el formato actual. Si el video ya calza con el formato, lo dice.
+- En Ajustes, las entradas del proyecto abierto ahora son filas con ícono.
+
+## [1.2.0-alpha.3] - 2026-12-23
+
+### Agregado
+- **Configuración del proyecto**: el formato y el ajuste del video están juntos en un solo lugar. Se abre con el botón del formato (en la vista previa del celular o junto a la duración en el computador), desde Ajustes o desde Archivo → Configuración del proyecto.
+- **Ajuste del video**: «Ajustar» muestra el video completo con bandas negras (como hasta ahora) y «Llenar» lo recorta para que ocupe toda la pantalla. Vale para todos los clips del video principal, se ve en vivo, se puede deshacer, se guarda con el proyecto y se respeta al exportar.
+
+## [1.2.0-alpha.2] - 2026-12-23
+
+### Agregado
+- **Relaciones de aspecto**: el proyecto ya no es solo 16:9. Ahora puedes elegir entre 7 formatos: 16:9 (YouTube), 9:16 (TikTok, Reels, Shorts), 1:1, 4:5, 3:4, 4:3 y 21:9 (cine).
+- Celular: botón con el formato actual en la esquina de la vista previa. Computador: botón junto a la duración, en las propiedades del proyecto y en Archivo → Formato.
+- El cambio se ve en vivo, se puede deshacer, se guarda con el proyecto y viaja en el archivo `.proyect`. Los proyectos de antes siguen en 16:9.
+- Se exporta en el formato elegido (por ejemplo 1080 × 1920 en vertical); Exportar muestra el tamaño exacto.
+
+### Cambiado
+- Los fondos se dibujan con el formato del proyecto, y al cambiar de formato un fondo que llenaba la pantalla la sigue llenando.
+- Los subtítulos automáticos se parten en varias líneas cuando no caben a lo ancho.
+- El tamaño de los textos se mide por el lado corto del lienzo, para que no queden enormes en vertical (en 16:9 no cambia nada).
+
+### Corregido
+- Al exportar, los videos verticales ya no se sugieren en 720p cuando en 1080p se ven con más detalle.
+- Los videos verticales se ven más nítidos en la vista previa en pausa.
+- Error ocasional al cerrar un proyecto mientras se dibujaba un cuadro.
+
+## [1.2.0-alpha.1] - 2026-12-19
+
+### Agregado
+- **Fondos ya hechos**: nueva pestaña "Fondos" en Medios con 45 fondos listos para usar: 16 colores (incluye pantalla verde), 14 degradados (atardecer, océano, aurora, malla…) y 15 diseños (lunares, rayas, cuadrícula, bokeh, confeti, rayos, ondas, retro, estrellas, geométrico, Memphis, papel, pizarra, neón…).
+- Al tocar uno se agrega en el cursor como capa que llena toda la pantalla, lista para ponerle texto encima. Se guarda y exporta como cualquier imagen; si ya estaba en el proyecto se reutiliza.
+- Los fondos se dibujan con código, así que no hacen la app más pesada ni necesitan internet.
+
+## [1.2.0-alpha.0] - 2026-12-19
+
+### Agregado
+- **Mis proyectos**: al abrir la app aparece la lista de tus proyectos, con miniatura, nombre, duración, fecha y espacio que ocupan. Desde ahí puedes crear, abrir, renombrar, duplicar y borrar proyectos.
+- **Guardado automático**: todo se guarda solo unos segundos después de cada cambio y al salir de la app, en tu propio dispositivo (nada se sube a internet). Los videos, fotos y audios se copian al almacenamiento del navegador por pedazos, sin cargarlos enteros en memoria, y el mismo archivo usado en varios proyectos se guarda una sola vez.
+- **Botón Guardar**: además del guardado automático, crea un punto guardado con fecha. Desde el panel del proyecto puedes volver a cualquiera de los últimos 10; antes de restaurar se guarda el estado actual por si acaso.
+- Las copias livianas de los videos pesados también se guardan: al reabrir un proyecto no hay que esperar a que se vuelvan a crear.
+- **Archivo `.proyect`**: exporta un proyecto para pasarlo a otro equipo o tener un respaldo. **Completo** lleva los videos dentro y se abre igual en cualquier lado; **Ligero** lleva solo la edición (pocos KB) y al abrirlo pide buscar los archivos. Se importa desde "Mis proyectos".
+- Aviso "Faltan archivos" para volver a vincular los videos de un proyecto ligero, uno por uno o eligiendo varios a la vez (se reconocen por nombre y tamaño).
+- Computador: menú Archivo con Mis proyectos, Guardar (Ctrl+S) y el panel del proyecto; nombre del proyecto y estado del guardado en la barra superior.
+
+### Cambiado
+- Celular: el botón de pantalla completa pasa a Ajustes para dejar lugar a Mis proyectos y Guardar en la columna de la izquierda.
+
 ## [1.1.0-beta.1] - 2026-12-18
 
 Segunda beta. Reúne todo lo hecho en las versiones alpha 1.1.0-alpha.0 a 1.1.0-alpha.16:

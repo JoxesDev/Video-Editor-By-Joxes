@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
+import { ChevronRight, History, SlidersHorizontal } from 'lucide-react';
 import { SubtitlesPanel } from '@/features/subtitles';
 import { InstallGuide, isInstalled, useInstallStore } from '@/features/install';
 import { EditorLayout, RotateDeviceOverlay, Sheet, Toaster } from '@/shared/ui';
@@ -8,7 +9,7 @@ import { useFullscreen } from '@/shared/hooks/useFullscreen';
 import { useAppHeight } from '@/shared/hooks/useAppHeight';
 import { useIsDesktop } from '@/shared/hooks/useIsDesktop';
 import { MediaLibrary } from '@/features/media-library';
-import { Preview } from '@/features/preview';
+import { AspectButton, Preview, ProjectSettings } from '@/features/preview';
 import { Timeline } from '@/features/timeline';
 import { ActionPanel } from '@/features/toolbox';
 import { ChannelPicker, UpdateBanner, VersionBadge, WhatsNew } from '@/features/app-update';
@@ -16,10 +17,11 @@ import { ExportPanel, useExportStore } from '@/features/export';
 import { ClipSectionBody, clipSectionLabel, type ClipSectionId } from '@/features/effects';
 import { OverlaySectionPanel, overlayItems, type OverlaySectionId } from '@/features/overlays';
 import { overlayLabel, useProjectStore } from '@/features/project';
+import { MissingMediaBanner, ProjectPanel, ProjectsHome, useProjectsStore } from '@/features/projects';
 import { EditorRail } from './EditorRail';
 import { DesktopEditor } from './DesktopEditor';
 
-type OpenSheet = 'library' | 'settings' | 'export' | 'overlay' | 'clip' | 'subtitles' | null;
+type OpenSheet = 'library' | 'settings' | 'export' | 'overlay' | 'clip' | 'subtitles' | 'project' | 'projectSettings' | null;
 
 /** "Página" del atomic design: ensambla las features sobre el template. */
 export function App() {
@@ -53,20 +55,33 @@ export function App() {
     setSheet('clip');
   };
   const close = () => setSheet(null);
+  const currentProject = useProjectsStore((s) => s.currentId);
+  const projectName = useProjectsStore((s) => s.name);
+  const closing = useProjectsStore((s) => s.closing);
 
   return (
     <>
-      {/* Computador (mouse + pantalla ancha) y celular tienen distribuciones distintas */}
-      {isDesktop ? (
+      {/* Sin proyecto abierto: "Mis proyectos". Con proyecto: el editor (computador y celular
+          tienen distribuciones distintas). */}
+      {!currentProject ? (
+        <ProjectsHome onOpenSettings={() => setSheet('settings')} />
+      ) : isDesktop ? (
         <DesktopEditor
           onOpenExport={() => setSheet('export')}
           onOpenSettings={() => setSheet('settings')}
           onOpenSubtitles={() => setSheet('subtitles')}
+          onOpenProject={() => setSheet('project')}
+          onOpenProjectSettings={() => setSheet('projectSettings')}
         />
       ) : (
         <EditorLayout
-          rail={<EditorRail onOpenSettings={() => setSheet('settings')} />}
-          preview={<Preview onEditOverlay={editOverlay} />}
+          rail={<EditorRail onOpenSettings={() => setSheet('settings')} onOpenProject={() => setSheet('project')} />}
+          preview={
+            <>
+              <Preview onEditOverlay={editOverlay} />
+              <AspectButton className="aspect-btn--corner" onClick={() => setSheet('projectSettings')} />
+            </>
+          }
           panel={
             <ActionPanel
               onOpenLibrary={() => setSheet('library')}
@@ -103,7 +118,7 @@ export function App() {
         {editingClip && <ClipSectionBody clipId={editingClip.id} section={editingClip.section} />}
       </Sheet>
       <Sheet title="Medios" open={sheet === 'library'} onClose={close}>
-        <MediaLibrary />
+        <MediaLibrary onAdded={close} />
       </Sheet>
       {/* Mientras exporta no se puede cerrar: hay que cancelar */}
       <Sheet
@@ -118,10 +133,42 @@ export function App() {
       >
         <ExportPanel />
       </Sheet>
+      {currentProject && <MissingMediaBanner />}
+      <Sheet title={projectName || 'Proyecto'} open={sheet === 'project' && !!currentProject} onClose={close}>
+        <ProjectPanel />
+      </Sheet>
+      {closing && (
+        <div className="busy-overlay" role="status">
+          <span className="busy-overlay__spinner" />
+          Terminando de guardar los archivos…
+        </div>
+      )}
+      <Sheet title="Configuración del proyecto" open={sheet === 'projectSettings' && !!currentProject} onClose={close} live>
+        <ProjectSettings />
+      </Sheet>
       <Sheet title="Subtítulos automáticos" open={sheet === 'subtitles'} onClose={close}>
         <SubtitlesPanel />
       </Sheet>
       <Sheet title="Ajustes" open={sheet === 'settings'} onClose={close}>
+        {currentProject && (
+          <>
+            <h3 className="sheet__section">Proyecto abierto</h3>
+            <div className="link-rows">
+              <LinkRow
+                icon={<SlidersHorizontal size={20} />}
+                title="Configuración del proyecto"
+                detail="Formato y ajuste del video"
+                onClick={() => setSheet('projectSettings')}
+              />
+              <LinkRow
+                icon={<History size={20} />}
+                title={projectName}
+                detail="Nombre, puntos guardados y exportar .proyect"
+                onClick={() => setSheet('project')}
+              />
+            </div>
+          </>
+        )}
         <h3 className="sheet__section">Versión</h3>
         <VersionBadge />
         <h3 className="sheet__section">Novedades de esta versión</h3>
@@ -143,8 +190,13 @@ export function App() {
           </button>
         )}
         <h3 className="sheet__section">Pantalla</h3>
+        {fullscreen.supported && (
+          <button className="chip" onClick={fullscreen.toggle} style={{ marginBottom: 8 }}>
+            {fullscreen.isFullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'}
+          </button>
+        )}
         <ScreenInfo />
-        <h3 className="sheet__section">Proyecto</h3>
+        <h3 className="sheet__section">Código</h3>
         <p className="muted">
           Código abierto bajo licencia GPL-3.0.{' '}
           <a href="https://github.com/JoxesDev/Video-Editor-By-Joxes" target="_blank" rel="noreferrer">
@@ -163,6 +215,20 @@ export function App() {
   );
 }
 
+/** Fila de Ajustes que abre otro panel. */
+function LinkRow({ icon, title, detail, onClick }: { icon: ReactNode; title: string; detail: string; onClick: () => void }) {
+  return (
+    <button className="link-row" onClick={onClick}>
+      {icon}
+      <span className="link-row__text">
+        <strong>{title}</strong>
+        <span className="muted">{detail}</span>
+      </span>
+      <ChevronRight size={18} />
+    </button>
+  );
+}
+
 /** Datos de la pantalla para diagnosticar problemas de diseño en distintos teléfonos. */
 function ScreenInfo() {
   const standalone =
@@ -172,7 +238,8 @@ function ScreenInfo() {
   return (
     <p className="muted screen-info">
       Ventana {window.innerWidth}×{window.innerHeight} · visible {Math.round(vv?.width ?? 0)}×
-      {Math.round(vv?.height ?? 0)} · pantalla {screen.width}×{screen.height} ·{' '}
+      {Math.round(vv?.height ?? 0)} · documento {document.documentElement.offsetHeight} · pantalla{' '}
+      {screen.width}×{screen.height} ·{' '}
       {standalone ? 'app instalada' : 'navegador'}
     </p>
   );

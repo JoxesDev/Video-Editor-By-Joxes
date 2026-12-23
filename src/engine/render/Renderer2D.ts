@@ -12,6 +12,9 @@ import { sharedFilterPass, isNeutralFilter, type FilterSettings } from './filter
 import { ease, type TransitionType } from './transitions';
 import { paintTransition } from './transitionPaint';
 
+/** Cómo entra el video principal en el lienzo: completo (con bandas) o llenándolo (recortado). */
+export type VideoFit = 'contain' | 'cover';
+
 type Drawable = HTMLCanvasElement | OffscreenCanvas;
 
 /** Un cuadro de un clip: decodificado (VideoSample) o ya en un canvas, con su filtro. */
@@ -55,6 +58,8 @@ export class Renderer2D {
   /** Cuadro actual de cada capa de video (lo entrega el reproductor o la exportación). */
   private videoFrames?: VideoFrameResolver;
   private offFont?: () => void;
+  /** Cambiarlo no redibuja: lo hace quien lo cambia. */
+  fit: VideoFit = 'contain';
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -161,7 +166,7 @@ export class Renderer2D {
     paintTransition(ctx as CanvasRenderingContext2D, sa, sb, transition, scene.progress ?? 0);
   }
 
-  /** Fondo negro + cuadro ajustado (letterbox) + filtro del clip. */
+  /** Fondo negro + cuadro ajustado (con bandas) o recortado para llenar + filtro del clip. */
   private drawLayer(ctx: CanvasRenderingContext2D, layer: Layer): void {
     const { width: W, height: H } = ctx.canvas;
     ctx.fillStyle = '#000';
@@ -170,7 +175,7 @@ export class Renderer2D {
     let fw: number;
     let fh: number;
     if (isSample(f)) {
-      f.drawWithFit(ctx, { fit: 'contain' }); // respeta la rotación de los videos de celular
+      f.drawWithFit(ctx, { fit: this.fit }); // respeta la rotación de los videos de celular
       fw = f.displayWidth;
       fh = f.displayHeight;
     } else {
@@ -178,14 +183,15 @@ export class Renderer2D {
       fh = f.height;
       if (!fw || !fh) return; // lienzo ya liberado: queda en negro
     }
-    const scale = Math.min(W / fw, H / fh);
+    const scale = this.fit === 'cover' ? Math.max(W / fw, H / fh) : Math.min(W / fw, H / fh);
     const w = fw * scale;
     const h = fh * scale;
     const x = (W - w) / 2;
     const y = (H - h) / 2;
     if (!isSample(f)) ctx.drawImage(f, x, y, w, h);
     if (layer.filter && !isNeutralFilter(layer.filter)) {
-      sharedFilterPass('clip').apply(ctx, layer.filter, x, y, w, h);
+      // Al llenar, solo la parte visible (lo que sobra fuera del lienzo gastaría memoria).
+      sharedFilterPass('clip').apply(ctx, layer.filter, Math.max(0, x), Math.max(0, y), Math.min(W, w), Math.min(H, h));
     }
   }
 

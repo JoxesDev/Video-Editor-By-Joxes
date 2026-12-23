@@ -2,7 +2,7 @@
 import { useCallback } from 'react';
 import { loadProxyMaker, needsProxy, UnsupportedMediaError } from '@/engine';
 import { toast } from '@/shared/lib/toast';
-import { loadAudio, loadImage, sourcePool, useProjectStore } from '@/features/project';
+import { loadAudio, loadImage, proxyListeners, sourcePool, useProjectStore } from '@/features/project';
 import { usePlaybackStore } from '@/features/preview';
 
 /** Por tipo o por extensión (algunos teléfonos no informan el tipo de los .m4a o .opus). */
@@ -42,6 +42,7 @@ function queueProxy(id: string, file: File): void {
       if (!useProjectStore.getState().media.some((m) => m.id === id)) return;
       await sourcePool.setProxy(id, blob);
       updateMedia(id, { proxy: { status: 'ready', progress: 1 } });
+      for (const listener of proxyListeners) listener(id, blob);
       usePlaybackStore.getState().player?.refreshSources();
       toast(`${media.name}: listo para editar fluido`);
     } catch (err) {
