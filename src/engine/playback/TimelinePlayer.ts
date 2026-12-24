@@ -17,6 +17,7 @@ export interface CompositionClip {
   out: number; // fin dentro del archivo original
   volume: number; // 1 = original, 0 = silencio, hasta 2
   speed?: number; // 1 = normal, 0.5 = cámara lenta, 2 = el doble de rápido
+  keepPitch?: boolean; // conservar el tono al cambiar la velocidad (por defecto, sí)
   filter?: FilterSettings | null;
   /** Clip fijo: una imagen (`sourceId` es el id de la imagen) en vez de un video. */
   still?: boolean;
@@ -50,16 +51,20 @@ export interface AudioItem {
   speed: number;
   /** Volumen a lo largo del tiempo (puntos [tiempo, ganancia]). */
   gain: [number, number][];
-  /** Solo si el sonido se procesa (pista de audio con velocidad, tono, ecualizador o voz). */
+  /** Solo si el sonido se procesa (velocidad y, en la pista de audio, tono, ecualizador o voz). */
   fx?: AudioFx;
-  /** Clip de la pista de audio del que sale. */
-  audioId?: string;
+  /** Clip, capa o audio del que sale. */
+  id: string;
 }
+
+/** Un video solo se procesa si cambió su velocidad (para conservar el tono, o no). */
+const videoFx = (v: { speed?: number; keepPitch?: boolean }): AudioFx | undefined =>
+  (v.speed ?? 1) !== 1 ? { keepPitch: v.keepPitch } : undefined;
 
 export function audioItems(comp: Composition): AudioItem[] {
   const items: AudioItem[] = [];
   comp.clips.forEach((c, i) => {
-    if (c.volume > 0 && !c.still) items.push({ sourceId: c.sourceId, start: c.start, in: c.in, out: c.out, speed: clipSpeed(c), gain: gainPoints(comp, i) });
+    if (c.volume > 0 && !c.still) items.push({ id: c.id, fx: videoFx(c), sourceId: c.sourceId, start: c.start, in: c.in, out: c.out, speed: clipSpeed(c), gain: gainPoints(comp, i) });
   });
   for (const a of comp.audio ?? []) {
     if (a.volume <= 0) continue;
@@ -70,13 +75,13 @@ export function audioItems(comp: Composition): AudioItem[] {
     const gain: [number, number][] = fi > 0 ? [[a.start, 0], [a.start + fi, a.volume]] : [[a.start, a.volume]];
     if (fo > 0) gain.push([end - fo, a.volume], [end, 0]);
     else gain.push([end, a.volume]);
-    items.push({ sourceId: a.sourceId, start: a.start, in: a.in, out: a.out, speed, gain, audioId: a.id, fx: a.fx && hasAudioFx(speed, a.fx) ? a.fx : speed !== 1 ? {} : undefined });
+    items.push({ sourceId: a.sourceId, start: a.start, in: a.in, out: a.out, speed, gain, id: a.id, fx: a.fx && hasAudioFx(speed, a.fx) ? a.fx : speed !== 1 ? {} : undefined });
   }
   // El sonido de las capas de video
   for (const o of comp.overlays) {
     if (o.kind !== 'video' || o.volume <= 0) continue;
     const end = o.start + o.duration;
-    items.push({ sourceId: o.videoId, start: o.start, in: o.in, out: videoOverlayOut(o), speed: o.speed ?? 1, gain: [[o.start, o.volume], [end, o.volume]] });
+    items.push({ id: o.id, fx: videoFx(o), sourceId: o.videoId, start: o.start, in: o.in, out: videoOverlayOut(o), speed: o.speed ?? 1, gain: [[o.start, o.volume], [end, o.volume]] });
   }
   return items;
 }
@@ -214,7 +219,7 @@ const OVERLAY_COPY_MAX = 640;
 /** Resumen de lo que suena de las capas de video (para saber si hay que reprogramar el audio). */
 const videoSound = (overlays: CompositionOverlay[]): string =>
   overlays
-    .map((o) => (o.kind === 'video' && o.volume > 0 ? `${o.videoId}:${o.start}:${o.in}:${o.duration}:${o.speed ?? 1}:${o.volume}` : ''))
+    .map((o) => (o.kind === 'video' && o.volume > 0 ? `${o.videoId}:${o.start}:${o.in}:${o.duration}:${o.speed ?? 1}:${o.keepPitch ?? true}:${o.volume}` : ''))
     .join('|');
 
 const visibleVideos = (overlays: CompositionOverlay[], t: number): VideoOverlay[] =>

@@ -241,7 +241,14 @@ export function SectionBody({ id, overlay }: { id: OverlaySectionId; overlay: Ov
   if (overlay.kind === 'video') {
     if (id === 'volume') return <VolumeSection overlay={overlay} />;
     if (id === 'speed')
-      return <SpeedPicker speed={overlay.speed ?? 1} onPick={(v) => useProjectStore.getState().setOverlaySpeed(overlay.id, v)} />;
+      return (
+        <SpeedPicker
+          speed={overlay.speed ?? 1}
+          keepPitch={overlay.keepPitch !== false}
+          onPick={(v) => useProjectStore.getState().setOverlaySpeed(overlay.id, v)}
+          onKeepPitch={(v) => useProjectStore.getState().updateOverlay(overlay.id, { keepPitch: v ? undefined : false })}
+        />
+      );
     return null;
   }
   if (overlay.kind !== 'text') return null;

@@ -34,10 +34,10 @@ export async function mixAudio(
   for (const it of audioItems(comp)) {
     if (itemEnd(it) <= from || it.start >= to) {
       // Ya terminó: se suelta su lector.
-      const done = it.audioId && itemEnd(it) <= from ? fxReaders.get(it.audioId) : undefined;
+      const done = itemEnd(it) <= from ? fxReaders.get(it.id) : undefined;
       if (done) {
         done.close();
-        fxReaders.delete(it.audioId!);
+        fxReaders.delete(it.id);
       }
       continue;
     }
@@ -52,16 +52,16 @@ export async function mixAudio(
     scheduleGain(gain.gain, it.gain, from, (t) => t - from);
     gain.connect(ctx.destination);
 
-    if (it.fx && it.audioId) {
+    if (it.fx) {
       const first = Math.round(it.start * sampleRate);
       const block = Math.round(from * sampleRate);
       const a = Math.max(first, block);
       const frames = Math.min(Math.round(itemEnd(it) * sampleRate), block + length) - a;
       if (frames <= 0) continue;
-      let reader = fxReaders.get(it.audioId);
+      let reader = fxReaders.get(it.id);
       if (!reader) {
         reader = new AudioFxReader(sink, it, a === first ? it.start : a / sampleRate, sampleRate);
-        fxReaders.set(it.audioId, reader);
+        fxReaders.set(it.id, reader);
       }
       const data = await reader.read(frames);
       if (!data) continue;

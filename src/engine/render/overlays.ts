@@ -116,6 +116,8 @@ export interface VideoOverlay extends OverlayBase {
   in: number;
   /** Velocidad: 1 (o si falta) = normal, 0.5 = cámara lenta, 2 = el doble de rápido. */
   speed?: number;
+  /** Al cambiar la velocidad, conservar el tono del sonido (por defecto, sí). */
+  keepPitch?: boolean;
   /** Proporción ancho/alto del video (para medir la capa sin tener un cuadro). */
   aspect: number;
   /** Volumen de su sonido: 0 = silencio, 1 = original, hasta 2. */

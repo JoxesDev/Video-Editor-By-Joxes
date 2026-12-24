@@ -20,6 +20,8 @@ export interface Clip {
   volume: number;
   /** Velocidad: 1 = normal, 0.5 = cámara lenta, 2 = el doble de rápido. */
   speed?: number;
+  /** Al cambiar la velocidad, conservar el tono del sonido (por defecto, sí). */
+  keepPitch?: boolean;
   /** Filtro de color (sin filtro si falta). */
   filter?: FilterSettings;
   /** Transición desde el clip anterior (no aplica al primer clip). */
@@ -164,6 +166,7 @@ export function buildComposition(clips: Clip[], overlays: Overlay[] = [], audioC
       out: c.out,
       volume: c.volume,
       speed: c.speed ?? 1,
+      keepPitch: c.keepPitch,
       filter: c.filter ?? null,
       still: c.still,
       fit: c.fit,

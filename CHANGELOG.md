@@ -10,6 +10,12 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
+## [1.3.0-alpha.3] - 2026-12-24
+
+### Agregado
+- **Conservar el tono en los videos**: al cambiar la velocidad de un clip o de una capa de video, las voces y la música mantienen su tono. Viene activado, también en los proyectos ya guardados; se apaga en Velocidad → «Conservar el tono».
+- «Extraer audio», «Pasar a capa» y «Pasar al video principal» respetan esa elección.
+
 ## [1.3.0-alpha.2] - 2026-12-24
 
 ### Agregado

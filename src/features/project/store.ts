@@ -93,7 +93,7 @@ interface ProjectState {
   trimClipLive: (id: string, range: { in: number; out: number }) => void;
   setClipVolumeLive: (id: string, volume: number) => void;
   /** Velocidad o filtro del clip, en vivo (sin historial; llamar antes a beginEdit). */
-  updateClipLive: (id: string, patch: Partial<Pick<Clip, 'speed' | 'filter' | 'transition'>>) => void;
+  updateClipLive: (id: string, patch: Partial<Pick<Clip, 'speed' | 'keepPitch' | 'filter' | 'transition'>>) => void;
 
   // Capas
   addTextOverlay: (start: number) => string;
@@ -382,6 +382,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
         clip.out = Math.min(item.info?.duration ?? Infinity, videoOverlayOut(o));
         if (item.info?.hasAudio) clip.volume = o.volume;
         if ((o.speed ?? 1) !== 1) clip.speed = o.speed;
+        if (o.keepPitch === false) clip.keepPitch = false;
       } else {
         clip.still = true;
       }
@@ -417,6 +418,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
           scale: scaleLikeClip('video', base.aspect, canvas, clip.fit ?? fit),
         };
         if ((clip.speed ?? 1) !== 1) video.speed = clip.speed;
+        if (clip.keepPitch === false) video.keepPitch = false;
         overlay = fitVideoOverlay(video, item.info.duration);
       }
       // Debajo de las demás capas: el video principal también estaba debajo de ellas.
@@ -506,8 +508,8 @@ export const useProjectStore = create<ProjectState>((set, get) => {
         fadeIn: 0,
         fadeOut: 0,
       };
-      // Un clip acelerado o en cámara lenta suena con otro tono: el audio extraído queda igual.
-      if ((clip.speed ?? 1) !== 1) Object.assign(audio, { speed: clip.speed, keepPitch: false });
+      // El audio extraído suena igual que el clip.
+      if ((clip.speed ?? 1) !== 1) Object.assign(audio, { speed: clip.speed, keepPitch: clip.keepPitch });
       commit(
         {
           clips: get().clips.map((c) => (c.id === clipId ? { ...c, volume: 0 } : c)),
