@@ -23,6 +23,7 @@ export {
   TEXT_COLORS,
   newTextOverlay,
   newImageOverlay,
+  canSplitOverlay,
   overlayEnd,
   overlayKindLabel,
   overlayLabel,

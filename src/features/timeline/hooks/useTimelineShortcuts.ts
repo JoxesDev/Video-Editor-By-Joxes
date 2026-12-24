@@ -38,9 +38,7 @@ export function useTimelineShortcuts() {
         void player?.seek(e.key === 'Home' ? 0 : duration);
       } else if (mod && key === 'b') {
         e.preventDefault();
-        const t = usePlaybackStore.getState().currentTime;
-        if (project.selectedAudioId) project.splitAudioAt(project.selectedAudioId, t);
-        else project.splitAt(t);
+        project.splitSelected(usePlaybackStore.getState().currentTime);
       } else if ((e.key === 'Delete' || e.key === 'Backspace') && project.selectedAudioId) {
         e.preventDefault();
         project.deleteAudio(project.selectedAudioId);

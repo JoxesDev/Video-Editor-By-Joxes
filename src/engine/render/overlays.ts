@@ -108,12 +108,14 @@ export interface ImageOverlay extends OverlayBase {
   imageId: string;
 }
 
-/** Video sobre el video principal (picture-in-picture). Se reproduce a velocidad normal. */
+/** Video sobre el video principal (picture-in-picture). */
 export interface VideoOverlay extends OverlayBase {
   kind: 'video';
   videoId: string;
-  /** Inicio dentro del archivo (segundos): la capa muestra [in, in + duration). */
+  /** Inicio dentro del archivo (segundos): la capa muestra [in, in + duration × speed). */
   in: number;
+  /** Velocidad: 1 (o si falta) = normal, 0.5 = cámara lenta, 2 = el doble de rápido. */
+  speed?: number;
   /** Proporción ancho/alto del video (para medir la capa sin tener un cuadro). */
   aspect: number;
   /** Volumen de su sonido: 0 = silencio, 1 = original, hasta 2. */
@@ -140,7 +142,10 @@ export type VideoFrame = VideoSample | (CanvasImageSource & { width: number; hei
 export type VideoFrameResolver = (overlayId: string) => VideoFrame | undefined;
 
 /** Instante de la línea de tiempo → tiempo dentro del archivo de una capa de video. */
-export const videoOverlayTime = (o: VideoOverlay, t: number) => o.in + Math.max(0, t - o.start);
+export const videoOverlayTime = (o: VideoOverlay, t: number) => o.in + Math.max(0, t - o.start) * (o.speed ?? 1);
+
+/** Dónde termina, dentro del archivo, lo que muestra una capa de video. */
+export const videoOverlayOut = (o: VideoOverlay) => o.in + o.duration * (o.speed ?? 1);
 
 /** Tamaño de letra con scale = 1: 8 % del lado corto del lienzo (el alto, en horizontal). */
 const TEXT_BASE = 0.08;
@@ -157,6 +162,10 @@ const SUBTITLE_MAX_WIDTH = 0.92;
  */
 export const coverScale = (kind: 'image' | 'video', media: number, canvas: number): number =>
   (Math.max(1, media / canvas) / (kind === 'image' ? IMAGE_BASE : VIDEO_BASE)) * 1.004;
+
+/** Lo mismo, pero para que se vea completa dentro del lienzo (con bandas). */
+export const containScale = (kind: 'image' | 'video', media: number, canvas: number): number =>
+  Math.min(1, media / canvas) / (kind === 'image' ? IMAGE_BASE : VIDEO_BASE);
 
 /** Unidad de los textos y sus movimientos: el lado corto, para que se vean igual en vertical. */
 const unit = (W: number, H: number) => Math.min(W, H);

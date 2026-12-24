@@ -2,7 +2,7 @@
 import { Copy, ImagePlus, Redo2, Scissors, Sparkles, Trash2, Type, Undo2, ZoomIn, ZoomOut } from 'lucide-react';
 import { IconButton } from '@/shared/ui';
 import { useProjectStore } from '@/features/project';
-import { useCanSplitClip, nowTime } from '@/features/preview';
+import { useCanSplitSelected, nowTime } from '@/features/preview';
 
 interface TimelineToolbarProps {
   pxPerSecond: number;
@@ -19,9 +19,9 @@ export function TimelineToolbar({ pxPerSecond, zoomRange, onZoom, onAddText, onA
   const selectedOverlayId = useProjectStore((s) => s.selectedOverlayId);
   const canUndo = useProjectStore((s) => s.past.length > 0);
   const canRedo = useProjectStore((s) => s.future.length > 0);
-  const { splitAt, deleteClip, duplicateClip, deleteOverlay, duplicateOverlay, undo, redo } = useProjectStore.getState();
+  const { splitSelected, deleteClip, duplicateClip, deleteOverlay, duplicateOverlay, undo, redo } = useProjectStore.getState();
   const hasSelection = !!selectedId || !!selectedOverlayId;
-  const canSplit = useCanSplitClip(selectedId);
+  const canSplit = useCanSplitSelected();
 
   // El zoom se muestra en escala logarítmica para que el control sea parejo.
   const toSlider = (pps: number) => Math.log(pps / zoomRange.min) / Math.log(zoomRange.max / zoomRange.min);
@@ -29,7 +29,7 @@ export function TimelineToolbar({ pxPerSecond, zoomRange, onZoom, onAddText, onA
 
   return (
     <div className="tl-toolbar" role="toolbar" aria-label="Herramientas de edición">
-      <IconButton label="Dividir (Ctrl+B)" icon={<Scissors size={18} />} disabled={!canSplit} onClick={() => splitAt(nowTime())} />
+      <IconButton label="Dividir (Ctrl+B)" icon={<Scissors size={18} />} disabled={!canSplit} onClick={() => splitSelected(nowTime())} />
       <IconButton
         label="Duplicar (Ctrl+D)"
         icon={<Copy size={18} />}

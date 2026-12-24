@@ -21,7 +21,7 @@ import {
   Wand2,
 } from 'lucide-react';
 import { ANIM_IN_OUT, ANIM_LOOP, BLEND_MODES, FILTER_PRESETS, FONTS, effectDef, isNeutralFilter } from '@/engine';
-import { EffectPicker, FilterEditor } from '@/features/effects';
+import { EffectPicker, FilterEditor, SpeedPicker } from '@/features/effects';
 import { formatTime } from '@/shared/lib/time';
 import { useProjectStore, type EffectOverlay, type Overlay, type TextOverlay } from '@/features/project';
 import { Dot } from './controls';
@@ -121,6 +121,7 @@ export function overlayItems(o: Overlay): Item[] {
       summary: v && pct(v.volume),
       videoOnly: true,
     },
+    { id: 'speed', label: 'Velocidad', icon: <Gauge size={18} />, summary: v && `${v.speed ?? 1}x`, videoOnly: true },
     { id: 'font', label: 'Fuente', icon: <Type size={18} />, summary: t && FONTS[t.font]?.label, textOnly: true },
     { id: 'style', label: 'Estilo', icon: <Bold size={18} />, summary: t && styleSummary(t), textOnly: true },
     { id: 'color', label: 'Color', icon: <Palette size={18} />, summary: t && <Dot color={t.color} />, textOnly: true },
@@ -237,7 +238,12 @@ export function SectionBody({ id, overlay }: { id: OverlaySectionId; overlay: Ov
     case 'filter':
       return overlay.kind === 'text' ? null : <LayerFilterSection overlay={overlay} />;
   }
-  if (overlay.kind === 'video') return id === 'volume' ? <VolumeSection overlay={overlay} /> : null;
+  if (overlay.kind === 'video') {
+    if (id === 'volume') return <VolumeSection overlay={overlay} />;
+    if (id === 'speed')
+      return <SpeedPicker speed={overlay.speed ?? 1} onPick={(v) => useProjectStore.getState().setOverlaySpeed(overlay.id, v)} />;
+    return null;
+  }
   if (overlay.kind !== 'text') return null;
   const t: TextOverlay = overlay;
   switch (id) {

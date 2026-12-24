@@ -2,7 +2,7 @@
 import type { AudioBufferSink, VideoSample } from 'mediabunny';
 import type { VideoSource } from '../decode/VideoSource';
 import type { Renderer2D } from '../render/Renderer2D';
-import { overlaysAt, videoOverlayTime, type CompositionOverlay, type VideoOverlay } from '../render/overlays';
+import { overlaysAt, videoOverlayOut, videoOverlayTime, type CompositionOverlay, type VideoOverlay } from '../render/overlays';
 import type { FilterSettings } from '../render/filters';
 import type { Transition, TransitionType } from '../render/transitions';
 import type { Layer, Scene, VideoFit } from '../render/Renderer2D';
@@ -67,7 +67,7 @@ export function audioItems(comp: Composition): AudioItem[] {
   for (const o of comp.overlays) {
     if (o.kind !== 'video' || o.volume <= 0) continue;
     const end = o.start + o.duration;
-    items.push({ sourceId: o.videoId, start: o.start, in: o.in, out: o.in + o.duration, speed: 1, gain: [[o.start, o.volume], [end, o.volume]] });
+    items.push({ sourceId: o.videoId, start: o.start, in: o.in, out: videoOverlayOut(o), speed: o.speed ?? 1, gain: [[o.start, o.volume], [end, o.volume]] });
   }
   return items;
 }
@@ -197,7 +197,7 @@ const OVERLAY_COPY_MAX = 640;
 /** Resumen de lo que suena de las capas de video (para saber si hay que reprogramar el audio). */
 const videoSound = (overlays: CompositionOverlay[]): string =>
   overlays
-    .map((o) => (o.kind === 'video' && o.volume > 0 ? `${o.videoId}:${o.start}:${o.in}:${o.duration}:${o.volume}` : ''))
+    .map((o) => (o.kind === 'video' && o.volume > 0 ? `${o.videoId}:${o.start}:${o.in}:${o.duration}:${o.speed ?? 1}:${o.volume}` : ''))
     .join('|');
 
 const visibleVideos = (overlays: CompositionOverlay[], t: number): VideoOverlay[] =>
@@ -225,6 +225,11 @@ export class TimelinePlayer {
   private readonly streams = new Map<string, FrameStream>();
   /** Un lector por capa de video visible durante la reproducción. */
   private readonly overlayStreams = new Map<string, FrameStream>();
+  /**
+   * Capa dividida: el lector de la parte que terminó, por id de la que sigue. Presta su último
+   * cuadro hasta que el lector nuevo entrega el primero; sin esto la capa parpadea en el corte.
+   */
+  private readonly heldStreams = new Map<string, FrameStream>();
   /** Cuadro en pausa de cada capa de video visible (copiado a un lienzo chico). */
   private readonly overlayCopies = new Map<string, { canvas: HTMLCanvasElement; key: string }>();
   private pausedCopy: HTMLCanvasElement | null = null;
@@ -250,7 +255,7 @@ export class TimelinePlayer {
   ) {
     // Al reproducir, el cuadro decodificado de la capa; en pausa (o mientras abre), su copia.
     renderer.setVideoFrames(
-      (id) => this.overlayStreams.get(id)?.current ?? this.overlayCopies.get(id)?.canvas,
+      (id) => this.overlayStreams.get(id)?.current ?? this.heldStreams.get(id)?.current ?? this.overlayCopies.get(id)?.canvas,
     );
   }
 
@@ -712,24 +717,39 @@ export class TimelinePlayer {
   private advanceOverlayVideos(t: number): void {
     const visible = visibleVideos(this.comp.overlays, t);
     // Mover o cambiar el tamaño de la capa no cambia los cuadros: el lector sigue.
-    const sameVideo = (o: VideoOverlay, k: VideoOverlay) => o.videoId === k.videoId && o.in === k.in && o.start === k.start;
+    const sameVideo = (o: VideoOverlay, k: VideoOverlay) =>
+      o.videoId === k.videoId && o.in === k.in && o.start === k.start && (o.speed ?? 1) === (k.speed ?? 1);
     for (const [id, st] of this.overlayStreams) {
-      if (!visible.some((o) => o.id === id && sameVideo(o, st.key as VideoOverlay))) {
-        st.close();
-        this.overlayStreams.delete(id);
-      }
+      const ended = st.key as VideoOverlay;
+      if (visible.some((o) => o.id === id && sameVideo(o, ended))) continue;
+      this.overlayStreams.delete(id);
+      const next = visible.find(
+        (o) =>
+          !this.overlayStreams.has(o.id) &&
+          !this.heldStreams.has(o.id) &&
+          o.videoId === ended.videoId &&
+          Math.abs(o.in - videoOverlayOut(ended)) < 0.05 &&
+          Math.abs(o.start - (ended.start + ended.duration)) < 0.05,
+      );
+      if (next) this.heldStreams.set(next.id, st);
+      else st.close();
     }
     for (const o of visible) {
       let st = this.overlayStreams.get(o.id);
       if (!st) {
         const source = this.resolve(o.videoId);
         const from = videoOverlayTime(o, t);
-        st = new FrameStream(o, source ? source.samples.samples(from, o.in + o.duration) : null, () =>
+        st = new FrameStream(o, source ? source.samples.samples(from, videoOverlayOut(o)) : null, () =>
           this.playing ? videoOverlayTime(o, this.clockTime()) : -Infinity,
         );
         this.overlayStreams.set(o.id, st);
       }
       st.advance(videoOverlayTime(o, t));
+    }
+    for (const [id, held] of this.heldStreams) {
+      if (this.overlayStreams.has(id) && !this.overlayStreams.get(id)!.current) continue;
+      held.close();
+      this.heldStreams.delete(id);
     }
   }
 
@@ -751,6 +771,8 @@ export class TimelinePlayer {
     this.streams.clear();
     for (const st of this.overlayStreams.values()) st.close();
     this.overlayStreams.clear();
+    for (const st of this.heldStreams.values()) st.close();
+    this.heldStreams.clear();
   }
 
   private emit(): void {

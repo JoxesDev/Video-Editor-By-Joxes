@@ -7,8 +7,8 @@ import { toast } from '@/shared/lib/toast';
 import { currentBuild } from '@/shared/lib/version';
 import { useProjectStore } from '@/features/project';
 import { closeProject, saveCheckpoint, SaveStatus, useProjectsStore } from '@/features/projects';
-import { PlaybackControls, Preview, usePlaybackStore, useCanSplitClip, nowTime } from '@/features/preview';
-import { MediaLibrary, useImportMedia } from '@/features/media-library';
+import { PlaybackControls, Preview, usePlaybackStore, useCanSplitSelected, nowTime } from '@/features/preview';
+import { MediaLibrary, canGoToMain, clipToLayer, layerToMain, useImportMedia } from '@/features/media-library';
 import { Timeline } from '@/features/timeline';
 import { Inspector } from '@/features/inspector';
 import { EffectLibrary, TransitionLibrary } from '@/features/effects';
@@ -46,7 +46,8 @@ export function DesktopEditor({ onOpenExport, onOpenSettings, onOpenSubtitles, o
   const selectedId = useProjectStore((s) => s.selectedClipId);
   const canUndo = useProjectStore((s) => s.past.length > 0);
   const canRedo = useProjectStore((s) => s.future.length > 0);
-  const canSplit = useCanSplitClip(selectedId);
+  const canSplit = useCanSplitSelected();
+  const layerCanGoToMain = useProjectStore((s) => s.overlays.some((o) => o.id === s.selectedOverlayId && canGoToMain(o)));
   const project = useProjectStore.getState();
   const hasOverlays = useProjectStore((s) => s.overlays.length > 0);
   const isEmpty = clips.length === 0 && !hasOverlays;
@@ -101,7 +102,7 @@ export function DesktopEditor({ onOpenExport, onOpenSettings, onOpenSubtitles, o
         {
           label: 'Dividir en el cursor',
           shortcut: 'Ctrl+B',
-          onSelect: () => project.splitAt(nowTime()),
+          onSelect: () => project.splitSelected(nowTime()),
           disabled: !canSplit,
           separatorBefore: true,
         },
@@ -111,6 +112,11 @@ export function DesktopEditor({ onOpenExport, onOpenSettings, onOpenSubtitles, o
           onSelect: () =>
             selectedOverlayId ? project.duplicateOverlay(selectedOverlayId) : selectedId && project.duplicateClip(selectedId),
           disabled: !selectedId && !selectedOverlayId,
+        },
+        {
+          label: selectedId ? 'Pasar a capa' : 'Pasar al video principal',
+          onSelect: () => (selectedOverlayId ? layerToMain(selectedOverlayId) : selectedId && clipToLayer(selectedId)),
+          disabled: !selectedId && !layerCanGoToMain,
         },
         {
           label: 'Eliminar',

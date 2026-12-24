@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Capas de texto, imagen y video: valores por defecto y distribución en filas de la línea de tiempo.
-import { coverScale, effectDef, type CompositionOverlay, type EffectId, type EffectOverlay, type ImageOverlay, type TextOverlay, type VideoInfo, type VideoOverlay } from '@/engine';
+import { containScale, coverScale, effectDef, type CompositionOverlay, type EffectId, type EffectOverlay, type ImageOverlay, type TextOverlay, type VideoFit, type VideoInfo, type VideoOverlay, videoOverlayTime } from '@/engine';
 
 export type Overlay = CompositionOverlay;
 export type { EffectOverlay, ImageOverlay, TextOverlay, VideoOverlay };
@@ -74,14 +74,60 @@ export function newEffectOverlay(id: string, effect: EffectId, start: number): E
 export function refitOverlay(o: Overlay, from: number, to: number, mediaRatio?: number): Overlay {
   if (o.kind !== 'image' && o.kind !== 'video') return o;
   const ratio = o.kind === 'video' ? o.aspect : mediaRatio;
-  if (!ratio) return o;
+  if (!ratio || !coversCanvas(o, from, ratio)) return o;
+  return { ...o, scale: (o.scale / coverScale(o.kind, ratio, from)) * coverScale(o.kind, ratio, to) };
+}
+
+/** ¿La capa tapa todo el lienzo? `canvas` y `ratio`: ancho/alto del lienzo y de la imagen o video. */
+export function coversCanvas(o: ImageOverlay | VideoOverlay, canvas: number, ratio: number): boolean {
   // Tamaño respecto del mínimo que cubre el lienzo; descentrada, tiene que sobrar para tapar.
-  const before = coverScale(o.kind, ratio, from);
-  const size = o.scale / before;
-  const width = size * Math.max(1, ratio / from);
-  const height = size * Math.max(1, from / ratio);
-  const covers = width / 2 >= Math.abs(o.x - 0.5) + 0.49 && height / 2 >= Math.abs(o.y - 0.5) + 0.49;
-  return covers ? { ...o, scale: size * coverScale(o.kind, ratio, to) } : o;
+  const size = o.scale / coverScale(o.kind, ratio, canvas);
+  const width = size * Math.max(1, ratio / canvas);
+  const height = size * Math.max(1, canvas / ratio);
+  return width / 2 >= Math.abs(o.x - 0.5) + 0.49 && height / 2 >= Math.abs(o.y - 0.5) + 0.49;
+}
+
+/** ¿Se puede dividir la capa en `t`? Debe quedar al menos MIN_OVERLAY a cada lado. */
+export const canSplitOverlay = (o: Overlay, t: number) =>
+  t - o.start >= MIN_OVERLAY - 1e-6 && overlayEnd(o) - t >= MIN_OVERLAY - 1e-6;
+
+/**
+ * Divide una capa en el tiempo `t`. La animación de entrada queda en la primera parte y la de
+ * salida en la segunda, para que no se animen en el corte. Devuelve null si no se puede.
+ */
+export function splitOverlay(o: Overlay, t: number, newId: string): [Overlay, Overlay] | null {
+  if (!canSplitOverlay(o, t)) return null;
+  const left: Overlay = { ...o, duration: t - o.start };
+  const right: Overlay = { ...o, id: newId, start: t, duration: overlayEnd(o) - t };
+  if (right.kind === 'video' && o.kind === 'video') right.in = videoOverlayTime(o, t);
+  if (o.anim) {
+    left.anim = { ...o.anim, out: null };
+    right.anim = { ...o.anim, in: null };
+  }
+  return [left, right];
+}
+
+/**
+ * Ajusta una capa de video para que no pida más de lo que tiene el archivo (al cambiarle la
+ * velocidad o al llegar desde el video principal).
+ */
+export function fitVideoOverlay(o: VideoOverlay, fileDuration: number): VideoOverlay {
+  const speed = o.speed ?? 1;
+  const duration = Math.max(MIN_OVERLAY, Math.min(o.duration, fileDuration / speed));
+  return { ...o, duration, in: Math.max(0, Math.min(o.in, fileDuration - duration * speed)) };
+}
+
+/** Cambia la velocidad: se ve la misma parte del video, en menos o más tiempo. */
+export function withSpeed(o: VideoOverlay, speed: number, fileDuration: number): VideoOverlay {
+  return fitVideoOverlay({ ...o, speed, duration: (o.duration * (o.speed ?? 1)) / speed }, fileDuration);
+}
+
+export const sameRatio = (a: number, b: number) => Math.abs(a / b - 1) < 0.01;
+
+/** Tamaño con el que una capa se ve igual que un clip del video principal. */
+export function scaleLikeClip(kind: 'image' | 'video', ratio: number, canvas: number, fit: VideoFit): number {
+  // Misma proporción que el lienzo: se cubre, para que el redondeo no deje una línea en el borde.
+  return fit === 'cover' || sameRatio(ratio, canvas) ? coverScale(kind, ratio, canvas) : containScale(kind, ratio, canvas);
 }
 
 export const overlayEnd = (o: Overlay) => o.start + o.duration;

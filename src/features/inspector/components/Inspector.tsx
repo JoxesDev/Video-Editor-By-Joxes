@@ -2,12 +2,13 @@
 import { AudioControls } from '@/features/audio-track';
 import { ClipFunctionList, ClipSectionBody, clipSectionLabel, type ClipSectionId } from '@/features/effects';
 import { useEffect, useState } from 'react';
-import { ChevronLeft, Copy, MousePointerClick, Scissors, Trash2 } from 'lucide-react';
+import { ChevronLeft, Clapperboard, Copy, Layers, MousePointerClick, Scissors, Trash2 } from 'lucide-react';
 import { Button } from '@/shared/ui';
 import { formatTime } from '@/shared/lib/time';
 import { layoutClips, overlayKindLabel, overlayLabel, useProjectStore } from '@/features/project';
+import { canGoToMain, clipToLayer, layerToMain } from '@/features/media-library';
 import { OverlayForm } from '@/features/overlays';
-import { ProjectSettings, useCanSplitClip, nowTime } from '@/features/preview';
+import { ProjectSettings, useCanSplitClip, useCanSplitOverlay, nowTime } from '@/features/preview';
 import { useToolView } from '@/features/toolbox/store';
 
 interface InspectorProps {
@@ -38,7 +39,8 @@ export function Inspector({ focusKey = 0 }: InspectorProps) {
 
 function OverlayProperties({ overlayId, autoFocus }: { overlayId: string; autoFocus: boolean }) {
   const overlay = useProjectStore((s) => s.overlays.find((o) => o.id === overlayId));
-  const { duplicateOverlay, deleteOverlay } = useProjectStore.getState();
+  const canSplit = useCanSplitOverlay(overlayId);
+  const { duplicateOverlay, deleteOverlay, splitOverlayAt } = useProjectStore.getState();
   if (!overlay) return null;
   return (
     <div className="inspector__body">
@@ -46,12 +48,20 @@ function OverlayProperties({ overlayId, autoFocus }: { overlayId: string; autoFo
         {overlayKindLabel(overlay)} · <span className="muted">{overlayLabel(overlay)}</span>
       </p>
       <div className="inspector__actions">
+        <Button disabled={!canSplit} onClick={() => splitOverlayAt(overlayId, nowTime())} title="Ctrl+B">
+          <Scissors size={16} /> Dividir
+        </Button>
         <Button onClick={() => duplicateOverlay(overlayId)} title="Ctrl+D">
           <Copy size={16} /> Duplicar
         </Button>
         <Button className="btn--danger" onClick={() => deleteOverlay(overlayId)} title="Supr">
           <Trash2 size={16} /> Eliminar
         </Button>
+        {canGoToMain(overlay) && (
+          <Button onClick={() => layerToMain(overlayId)}>
+            <Clapperboard size={16} /> Pasar al video principal
+          </Button>
+        )}
       </div>
       <OverlayForm overlayId={overlayId} autoFocus={autoFocus} />
     </div>
@@ -137,6 +147,9 @@ function ClipProperties({ clipId }: { clipId: string }) {
         </Button>
         <Button className="btn--danger" onClick={() => deleteClip(clipId)} title="Supr">
           <Trash2 size={16} /> Eliminar
+        </Button>
+        <Button onClick={() => clipToLayer(clipId)}>
+          <Layers size={16} /> Pasar a capa
         </Button>
       </div>
 

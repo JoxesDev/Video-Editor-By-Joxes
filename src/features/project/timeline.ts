@@ -109,6 +109,20 @@ export function splitClip(
   return { clips: next, rightId: newId };
 }
 
+/** Posición de la pista (0 = al principio) cuyo corte queda más cerca de `t`. */
+export function nearestCut(clips: Clip[], t: number): number {
+  let best = 0;
+  let bestDistance = Math.abs(t);
+  layoutClips(clips).forEach((c, i) => {
+    const distance = Math.abs(c.end - t);
+    if (distance < bestDistance) {
+      best = i + 1;
+      bestDistance = distance;
+    }
+  });
+  return best;
+}
+
 /** Mueve un clip a otra posición de la pista. */
 export function moveClip(clips: Clip[], id: string, toIndex: number): Clip[] {
   const from = clips.findIndex((c) => c.id === id);

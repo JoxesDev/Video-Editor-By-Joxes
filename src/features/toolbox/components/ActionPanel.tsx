@@ -5,6 +5,7 @@ import {
   ChevronLeft,
   Copy,
   Film,
+  Clapperboard,
   Image as ImageIcon,
   Layers,
   Library,
@@ -24,8 +25,8 @@ import { IconButton, RadialMenu } from '@/shared/ui';
 import { useFilePicker } from '@/shared/hooks/useFilePicker';
 import { toast } from '@/shared/lib/toast';
 import { overlayKindLabel, overlayLabel, useProjectStore } from '@/features/project';
-import { usePlaybackStore, useCanSplitClip, useCanSplitAudio, nowTime } from '@/features/preview';
-import { useImportMedia } from '@/features/media-library';
+import { usePlaybackStore, useCanSplitClip, useCanSplitAudio, useCanSplitOverlay, nowTime } from '@/features/preview';
+import { canGoToMain, clipToLayer, layerToMain, useImportMedia } from '@/features/media-library';
 import { ClipFunctionList, EffectPicker, type ClipSectionId } from '@/features/effects';
 import { useToolView } from '../store';
 import { AUDIO_ACCEPT } from '@/shared/lib/media';
@@ -191,7 +192,8 @@ function OverlayTools({
   onChangeEffect: () => void;
 }) {
   const overlay = useProjectStore((s) => s.overlays.find((o) => o.id === overlayId));
-  const { duplicateOverlay, deleteOverlay, updateOverlay } = useProjectStore.getState();
+  const canSplit = useCanSplitOverlay(overlayId);
+  const { duplicateOverlay, deleteOverlay, splitOverlayAt, updateOverlay } = useProjectStore.getState();
   const [fontsOpen, setFontsOpen] = useState(false);
   if (!overlay) return null;
 
@@ -207,6 +209,10 @@ function OverlayTools({
             <span>Editar</span>
           </button>
         )}
+        <button className="tool tool--row" disabled={!canSplit} onClick={() => splitOverlayAt(overlayId, nowTime())} aria-label="Dividir">
+          <Scissors size={18} />
+          <span>Dividir</span>
+        </button>
         <button className="tool tool--row" onClick={() => duplicateOverlay(overlayId)} aria-label="Duplicar">
           <Copy size={18} />
           <span>Duplicar</span>
@@ -216,6 +222,12 @@ function OverlayTools({
           <span>Eliminar</span>
         </button>
       </div>
+      {canGoToMain(overlay) && (
+        <button className="tool tool--row overlay-tools__switch" onClick={() => layerToMain(overlayId)}>
+          <Clapperboard size={18} />
+          <span>Pasar al video principal</span>
+        </button>
+      )}
       <div className="overlay-tools__list">
         <OverlayFunctionList
           overlay={overlay}
@@ -269,6 +281,10 @@ function ClipTools({ clipId, onEdit }: { clipId: string; onEdit: (section: ClipS
           <span>Eliminar</span>
         </button>
       </div>
+      <button className="tool tool--row overlay-tools__switch" onClick={() => clipToLayer(clipId)}>
+        <Layers size={18} />
+        <span>Pasar a capa</span>
+      </button>
       <div className="overlay-tools__list">
         <ClipFunctionList clipId={clipId} compact onOpen={onEdit} />
       </div>

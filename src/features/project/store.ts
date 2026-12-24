@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { create } from 'zustand';
-import type { AudioInfo, EffectId, VideoInfo } from '@/engine';
+import { videoOverlayOut, type AudioInfo, type EffectId, type VideoInfo } from '@/engine';
 import { createId } from '@/shared/lib/time';
 import {
   DEFAULT_STILL_DURATION,
@@ -8,13 +8,14 @@ import {
   findSplitTarget,
   layoutClips,
   moveClip,
+  nearestCut,
   splitClip,
   totalDuration,
   trimClip,
   type Clip,
 } from './timeline';
 import { DEFAULT_ASPECT, DEFAULT_FIT, aspectRatio, type AspectId, type VideoFit } from './aspect';
-import { MIN_OVERLAY, refitOverlay, newEffectOverlay, newImageOverlay, newTextOverlay, newVideoOverlay, type Overlay } from './overlays';
+import { MIN_OVERLAY, coversCanvas, fitVideoOverlay, sameRatio, scaleLikeClip, splitOverlay, withSpeed, refitOverlay, newEffectOverlay, newImageOverlay, newTextOverlay, newVideoOverlay, type Overlay, type VideoOverlay } from './overlays';
 import { MIN_AUDIO, audioDuration, type AudioClip } from './audio';
 
 export interface MediaItem {
@@ -84,6 +85,8 @@ interface ProjectState {
   addClip: (mediaId: string, fit?: VideoFit) => string | null;
   selectClip: (id: string | null) => void;
   splitAt: (time: number) => void;
+  /** Divide en `time` lo que esté seleccionado (audio, capa o clip); sin selección, el clip bajo el cursor. */
+  splitSelected: (time: number) => void;
   deleteClip: (id: string) => void;
   duplicateClip: (id: string) => void;
   moveClip: (id: string, toIndex: number) => void;
@@ -108,6 +111,20 @@ interface ProjectState {
   deleteOverlay: (id: string) => void;
   duplicateOverlay: (id: string) => void;
   moveOverlay: (id: string, start: number) => void;
+  /** Divide una capa en `time` y selecciona la segunda parte. */
+  splitOverlayAt: (id: string, time: number) => void;
+  /** Velocidad de una capa de video (cambia cuánto dura, no qué parte se ve). */
+  setOverlaySpeed: (id: string, speed: number) => void;
+  /**
+   * Pasa una capa de video o imagen al video principal, en el corte más cercano a donde estaba.
+   * Devuelve el id del clip, o null si no se puede.
+   */
+  overlayToClip: (id: string) => string | null;
+  /**
+   * Saca un clip del video principal y lo deja como capa, en el mismo momento y con el mismo
+   * tamaño. Devuelve el id de la capa, o null si no se puede.
+   */
+  clipToOverlay: (id: string) => string | null;
   trimOverlayLive: (id: string, range: { start: number; duration: number }) => void;
 
   // Pista de audio
@@ -239,6 +256,13 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       if (result) commit({ clips: result.clips }, { selectedClipId: result.rightId, selectedOverlayId: null });
     },
 
+    splitSelected: (time) => {
+      const { selectedAudioId, selectedOverlayId, splitAudioAt, splitOverlayAt, splitAt } = get();
+      if (selectedAudioId) splitAudioAt(selectedAudioId, time);
+      else if (selectedOverlayId) splitOverlayAt(selectedOverlayId, time);
+      else splitAt(time);
+    },
+
     deleteClip: (id) => commit({ clips: get().clips.filter((c) => c.id !== id) }, { selectedClipId: null }),
 
     duplicateClip: (id) => {
@@ -330,6 +354,76 @@ export const useProjectStore = create<ProjectState>((set, get) => {
 
     moveOverlay: (id, start) => commit({ overlays: mapOverlay(id, (o) => ({ ...o, start: Math.max(0, start) })) }),
 
+    splitOverlayAt: (id, time) => {
+      const source = get().overlays.find((o) => o.id === id);
+      const parts = source && splitOverlay(source, time, createId());
+      if (!parts) return;
+      // Las dos partes quedan juntas en el orden de dibujo.
+      commit({ overlays: get().overlays.flatMap((o) => (o.id === id ? parts : [o])) }, only('overlay', parts[1].id));
+    },
+
+    setOverlaySpeed: (id, speed) => {
+      const o = get().overlays.find((x) => x.id === id);
+      if (o?.kind !== 'video' || (o.speed ?? 1) === speed) return;
+      const fileDuration = get().media.find((m) => m.id === o.videoId)?.info?.duration ?? Infinity;
+      commit({ overlays: mapOverlay(id, () => withSpeed(o, speed, fileDuration)) });
+    },
+
+    overlayToClip: (id) => {
+      const { overlays, clips, media, aspect, fit } = get();
+      const canvas = aspectRatio(aspect);
+      const o = overlays.find((x) => x.id === id);
+      if (o?.kind !== 'video' && o?.kind !== 'image') return null;
+      const item = media.find((m) => m.id === (o.kind === 'video' ? o.videoId : o.imageId));
+      if (!item) return null;
+      const clip: Clip = { id: createId(), mediaId: item.id, in: 0, out: o.duration, volume: 1 };
+      if (o.kind === 'video') {
+        clip.in = o.in;
+        clip.out = Math.min(item.info?.duration ?? Infinity, videoOverlayOut(o));
+        if (item.info?.hasAudio) clip.volume = o.volume;
+        if ((o.speed ?? 1) !== 1) clip.speed = o.speed;
+      } else {
+        clip.still = true;
+      }
+      if (o.filter) clip.filter = o.filter;
+      // Si tapaba toda la pantalla y el ajuste del proyecto le pondría bandas, la sigue llenando.
+      const ratio = o.kind === 'video' ? o.aspect : item.image && item.image.width / item.image.height;
+      if (ratio && fit !== 'cover' && !sameRatio(ratio, canvas) && coversCanvas(o, canvas, ratio)) clip.fit = 'cover';
+      const next = [...clips];
+      next.splice(nearestCut(clips, o.start), 0, clip);
+      commit({ clips: next, overlays: overlays.filter((x) => x.id !== id) }, only('clip', clip.id));
+      return clip.id;
+    },
+
+    clipToOverlay: (id) => {
+      const { overlays, clips, media, aspect, fit } = get();
+      const clip = layoutClips(clips).find((c) => c.id === id);
+      const item = media.find((m) => m.id === clip?.mediaId);
+      if (!clip || !item) return null;
+      const canvas = aspectRatio(aspect);
+      const place = { start: clip.start, duration: Math.max(MIN_OVERLAY, clip.end - clip.start), filter: clip.filter ?? null };
+      let overlay: Overlay;
+      if (clip.still) {
+        const ratio = item.image ? item.image.width / item.image.height : canvas;
+        overlay = { ...newImageOverlay(createId(), item.id, 0), ...place, scale: scaleLikeClip('image', ratio, canvas, clip.fit ?? fit) };
+      } else {
+        if (!item.info) return null;
+        const base = newVideoOverlay(createId(), item.id, 0, item.info);
+        const video: VideoOverlay = {
+          ...base,
+          ...place,
+          in: clip.in,
+          volume: item.info.hasAudio ? clip.volume : 0,
+          scale: scaleLikeClip('video', base.aspect, canvas, clip.fit ?? fit),
+        };
+        if ((clip.speed ?? 1) !== 1) video.speed = clip.speed;
+        overlay = fitVideoOverlay(video, item.info.duration);
+      }
+      // Debajo de las demás capas: el video principal también estaba debajo de ellas.
+      commit({ clips: clips.filter((c) => c.id !== id), overlays: [overlay, ...overlays] }, only('overlay', overlay.id));
+      return overlay.id;
+    },
+
     trimOverlayLive: (id, range) =>
       set({
         overlays: mapOverlay(id, (o) => {
@@ -339,18 +433,19 @@ export const useProjectStore = create<ProjectState>((set, get) => {
           // Video: el borde izquierdo también corre el inicio dentro del archivo, y no se
           // puede alargar más allá del principio o del final del archivo.
           const fileDuration = get().media.find((m) => m.id === o.videoId)?.info?.duration ?? Infinity;
+          const speed = o.speed ?? 1;
           const end = start + duration;
-          let inPoint = o.in + (start - o.start);
+          let inPoint = o.in + (start - o.start) * speed;
           if (inPoint < 0) {
-            start -= inPoint;
+            start -= inPoint / speed;
             inPoint = 0;
           }
-          const maxIn = Math.max(0, fileDuration - MIN_OVERLAY);
+          const maxIn = Math.max(0, fileDuration - MIN_OVERLAY * speed);
           if (inPoint > maxIn) {
-            start -= inPoint - maxIn;
+            start -= (inPoint - maxIn) / speed;
             inPoint = maxIn;
           }
-          duration = Math.max(MIN_OVERLAY, Math.min(end - start, fileDuration - inPoint));
+          duration = Math.max(MIN_OVERLAY, Math.min(end - start, (fileDuration - inPoint) / speed));
           return { ...o, start, in: inPoint, duration };
         }),
       }),

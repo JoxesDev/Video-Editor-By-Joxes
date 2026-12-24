@@ -10,6 +10,17 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
+## [1.3.0-alpha.0] - 2026-12-24
+
+### Agregado
+- **Dividir capas**: videos, imágenes, textos y efectos se cortan en el cursor con el botón «Dividir», igual que los clips. La animación de entrada queda en la primera parte y la de salida en la segunda.
+- **Velocidad en las capas de video**: de 0.25x a 4x, igual que en los clips. La capa se acorta o se alarga, su sonido la acompaña y la línea de tiempo muestra la velocidad.
+- **Pasar al video principal**: una capa de video o imagen pasa a ser un clip, en el corte más cercano a donde estaba. Conserva su recorte, velocidad, volumen y filtro; la posición, la animación, la opacidad y la combinación solo existen en las capas.
+- **Pasar a capa**: un clip sale del video principal y queda como capa en el mismo momento y con el mismo tamaño, debajo de las demás capas.
+
+### Cambiado
+- Computador: Ctrl+B, el botón «Dividir» y Editar → Dividir cortan lo que esté seleccionado (capa, audio o clip). Antes, con una capa seleccionada se cortaba el clip de abajo.
+
 ## [1.2.0-beta.1] - 2026-12-24
 
 Tercera beta. Reúne todo lo hecho en las versiones alpha 1.2.0-alpha.0 a 1.2.0-alpha.8:

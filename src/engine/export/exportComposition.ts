@@ -15,7 +15,7 @@ import {
   type VideoSampleSink,
 } from 'mediabunny';
 import { Renderer2D, type Layer, type VideoFit } from '../render/Renderer2D';
-import { overlaysAt, videoOverlayTime, type ImageResolver, type VideoOverlay } from '../render/overlays';
+import { overlaysAt, videoOverlayOut, videoOverlayTime, type ImageResolver, type VideoOverlay } from '../render/overlays';
 import { loadFonts } from '../render/fonts';
 import {
   activeAt,
@@ -215,7 +215,7 @@ export async function exportComposition(
     if (!r) {
       const source = resolve(o.videoId);
       if (!source) throw new Error('Falta un archivo del proyecto.');
-      r = ClipReader.open(source.samples, o.in, o.in + o.duration);
+      r = ClipReader.open(source.samples, o.in, videoOverlayOut(o));
       readers.set(key, r);
     }
     return r;

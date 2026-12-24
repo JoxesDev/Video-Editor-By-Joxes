@@ -1664,6 +1664,7 @@ a { color: var(--accent); }
 /* Capa seleccionada en el celular: acciones arriba y lista de funciones debajo (estilo KineMaster) */
 .overlay-tools { gap: 8px; }
 .overlay-tools__actions { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; flex: none; }
+.overlay-tools__switch { flex: none; min-height: 36px; }
 .tool--row { flex-direction: row; gap: 6px; min-height: 40px; padding: 6px 8px; }
 .overlay-tools__list {
   flex: 1;
@@ -1677,6 +1678,7 @@ a { color: var(--accent); }
 .prop-list--compact .prop-list__value { font-size: 12px; max-width: 45%; }
 @container (max-width: 300px) {
   .tool--row span { display: none; }
+  .overlay-tools__switch span { display: inline; } /* sin texto no se entiende qué hace */
   .prop-list--compact .prop-list__value { display: none; }
 }
 

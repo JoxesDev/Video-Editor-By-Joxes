@@ -61,6 +61,7 @@ export const OverlayLanes = memo(function OverlayLanes({ pxPerSecond, drag, minL
             {thumb ? <img className="overlay-bar__thumb" src={thumb} alt="" /> : o.kind === 'text' ? <Type size={12} /> : o.kind === 'video' ? <Film size={12} /> : o.kind === 'effect' ? <Sparkles size={12} /> : <ImageIcon size={12} />}
             <span className="overlay-bar__label">
               {overlayLabel(o)}
+              {o.kind === 'video' && (o.speed ?? 1) !== 1 && <span className="clip__badge">{o.speed}x</span>}
               {item?.proxy?.status === 'building' && (
                 <span className="clip__proxy"> · optimizando {Math.round(item.proxy.progress * 100)} %</span>
               )}
