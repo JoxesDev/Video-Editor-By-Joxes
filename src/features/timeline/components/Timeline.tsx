@@ -1,27 +1,32 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Check, Layers, Music, Plus, SkipBack, SkipForward, Video, ZoomIn, ZoomOut } from 'lucide-react';
 import { IconButton } from '@/shared/ui';
 import { formatTimecode } from '@/shared/lib/time';
 import { useFilePicker } from '@/shared/hooks/useFilePicker';
 import { useImportMedia } from '@/features/media-library';
-import { ensureWaveform, layoutClips, overlayLanes, projectDuration, useProjectStore } from '@/features/project';
+import { audioLanes, ensureWaveform, layoutClips, overlayLanes, projectDuration, useProjectStore } from '@/features/project';
 import { usePlaybackStore } from '@/features/preview';
 import { EFFECT_DRAG_TYPE, addEffectAtCursor } from '@/features/effects';
 import { useTimelineShortcuts } from '../hooks/useTimelineShortcuts';
 import { useTimelineGestures } from '../hooks/useTimelineGestures';
 import { ClipView } from './ClipView';
-import { AudioLanes } from '@/features/audio-track';
+import { AUDIO_LANE_HEIGHT as AUDIO_ROW_HEIGHT, AudioLanes } from '@/features/audio-track';
 import { Blend } from 'lucide-react';
 import { useToolView } from '@/features/toolbox/store';
 import { TimeRuler } from './TimeRuler';
 import { TimelineToolbar } from './TimelineToolbar';
 import { Waveform } from './Waveform';
-import { LANE_HEIGHT, OverlayLanes } from './OverlayLanes';
+import { LANE_GAP, LANE_HEIGHT, OverlayLanes } from './OverlayLanes';
 
 const ZOOM = { min: 8, max: 400, step: 1.5, initial: 60 };
 const clampZoom = (pps: number) => Math.min(ZOOM.max, Math.max(ZOOM.min, pps));
 const AUDIO_LANE_HEIGHT = 34;
+
+/** Celular: regla (28), pista principal (52 como mínimo) y márgenes. */
+const MOBILE_BASE_HEIGHT = 96;
+/** Celular: filas altas para el dedo; con muchas se achican para que la pista principal no desaparezca. */
+const mobileLaneHeight = (rows: number) => (rows <= 2 ? 30 : Math.max(15, Math.min(28, Math.floor(93 / rows) - LANE_GAP)));
 
 interface TimelineProps {
   /**
@@ -48,6 +53,7 @@ export function Timeline({ variant = 'mobile', onAddText, onAddImage, onAddEffec
   const moveClip = useProjectStore((s) => s.moveClip);
   const overlays = useProjectStore((s) => s.overlays);
   const selectedOverlayId = useProjectStore((s) => s.selectedOverlayId);
+  const selectedAudioId = useProjectStore((s) => s.selectedAudioId);
   const player = usePlaybackStore((s) => s.player);
   // El tiempo actual NO se lee como estado: cambia 60 veces por segundo al reproducir y
   // redibujaría toda la línea de tiempo (clips, ondas, capas) en cada cuadro. El cursor y el
@@ -65,6 +71,8 @@ export function Timeline({ variant = 'mobile', onAddText, onAddImage, onAddEffec
   const audioTrack = useProjectStore((s) => s.audioClips);
   const duration = projectDuration(clips, overlays, audioTrack);
   const laneCount = Math.max(overlayLanes(overlays).count, desktop ? 1 : 0);
+  const mobileRows = laneCount + audioLanes(audioTrack).count;
+  const rowHeight = mobileLaneHeight(mobileRows);
   const mediaById = useMemo(() => new Map(media.map((m) => [m.id, m])), [media]);
 
   /** Convierte una posición X de la pantalla en tiempo de la línea de tiempo. */
@@ -179,6 +187,7 @@ export function Timeline({ variant = 'mobile', onAddText, onAddImage, onAddEffec
   return (
     <div
       className={`timeline timeline--${variant}`}
+      style={desktop ? undefined : ({ '--rows-height': `${MOBILE_BASE_HEIGHT + mobileRows * (rowHeight + LANE_GAP)}px` } as CSSProperties)}
       // Arrastrar archivos desde el computador a la línea de tiempo los importa.
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
@@ -247,7 +256,7 @@ export function Timeline({ variant = 'mobile', onAddText, onAddImage, onAddEffec
                     scrubbable={desktop}
                   />
                 )}
-                <OverlayLanes pxPerSecond={pxPerSecond} drag={gestures.drag} minLanes={desktop ? 1 : 0} />
+                <OverlayLanes pxPerSecond={pxPerSecond} drag={gestures.drag} minLanes={desktop ? 1 : 0} laneHeight={desktop ? LANE_HEIGHT : rowHeight} />
                 <div className="timeline__track" onClick={(e) => e.target === e.currentTarget && selectClip(null)}>
                   {/* Solo hay capas o audio: la pista principal se muestra vacía, aparte de las capas. */}
                   {clips.length === 0 && duration > 0 && (
@@ -319,7 +328,7 @@ export function Timeline({ variant = 'mobile', onAddText, onAddImage, onAddEffec
                   </div>
                 )}
 
-                <AudioLanes pxPerSecond={pxPerSecond} drag={gestures.drag} />
+                <AudioLanes pxPerSecond={pxPerSecond} drag={gestures.drag} laneHeight={desktop ? AUDIO_ROW_HEIGHT : rowHeight} />
 
                 {desktop && (
                   <div ref={playheadRef} className="timeline__playhead timeline__playhead--moving" />
@@ -345,7 +354,7 @@ export function Timeline({ variant = 'mobile', onAddText, onAddImage, onAddEffec
             </button>
           )}
 
-          {!desktop && (selectedId || selectedOverlayId) && (
+          {!desktop && (selectedId || selectedOverlayId || selectedAudioId) && (
             <IconButton
               className="timeline__done"
               variant="solid"
@@ -354,6 +363,7 @@ export function Timeline({ variant = 'mobile', onAddText, onAddImage, onAddEffec
               onClick={() => {
                 selectClip(null);
                 useProjectStore.getState().selectOverlay(null);
+                useProjectStore.getState().selectAudio(null);
               }}
             />
           )}

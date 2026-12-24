@@ -16,6 +16,18 @@
   font-size: 14px;
 }
 
+/* Zona segura (muesca, esquinas y barra de inicio). iOS reserva a los dos lados el ancho de la
+   muesca; en el lado que no la tiene alcanza con librar la esquina redonda (data-notch lo pone
+   useNotchSide). */
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+}
+:root[data-notch='left'] { --safe-right: min(env(safe-area-inset-right, 0px), 22px); }
+:root[data-notch='right'] { --safe-left: min(env(safe-area-inset-left, 0px), 22px); }
+
 * { box-sizing: border-box; }
 html, body { height: 100%; height: var(--doc-height, 100%); overflow: hidden; }
 /* App instalada en iOS: el documento mide la pantalla completa desde el primer momento, para que
@@ -48,8 +60,8 @@ a { color: var(--accent); }
   left: 0;
   width: 100%;
   height: var(--app-height, 100dvh);
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
-    env(safe-area-inset-left);
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom)
+    var(--safe-left);
   display: grid;
   grid-template-columns: 76px 1fr 340px;
   grid-template-rows: 1fr 38%;
@@ -200,7 +212,7 @@ a { color: var(--accent); }
   width: min(380px, 85vw);
   display: flex;
   flex-direction: column;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) 0;
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) 0;
   background: var(--surface);
   border-left: 1px solid var(--border);
   animation: slide-in 0.2s ease-out;
@@ -227,7 +239,7 @@ a { color: var(--accent); }
 .toast {
   position: fixed;
   z-index: 90;
-  top: calc(14px + env(safe-area-inset-top));
+  top: calc(14px + var(--safe-top));
   left: 50%;
   transform: translateX(-50%);
   padding: 8px 16px;
@@ -825,7 +837,7 @@ a { color: var(--accent); }
   z-index: 90;
   display: grid;
   place-items: center;
-  padding: calc(env(safe-area-inset-top) + 8px) calc(env(safe-area-inset-right) + 8px) calc(env(safe-area-inset-bottom) + 8px) calc(env(safe-area-inset-left) + 8px);
+  padding: calc(var(--safe-top) + 8px) calc(var(--safe-right) + 8px) calc(var(--safe-bottom) + 8px) calc(var(--safe-left) + 8px);
   /* Sin oscurecer: el video se sigue viendo para comparar fuentes o filtros en vivo */
   background: transparent;
 }
@@ -837,7 +849,7 @@ a { color: var(--accent); }
   display: flex;
   flex-direction: column;
   width: var(--live-panel-width);
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) 0;
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) 0;
   border-left: 1px solid var(--border);
   background: var(--surface);
   box-shadow: -8px 0 24px rgba(0, 0, 0, 0.35);
@@ -1009,7 +1021,7 @@ a { color: var(--accent); }
 .update-banner {
   position: fixed;
   z-index: 50;
-  top: calc(12px + env(safe-area-inset-top));
+  top: calc(12px + var(--safe-top));
   left: 50%;
   transform: translateX(-50%);
   display: flex;
@@ -1211,7 +1223,7 @@ a { color: var(--accent); }
   position: fixed;
   inset: 0;
   height: var(--app-height, 100dvh);
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
   display: flex;
   flex-direction: column;
 }
@@ -1388,7 +1400,7 @@ a { color: var(--accent); }
 .missing-banner {
   position: fixed;
   z-index: 40;
-  top: calc(8px + env(safe-area-inset-top));
+  top: calc(8px + var(--safe-top));
   left: 50%;
   transform: translateX(-50%);
   display: inline-flex;
@@ -1406,66 +1418,6 @@ a { color: var(--accent); }
 .missing-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .missing-list li { display: flex; align-items: center; gap: 8px; }
 .missing-list__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-/* ── Celular en horizontal (va al final para pisar los estilos de arriba) ── */
-@media (orientation: landscape) and (max-height: 500px) {
-  :root { font-size: 13px; }
-  .editor-layout {
-    grid-template-columns: 54px 1fr minmax(190px, 30vw);
-    grid-template-rows: 1fr 42%;
-  }
-  .rail .icon-btn { width: 40px; height: 40px; }
-  .projects-home__header { padding: 8px 14px 4px; }
-  .projects-home__title { font-size: 18px; }
-  .projects-home__body { padding: 6px 14px 8px; }
-  .project-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
-  .projects-home__footer { padding: 4px 14px 6px; }
-  .rail .icon-btn svg { width: 22px; height: 22px; }
-  .icon-btn--lg { width: 48px; height: 48px; }
-  .icon-btn--round { width: 42px; height: 42px; }
-  .icon-btn--lg.icon-btn--round { width: 48px; height: 48px; }
-  .action-panel__export svg, .action-panel__play svg { width: 22px; height: 22px; }
-  .action-panel__library svg { width: 20px; height: 20px; }
-  .action-panel__export { top: 4px; right: 4px; }
-  .action-panel__library { bottom: 4px; left: 4px; }
-  .action-panel__play { bottom: 4px; right: 4px; }
-  .clip-tools { inset: 4px 58px 4px 4px; gap: 4px; }
-  .clip-tools__title { font-size: 13px; }
-  .clip-tools__hint { display: none; }
-  .volume-tool__value { font-size: 20px; }
-  .volume-tool__slider { height: 22px; }
-  .volume-tool__actions { max-height: 56px; }
-  .tool { gap: 2px; border-radius: 10px; font-size: 11px; }
-  .tool svg { width: 20px; height: 20px; }
-  .preview__canvas { inset: 4px; width: calc(100% - 8px); height: calc(100% - 8px); }
-
-  .timeline { grid-template-columns: 46px 1fr; }
-  .timeline__side .icon-btn { width: 38px; height: 34px; }
-  .timeline__side .icon-btn svg { width: 18px; height: 18px; }
-  .time-ruler { height: 26px; }
-  .time-ruler__label { top: 5px; font-size: 11px; }
-  .time-ruler__dot { top: 10px; width: 4px; height: 4px; margin-left: -2px; }
-  .timeline__pill { top: 3px; padding: 1px 8px; font-size: 11px; line-height: 17px; }
-  .timeline__track { margin: 2px 0 8px; }
-  .timeline__add { top: 30px; bottom: 8px; }
-  .preview__empty { inset: 4px; }
-  /* Configuración del proyecto: que entre completa sin deslizar */
-  .project-settings { margin-top: -6px; }
-  .project-settings .sheet__section { margin: 10px 0 6px; }
-  .project-settings__hint { margin-top: 5px; }
-  .aspect-grid { gap: 6px; }
-  .aspect-card { padding: 5px 2px 4px; line-height: 1.2; }
-  .aspect-card .aspect-shape { margin-bottom: 2px; }
-  .fit-card { gap: 3px; padding: 6px 4px 4px; line-height: 1.2; }
-  /* En el iPhone la zona segura le quita unos 60 px de ancho al panel. */
-  .sheet--live .sheet__title { font-size: 15px; }
-  .sheet--live .sheet__body:has(.project-settings) { padding: 12px 14px 8px; }
-  .preview__empty svg { width: 28px; height: 28px; }
-  .clip__label { font-size: 10px; }
-  .timeline__done { width: 44px; height: 44px; right: 6px; bottom: 6px; }
-  .overlay-lanes { margin-top: 2px; }
-  .overlay-bar { font-size: 10px; }
-}
 
 /* Copia liviana en preparación */
 .clip__proxy {
@@ -1567,8 +1519,8 @@ a { color: var(--accent); }
   z-index: 1000;
   display: grid;
   place-items: center;
-  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
-    max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  padding: max(16px, var(--safe-top)) max(16px, var(--safe-right))
+    max(16px, var(--safe-bottom)) max(16px, var(--safe-left));
   background: rgba(0, 0, 0, 0.75);
   overflow-y: auto;
 }
@@ -1859,3 +1811,149 @@ canvas.filter-card__img { height: auto; }
 .transition-direction__label { font-size: 13px; color: var(--muted); min-width: 64px; }
 .transition-direction .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .transition-direction .chip { min-width: 44px; min-height: 36px; padding: 4px 12px; font-size: 15px; justify-content: center; }
+
+/* ══ Celular en horizontal ═════════════════════════════════════════════════
+   Va al final para pisar los estilos de arriba. El panel ocupa todo el alto: así entran botones
+   con nombre, letra más grande y más funciones sin deslizar.
+
+     ┌──────┬─────────────┬─────────┐
+     │ rail │   preview   │         │
+     ├──────┴─────────────┤  panel  │
+     │      timeline      │         │
+     └────────────────────┴─────────┘ */
+@media (orientation: landscape) and (max-height: 500px) {
+  :root {
+    font-size: 15px;
+    /* La barra de inicio es más baja que la zona que reserva iOS. */
+    --safe-bottom: max(0px, env(safe-area-inset-bottom, 0px) - 10px);
+    --panel-width: clamp(230px, 31vw, 290px);
+    /* Las hojas en vivo tapan justo el panel y dejan todo el video a la vista. */
+    --live-panel-width: max(300px, calc(var(--panel-width) + var(--safe-right)));
+  }
+  .editor-layout {
+    grid-template-columns: 58px 1fr var(--panel-width);
+    /* La línea de tiempo crece si hay varias filas de capas o audio (--rows-height). */
+    grid-template-rows: minmax(0, 1fr) minmax(38%, auto);
+    grid-template-areas:
+      'rail preview panel'
+      'timeline timeline panel';
+  }
+  .editor-layout__panel { border-left: 1px solid var(--border); }
+
+  /* Columna izquierda */
+  .rail { padding: 4px 0; }
+  .rail .icon-btn { width: 50px; height: 42px; border-radius: 12px; }
+  .rail .icon-btn svg { width: 27px; height: 27px; }
+  .rail__status { right: -1px; bottom: -3px; }
+
+  /* Vista previa */
+  .preview__canvas { inset: 4px; width: calc(100% - 8px); height: calc(100% - 8px); }
+  .preview__empty { inset: 4px; }
+  .aspect-btn--corner { font-size: 13px; }
+
+  /* Panel: arriba siempre reproducir y exportar; debajo, el menú o las herramientas */
+  .action-panel__export, .action-panel__play { top: 4px; bottom: auto; width: 50px; height: 50px; }
+  .action-panel__export { right: 4px; }
+  .action-panel__play { right: 60px; }
+  .action-panel__library, .action-panel__subs { top: 6px; bottom: auto; width: 46px; height: 46px; }
+  .action-panel__library { left: 4px; }
+  .action-panel__subs { left: 56px; }
+  .action-panel__body { inset: 58px 0 0; }
+  .radial { width: min(100cqw - 12px, 100cqh - 64px); font-size: 15px; }
+  .radial__icon svg { width: 34px; height: 34px; }
+  .clip-tools { inset: -54px 6px 4px 8px; gap: 6px; }
+  .clip-tools__title {
+    flex: none;
+    height: 50px;
+    margin-right: 112px;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    align-content: center;
+    overflow: hidden;
+    font-size: 16px;
+    line-height: 1.2;
+  }
+  .volume-tool__header { flex: none; }
+  .volume-tool__header .icon-btn { width: 40px; height: 46px; flex: none; }
+  .volume-tool__header .clip-tools__title { flex: 1; min-width: 0; }
+  .clip-tools__grid.clip-tools__grid--3 { grid-template-columns: repeat(2, minmax(0, 1fr)); max-height: 200px; }
+  .clip-tools__grid--3 .tool svg { width: 28px; height: 28px; }
+  .tool { gap: 4px; }
+  .tool span, .clip-tools__grid--3 .tool span { font-size: 14px !important; }
+  .tool__value { font-size: 13px; }
+  .overlay-tools__actions { gap: 6px; }
+  .overlay-tools__actions .tool { flex-direction: column; gap: 3px; min-height: 54px; padding: 5px 2px; }
+  .overlay-tools__actions .tool span { display: block; font-size: 13px !important; }
+  .overlay-tools__actions .tool svg { width: 23px; height: 23px; flex: none; }
+  .overlay-tools__switch { min-height: 42px; }
+  .overlay-tools__switch svg { width: 21px; height: 21px; flex: none; }
+  .prop-list--compact .prop-list__item { min-height: 48px; font-size: 16px; }
+  .prop-list--compact .prop-list__icon svg { width: 22px; height: 22px; }
+  .prop-list--compact .prop-list__value { display: flex; font-size: 13px; }
+
+  /* Línea de tiempo */
+  .timeline { grid-template-columns: 58px 1fr; min-height: min(var(--rows-height, 0px), var(--app-height, 100dvh) * 0.5); }
+  .timeline__side .icon-btn { width: 50px; height: 35px; }
+  .timeline__side .icon-btn svg { width: 24px; height: 24px; }
+  .time-ruler { height: 28px; }
+  .time-ruler__label { top: 5px; font-size: 13px; }
+  .time-ruler__dot { top: 12px; width: 4px; height: 4px; margin-left: -2px; }
+  .timeline__pill { top: 3px; padding: 1px 9px; font-size: 13px; line-height: 20px; }
+  .timeline__track { margin: 3px 0 7px; }
+  .timeline__add { top: 32px; bottom: 8px; }
+  .timeline__empty-track { font-size: 14px; }
+  .clip__label { font-size: 13px; }
+  .clip__badge { font-size: 13px; }
+  .timeline__junction { width: 30px; height: 30px; margin: -15px 0 0 -15px; }
+  .timeline__junction svg { width: 18px; height: 18px; }
+  .timeline__done { width: 50px; height: 50px; right: 6px; bottom: 6px; }
+  .timeline__done svg { width: 28px; height: 28px; }
+  .overlay-lanes, .audio-lanes { margin-top: 2px; }
+  .overlay-bar, .audio-bar { font-size: 13px; }
+  .overlay-bar > svg { width: 16px; height: 16px; }
+  .overlay-bar__thumb { width: 28px; height: 70%; }
+  .overlay-bar__handle { width: 16px; }
+  .overlay-bar.is-selected { padding-left: 21px; }
+  .overlay-bar.is-selected .overlay-bar__label { margin-right: 15px; }
+  .audio-bar.is-selected .audio-bar__label { left: 21px; }
+
+  /* Hojas laterales: letra y controles más grandes */
+  .sheet { width: min(420px, 85vw); }
+  .sheet--live { width: var(--live-panel-width); }
+  .sheet__header { padding: 2px 4px 2px 16px; }
+  .sheet__title { font-size: 18px; }
+  .sheet__header .icon-btn svg { width: 24px; height: 24px; }
+  .sheet__body { padding: 12px 14px; }
+  .sheet__section, .overlay-form__label, .overlay-form__time, .overlay-form__hint,
+  .file-picker__hint, .media-item__meta, .media-item__layer, .bg-card__name, .bg-library__hint,
+  .export__note, .speed-control__note, .transition-control__note, .version-info__date,
+  .font-card__name, .font-picker__note, .filter-current__label, .filter-card__name,
+  .anim-grid .filter-card__name, .anim-card__name, .anim-picker__note, .screen-info,
+  .link-row__text .muted, .export-option .muted, .save-status, .project-settings__hint { font-size: 13px; }
+  .chip, .overlay-form__slider, .filter-control__grid, .audio-controls, .segmented__item,
+  .setting-card, .link-row__text, .prop-list__value, .channel-option__text, .checkpoint__label,
+  .checkpoint .btn, .whats-new, .whats-new__title, .export__hint, .subtitles__intro,
+  .subtitles__note, .version-info__status, .transition-direction__label { font-size: 14px; }
+  .aspect-card .muted { font-size: 11.5px; }
+
+  /* Configuración del proyecto: que entre completa sin deslizar */
+  .project-settings { margin-top: -6px; }
+  .project-settings .sheet__section { margin: 8px 0 5px; }
+  .project-settings__hint { margin-top: 4px; }
+  .aspect-grid { gap: 6px; }
+  .aspect-card { padding: 5px 2px 4px; line-height: 1.2; }
+  .aspect-card .aspect-shape { margin-bottom: 2px; }
+  .fit-card { gap: 3px; padding: 6px 4px 4px; line-height: 1.2; }
+  .sheet--live .sheet__title { font-size: 16px; }
+  .sheet--live .sheet__body:has(.project-settings) { padding: 10px 12px 6px; }
+
+  /* Mis proyectos */
+  .projects-home__header { padding: 8px 14px 4px; }
+  .projects-home__title { font-size: 21px; }
+  .projects-home__body { padding: 6px 14px 8px; }
+  .project-grid { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
+  .project-card__name { font-size: 16px; }
+  .project-card__meta, .project-card__duration { font-size: 13px; }
+  .projects-home__footer { padding: 2px 14px 4px; font-size: 13px; }
+}

@@ -16,6 +16,8 @@ interface EditorLayoutProps {
  *   ├──────┴────────────────────┴──────────┤
  *   │               timeline               │
  *   └──────────────────────────────────────┘
+ *
+ * En pantallas bajas (celular) el panel ocupa todo el alto y la línea de tiempo queda a su izquierda.
  */
 export function EditorLayout({ rail, preview, panel, timeline }: EditorLayoutProps) {
   return (

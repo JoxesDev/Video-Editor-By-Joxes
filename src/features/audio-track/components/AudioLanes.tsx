@@ -12,10 +12,12 @@ interface AudioLanesProps {
   pxPerSecond: number;
   /** Clip de audio que se está arrastrando (gesto de la línea de tiempo). */
   drag: { type: string; id: string; offset: number } | null;
+  /** Alto de cada fila (el celular lo ajusta a las filas que haya). */
+  laneHeight?: number;
 }
 
 /** Pista de audio bajo el video: música y efectos, con su forma de onda. */
-export const AudioLanes = memo(function AudioLanes({ pxPerSecond, drag }: AudioLanesProps) {
+export const AudioLanes = memo(function AudioLanes({ pxPerSecond, drag, laneHeight = AUDIO_LANE_HEIGHT }: AudioLanesProps) {
   const clips = useProjectStore((s) => s.audioClips);
   const media = useProjectStore((s) => s.media);
   const selectedId = useProjectStore((s) => s.selectedAudioId);
@@ -26,7 +28,7 @@ export const AudioLanes = memo(function AudioLanes({ pxPerSecond, drag }: AudioL
   return (
     <div
       className="audio-lanes"
-      style={{ height: count * (AUDIO_LANE_HEIGHT + GAP) }}
+      style={{ height: count * (laneHeight + GAP) }}
       onClick={(e) => e.target === e.currentTarget && selectAudio(null)}
     >
       {clips.map((a) => {
@@ -43,8 +45,8 @@ export const AudioLanes = memo(function AudioLanes({ pxPerSecond, drag }: AudioL
             style={{
               left: a.start * pxPerSecond,
               width,
-              top: (lane.get(a.id) ?? 0) * (AUDIO_LANE_HEIGHT + GAP),
-              height: AUDIO_LANE_HEIGHT,
+              top: (lane.get(a.id) ?? 0) * (laneHeight + GAP),
+              height: laneHeight,
               transform: dragging ? `translateX(${drag.offset}px)` : undefined,
             }}
             onClick={(e) => {
@@ -52,7 +54,7 @@ export const AudioLanes = memo(function AudioLanes({ pxPerSecond, drag }: AudioL
               selectAudio(a.id);
             }}
           >
-            <AudioWave clip={a} mediaId={a.mediaId} waveform={m?.waveform} width={width} />
+            <AudioWave clip={a} mediaId={a.mediaId} waveform={m?.waveform} width={width} height={laneHeight} />
             <span className="audio-bar__label">
               <Music size={11} /> {m?.name ?? 'Audio'}
             </span>
@@ -70,14 +72,14 @@ export const AudioLanes = memo(function AudioLanes({ pxPerSecond, drag }: AudioL
 });
 
 /** Forma de onda de la parte del archivo que suena, con los fundidos aplicados. */
-function AudioWave({ clip, mediaId, waveform, width }: { clip: AudioClip; mediaId: string; waveform?: Float32Array; width: number }) {
+function AudioWave({ clip, mediaId, waveform, width, height }: { clip: AudioClip; mediaId: string; waveform?: Float32Array; width: number; height: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => ensureWaveform(mediaId), [mediaId]);
   useEffect(() => {
     const canvas = ref.current;
     if (!canvas || !waveform) return;
     const w = Math.min(4096, Math.max(1, Math.round(width)));
-    const h = AUDIO_LANE_HEIGHT;
+    const h = height;
     canvas.width = w;
     canvas.height = h;
     const ctx = canvas.getContext('2d');
@@ -94,7 +96,7 @@ function AudioWave({ clip, mediaId, waveform, width }: { clip: AudioClip; mediaI
       const bh = Math.max(1, Math.min(1, v * clip.volume) * (h - 4));
       ctx.fillRect(x, (h - bh) / 2, 1, bh);
     }
-  }, [waveform, width, clip.in, clip.out, clip.fadeIn, clip.fadeOut, clip.volume]);
+  }, [waveform, width, height, clip.in, clip.out, clip.fadeIn, clip.fadeOut, clip.volume]);
   return <canvas ref={ref} className="audio-bar__wave" />;
 }
 

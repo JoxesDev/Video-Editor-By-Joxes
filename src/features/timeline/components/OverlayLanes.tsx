@@ -6,17 +6,19 @@ import { usePlaybackStore } from '@/features/preview';
 import type { DragTarget } from '../hooks/useTimelineGestures';
 
 export const LANE_HEIGHT = 24;
-const LANE_GAP = 3;
+export const LANE_GAP = 3;
 
 interface OverlayLanesProps {
   pxPerSecond: number;
   drag: (DragTarget & { offset: number }) | null;
   /** Filas mínimas a mostrar (en escritorio se deja una vacía a la vista). */
   minLanes?: number;
+  /** Alto de cada fila (el celular usa filas más altas). */
+  laneHeight?: number;
 }
 
 /** Filas de capas (texto/imagen) sobre la pista de video. Se reparten solas para no encimarse. */
-export const OverlayLanes = memo(function OverlayLanes({ pxPerSecond, drag, minLanes = 0 }: OverlayLanesProps) {
+export const OverlayLanes = memo(function OverlayLanes({ pxPerSecond, drag, minLanes = 0, laneHeight = LANE_HEIGHT }: OverlayLanesProps) {
   const overlays = useProjectStore((s) => s.overlays);
   const media = useProjectStore((s) => s.media);
   const selectedId = useProjectStore((s) => s.selectedOverlayId);
@@ -28,7 +30,7 @@ export const OverlayLanes = memo(function OverlayLanes({ pxPerSecond, drag, minL
   return (
     <div
       className="overlay-lanes"
-      style={{ height: lanes * (LANE_HEIGHT + LANE_GAP) }}
+      style={{ height: lanes * (laneHeight + LANE_GAP) }}
       onClick={(e) => e.target === e.currentTarget && selectOverlay(null)}
     >
       {overlays.map((o) => {
@@ -46,8 +48,8 @@ export const OverlayLanes = memo(function OverlayLanes({ pxPerSecond, drag, minL
             style={{
               left: o.start * pxPerSecond,
               width: Math.max(6, o.duration * pxPerSecond),
-              top: (lane.get(o.id) ?? 0) * (LANE_HEIGHT + LANE_GAP),
-              height: LANE_HEIGHT,
+              top: (lane.get(o.id) ?? 0) * (laneHeight + LANE_GAP),
+              height: laneHeight,
               transform: dragging ? `translateX(${drag.offset}px)` : undefined,
             }}
             onClick={(e) => {

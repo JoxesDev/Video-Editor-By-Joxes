@@ -7,6 +7,7 @@ import { EditorLayout, RotateDeviceOverlay, Sheet, Toaster } from '@/shared/ui';
 import { useIsPhonePortrait } from '@/shared/hooks/useOrientation';
 import { useFullscreen } from '@/shared/hooks/useFullscreen';
 import { useAppHeight } from '@/shared/hooks/useAppHeight';
+import { useNotchSide } from '@/shared/hooks/useNotchSide';
 import { useIsDesktop } from '@/shared/hooks/useIsDesktop';
 import { BackgroundLibrary, MediaLibrary } from '@/features/media-library';
 import { AspectButton, Preview, ProjectSettings } from '@/features/preview';
@@ -26,6 +27,7 @@ type OpenSheet = 'library' | 'layerBackgrounds' | 'settings' | 'export' | 'overl
 /** "Página" del atomic design: ensambla las features sobre el template. */
 export function App() {
   useAppHeight();
+  useNotchSide();
   const isDesktop = useIsDesktop();
   const isPhonePortrait = useIsPhonePortrait();
   const fullscreen = useFullscreen();

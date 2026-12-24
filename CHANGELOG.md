@@ -10,6 +10,19 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
+## [1.3.0-alpha.1] - 2026-12-24
+
+### Cambiado
+- **Interfaz más grande en el celular**: textos, iconos, botones, capas y manijas de recorte aumentan de tamaño en el editor, las hojas laterales y Mis proyectos.
+- **El panel derecho ocupa todo el alto de la pantalla**: con una capa seleccionada se ven cuatro funciones en vez de dos, con su valor, y los botones Dividir, Duplicar y Eliminar muestran su nombre. La línea de tiempo queda a su izquierda.
+- Reproducir y Exportar están siempre juntos arriba a la derecha.
+- La vista previa es un poco más alta, y las hojas de ajuste ya no tapan el video.
+- iPhone: se aprovecha el espacio del lado que no tiene la muesca y parte de la franja de abajo.
+- La línea de tiempo crece cuando hay varias filas de capas o audio, para que el video principal no quede aplastado.
+
+### Corregido
+- Celular: el botón ✓ para cerrar la selección también aparece con un audio seleccionado.
+
 ## [1.3.0-alpha.0] - 2026-12-24
 
 ### Agregado
