@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { coverScale } from '@/engine';
 import { toast } from '@/shared/lib/toast';
-import { aspectRatio, loadImage, useProjectStore } from '@/features/project';
+import { aspectRatio, layoutClips, loadImage, useProjectStore } from '@/features/project';
 import { usePlaybackStore } from '@/features/preview';
 import { backgroundFileName, renderBackgroundFile, type Background } from '../lib/backgrounds';
 
@@ -9,11 +9,12 @@ import { backgroundFileName, renderBackgroundFile, type Background } from '../li
 const pending = new Set<string>();
 
 /**
- * Agrega un fondo ya hecho en el cursor, como capa de imagen que llena todo el cuadro.
+ * Agrega un fondo ya hecho que llena todo el cuadro: al final del video principal o, con
+ * `asOverlay`, como capa en el cursor.
  * Se guarda como una imagen más del proyecto (así se guarda y exporta igual que una foto);
  * si ya estaba en el proyecto, se reutiliza en vez de volver a crearla.
  */
-export async function addBackground(bg: Background): Promise<void> {
+export async function addBackground(bg: Background, asOverlay = false): Promise<void> {
   if (pending.has(bg.id)) return;
   pending.add(bg.id);
   try {
@@ -31,6 +32,13 @@ export async function addBackground(bg: Background): Promise<void> {
         throw err;
       }
       mediaId = id;
+    }
+    if (!asOverlay) {
+      const clipId = useProjectStore.getState().addClip(mediaId, 'cover');
+      // El cursor va al fondo recién agregado, para verlo.
+      const placed = layoutClips(useProjectStore.getState().clips).find((c) => c.id === clipId);
+      if (placed) void usePlaybackStore.getState().player?.seek(placed.start + placed.transitionDuration + 0.01);
+      return;
     }
     const overlayId = useProjectStore.getState().addImageOverlay(mediaId, usePlaybackStore.getState().currentTime);
     // Sin pasar por el historial: deshacer quita el fondo de una vez.

@@ -10,21 +10,42 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
-## [1.2.0-beta.1] - 2026-12-23
+## [1.2.0-beta.1] - 2026-12-24
 
-Tercera beta. Reúne todo lo hecho en las versiones alpha 1.2.0-alpha.0 a 1.2.0-alpha.6:
+Tercera beta. Reúne todo lo hecho en las versiones alpha 1.2.0-alpha.0 a 1.2.0-alpha.8:
 
 - **Mis proyectos:** al abrir la app aparece la lista de tus proyectos, con miniatura, duración, fecha y espacio que ocupan. Puedes crear, abrir, renombrar, duplicar y borrar.
 - **Guardado automático y puntos guardados:** todo se guarda solo en tu dispositivo, sin subir nada a internet. El botón Guardar crea además un punto guardado, y puedes volver a cualquiera de los últimos 10.
 - **Archivo .proyect:** exporta un proyecto para respaldarlo o abrirlo en otro equipo. «Completo» lleva los videos dentro; «Ligero» lleva solo la edición y al abrirlo pide buscar los archivos.
 - **Relaciones de aspecto:** 7 formatos: 16:9, 9:16 (TikTok, Reels, Shorts), 1:1, 4:5, 3:4, 4:3 y 21:9. Se exporta en el formato elegido.
 - **Configuración del proyecto:** el formato y el ajuste del video en un solo lugar. «Ajustar» muestra el video completo con bandas y «Llenar» lo recorta para ocupar toda la pantalla.
-- **Fondos ya hechos:** 45 fondos en Medios → Fondos (16 colores, 14 degradados y 15 diseños), que funcionan sin internet.
+- **Imágenes y fondos en el video principal:** ahora son un clip más: se alargan todo lo que quieras, se dividen y llevan filtros y transiciones. Al importar o tocar una imagen se agrega ahí; para ponerla encima del video, usa «Capa».
+- **Fondos ya hechos:** 45 fondos (16 colores, 14 degradados y 15 diseños) que funcionan sin internet. En el celular, Medios → Fondos los agrega al video principal y «Capa» → Fondos los pone como capa. En el computador se elige el destino en la pestaña Fondos.
 - **Interfaz:** en el celular, el botón de pantalla completa pasa a Ajustes para dejar lugar a Mis proyectos y Guardar. En el computador, el menú Archivo suma Mis proyectos, Guardar (Ctrl+S) y el formato.
 - **Subtítulos y textos:** los subtítulos automáticos se parten en varias líneas cuando no caben, y los textos mantienen un tamaño razonable en vertical.
 - **Correcciones:** en iPhone, la app instalada ya no queda cortada con una franja vacía abajo al abrirla en horizontal; los videos verticales se ven más nítidos en pausa y se sugieren en 1080p al exportar.
 
 Pendiente para próximas versiones: quitar el fondo y plantillas.
+
+## [1.2.0-alpha.8] - 2026-12-24
+
+### Agregado
+- Celular: al tocar «Capa» aparece también **Fondos**. El fondo que elijas entra directo como capa en el cursor y llena la pantalla.
+
+### Cambiado
+- Celular: en Medios → Fondos ya no hay que elegir el destino; desde ahí siempre van al video principal. En el computador el selector «Video principal / Capa» sigue igual.
+
+## [1.2.0-alpha.7] - 2026-12-24
+
+### Agregado
+- **Imágenes y fondos en el video principal**: ahora son un clip más de la pista principal. Duran 3 segundos y se alargan todo lo que quieras desde los bordes; se pueden dividir, mover, duplicar, ponerles filtro y transiciones con otros clips.
+- En Fondos se elige dónde agregarlo: «Video principal» o «Capa».
+- En Mis medios, las imágenes también tienen su botón «Capa», igual que los videos.
+- Si el proyecto solo tiene capas o audio, la línea de tiempo muestra la pista «Video principal» vacía debajo, para distinguirla de las capas.
+
+### Cambiado
+- Importar una imagen, tocarla en Mis medios o elegir un fondo la agrega al video principal. Antes siempre quedaba como capa. Para ponerla encima del video, usa «Capa».
+- El botón «+» del celular también acepta fotos.
 
 ## [1.2.0-alpha.6] - 2026-12-23
 

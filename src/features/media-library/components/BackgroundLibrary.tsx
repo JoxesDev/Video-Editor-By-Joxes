@@ -1,16 +1,34 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Fondos ya hechos: colores, degradados y diseños listos para usar.
 import { useState } from 'react';
-import { Plus } from 'lucide-react';
+import { Film, Layers, Plus } from 'lucide-react';
 import { BACKGROUNDS, BACKGROUND_CATEGORIES, backgroundThumbnail, type BackgroundCategory } from '../lib/backgrounds';
 import { addBackground } from '../hooks/addBackground';
 
-export function BackgroundLibrary({ onAdded }: { onAdded?: () => void }) {
+interface BackgroundLibraryProps {
+  onAdded?: () => void;
+  /** Destino fijo (el celular tiene un acceso para cada uno). Sin él, se elige con un selector. */
+  target?: 'main' | 'overlay';
+}
+
+export function BackgroundLibrary({ onAdded, target }: BackgroundLibraryProps) {
   const [category, setCategory] = useState<BackgroundCategory>('gradients');
+  // A dónde va el fondo: al video principal o encima, como capa.
+  const [chosenOverlay, setAsOverlay] = useState(false);
+  const asOverlay = target ? target === 'overlay' : chosenOverlay;
   const list = BACKGROUNDS.filter((b) => b.category === category);
 
   return (
     <div className="bg-library">
+      {!target && <div className="bg-library__target" role="radiogroup" aria-label="Agregar en">
+        <span className="muted">Agregar en</span>
+        <button role="radio" aria-checked={!asOverlay} className={`chip ${asOverlay ? '' : 'is-active'}`} onClick={() => setAsOverlay(false)}>
+          <Film size={16} /> Video principal
+        </button>
+        <button role="radio" aria-checked={asOverlay} className={`chip ${asOverlay ? 'is-active' : ''}`} onClick={() => setAsOverlay(true)}>
+          <Layers size={16} /> Capa
+        </button>
+      </div>}
       <div className="chips chips--scroll" role="tablist" aria-label="Tipo de fondo">
         {BACKGROUND_CATEGORIES.map((c) => (
           <button
@@ -29,9 +47,9 @@ export function BackgroundLibrary({ onAdded }: { onAdded?: () => void }) {
           <button
             key={bg.id}
             className="bg-card"
-            title={`Agregar el fondo ${bg.label} en el cursor`}
+            title={`Agregar el fondo ${bg.label} ${asOverlay ? 'como capa' : 'al video principal'}`}
             onClick={() => {
-              void addBackground(bg).then(onAdded);
+              void addBackground(bg, asOverlay).then(onAdded);
             }}
           >
             <span className="bg-card__media">
@@ -42,7 +60,11 @@ export function BackgroundLibrary({ onAdded }: { onAdded?: () => void }) {
           </button>
         ))}
       </div>
-      <p className="muted bg-library__hint">Se agrega en el cursor como capa que llena la pantalla. Ponle texto encima.</p>
+      <p className="muted bg-library__hint">
+        {asOverlay
+          ? 'Se agrega en el cursor, encima del video principal, y llena la pantalla.'
+          : 'Se agrega al final del video principal, como un clip más. Ponle texto o capas encima.'}
+      </p>
     </div>
   );
 }

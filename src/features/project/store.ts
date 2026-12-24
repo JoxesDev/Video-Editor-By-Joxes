@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import type { AudioInfo, EffectId, VideoInfo } from '@/engine';
 import { createId } from '@/shared/lib/time';
 import {
+  DEFAULT_STILL_DURATION,
   MAX_VOLUME,
   findSplitTarget,
   layoutClips,
@@ -76,7 +77,11 @@ interface ProjectState {
   setFit: (fit: VideoFit) => void;
 
   // Clips
-  addClip: (mediaId: string) => void;
+  /**
+   * Agrega un video, una imagen o un fondo al final del video principal. Devuelve el id del clip.
+   * `fit`: ajuste propio al lienzo (si falta, el del proyecto).
+   */
+  addClip: (mediaId: string, fit?: VideoFit) => string | null;
   selectClip: (id: string | null) => void;
   splitAt: (time: number) => void;
   deleteClip: (id: string) => void;
@@ -213,11 +218,15 @@ export const useProjectStore = create<ProjectState>((set, get) => {
     },
 
     // ── Clips ──────────────────────────────────────────────────────────────
-    addClip: (mediaId) => {
+    addClip: (mediaId, fit) => {
       const media = get().media.find((m) => m.id === mediaId);
-      if (!media?.info) return;
-      const clip: Clip = { id: createId(), mediaId, in: 0, out: media.info.duration, volume: 1 };
+      const still = media?.kind === 'image' && media.status === 'ready';
+      if (!still && !media?.info) return null;
+      const clip: Clip = { id: createId(), mediaId, in: 0, out: still ? DEFAULT_STILL_DURATION : media!.info!.duration, volume: 1 };
+      if (still) clip.still = true;
+      if (fit) clip.fit = fit;
       commit({ clips: [...get().clips, clip] });
+      return clip.id;
     },
 
     selectClip: (id) => set(only('clip', id)),
@@ -251,7 +260,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
     trimClipLive: (id, range) => {
       const { clips, media } = get();
       const clip = clips.find((c) => c.id === id);
-      const duration = media.find((m) => m.id === clip?.mediaId)?.info?.duration;
+      const duration = clip?.still ? Infinity : media.find((m) => m.id === clip?.mediaId)?.info?.duration;
       if (!clip || duration === undefined) return;
       set({ clips: trimClip(clips, id, range, duration) });
     },

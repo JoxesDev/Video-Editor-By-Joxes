@@ -143,7 +143,7 @@ function ClipProperties({ clipId }: { clipId: string }) {
       <h3 className="inspector__section">Tiempo</h3>
       <Row label="Duración" value={`${(placed.end - placed.start).toFixed(2)} s`} />
       <Row label="En la línea de tiempo" value={`${formatTime(placed.start)} → ${formatTime(placed.end)}`} />
-      <Row label="Del archivo original" value={`${formatTime(clip.in)} → ${formatTime(clip.out)}`} />
+      {!clip.still && <Row label="Del archivo original" value={`${formatTime(clip.in)} → ${formatTime(clip.out)}`} />}
       {media?.info && <Row label="Resolución original" value={`${media.info.width} × ${media.info.height}`} />}
 
       <h3 className="inspector__section">Funciones</h3>

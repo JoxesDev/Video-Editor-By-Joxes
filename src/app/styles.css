@@ -473,6 +473,8 @@ a { color: var(--accent); }
 .bg-card__media img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .bg-card__add { position: absolute; right: 4px; bottom: 4px; padding: 2px; border-radius: 50%; background: rgba(0, 0, 0, 0.55); color: #fff; }
 .bg-card__name { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bg-library__target { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; }
+.bg-library__target .chip { display: inline-flex; align-items: center; gap: 6px; }
 .bg-library__hint { margin: 0; font-size: 12px; }
 .media-list__row { display: flex; gap: 8px; align-items: stretch; }
 .media-item__layer {
@@ -643,6 +645,26 @@ a { color: var(--accent); }
   font-weight: 600;
   cursor: pointer;
 }
+.timeline__empty-track {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 100%;
+  min-width: 150px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  border: 1.5px dashed #4a4a55;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.timeline__empty-track:hover { border-color: var(--accent); color: var(--accent); }
 .timeline__add:hover { border-color: var(--accent); color: var(--accent); }
 .screen-info { font-size: 12px; line-height: 1.5; -webkit-user-select: text; user-select: text; }
 .timeline__done { position: absolute; z-index: 7; right: 10px; bottom: 10px; width: 54px; height: 54px; }
@@ -1768,8 +1790,10 @@ a { color: var(--accent); }
 }
 .desk-tabs__tab.is-active { color: var(--text); border-bottom-color: var(--accent); }
 /* Submenú «Capa» (celular) */
-.layer-menu { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 4px 0; }
-.layer-menu__item { min-height: 96px; }
+.layer-menu { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 4px 0; }
+.layer-menu__item { min-height: 72px; }
+.layer-menu__item:first-child { grid-column: 1 / -1; }
+.layer-menu__item--background svg { color: #60a5fa; }
 .layer-menu__item--effect svg { color: #f472b6; }
 
 /* Galería de animaciones y transiciones */

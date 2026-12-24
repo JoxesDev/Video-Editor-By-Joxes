@@ -49,7 +49,7 @@ export const ClipView = memo(function ClipView({ clip, media, pxPerSecond, selec
           <span className="clip__proxy"> · optimizando {Math.round(media.proxy.progress * 100)} %</span>
         )}
       </span>
-      {selected && dragOffset === null && media?.info && (
+      {selected && dragOffset === null && (clip.still || media?.info) && (
         <>
           <TrimHandle edge="left" clip={clip} pxPerSecond={pxPerSecond} />
           <TrimHandle edge="right" clip={clip} pxPerSecond={pxPerSecond} />
