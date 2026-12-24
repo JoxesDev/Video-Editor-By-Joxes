@@ -52,7 +52,7 @@ export interface ExportResult {
   audioSkipped: boolean;
 }
 
-import { CHANNELS, mixAudio, SAMPLE_RATE } from './mixAudio';
+import { CHANNELS, closeReaders, mixAudio, SAMPLE_RATE, type FxReaders } from './mixAudio';
 import { ExportCancelledError } from './cancel';
 
 export { ExportCancelledError };
@@ -220,7 +220,9 @@ export async function exportComposition(
     }
     return r;
   };
+  const fxReaders: FxReaders = new Map();
   const closeAll = async () => {
+    closeReaders(fxReaders);
     await Promise.all([...readers.values()].map((r) => r.close().catch(() => {})));
     readers.clear();
   };
@@ -233,7 +235,7 @@ export async function exportComposition(
       // Antes de los cuadros de un bloque nuevo, se codifica el audio de ese bloque.
       if (audioSource && t >= audioUntil - 1e-9 && audioUntil < comp.duration) {
         const to = Math.min(comp.duration, audioUntil + CHUNK_SECONDS);
-        await audioSource.add(await mixAudio(comp, resolveAudio, audioUntil, to));
+        await audioSource.add(await mixAudio(comp, resolveAudio, audioUntil, to, SAMPLE_RATE, CHANNELS, fxReaders));
         audioUntil = to;
       }
       const visible = overlaysAt(comp.overlays, t);

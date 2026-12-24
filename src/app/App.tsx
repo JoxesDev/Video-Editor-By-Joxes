@@ -16,13 +16,14 @@ import { ActionPanel } from '@/features/toolbox';
 import { ChannelPicker, UpdateBanner, VersionBadge, WhatsNew } from '@/features/app-update';
 import { ExportPanel, useExportStore } from '@/features/export';
 import { ClipSectionBody, clipSectionLabel, type ClipSectionId } from '@/features/effects';
+import { AudioSectionBody, audioSectionLabel, type AudioSectionId } from '@/features/audio-track';
 import { OverlaySectionPanel, overlayItems, type OverlaySectionId } from '@/features/overlays';
 import { overlayLabel, useProjectStore } from '@/features/project';
 import { MissingMediaBanner, ProjectPanel, ProjectsHome, useProjectsStore } from '@/features/projects';
 import { EditorRail } from './EditorRail';
 import { DesktopEditor } from './DesktopEditor';
 
-type OpenSheet = 'library' | 'layerBackgrounds' | 'settings' | 'export' | 'overlay' | 'clip' | 'subtitles' | 'project' | 'projectSettings' | null;
+type OpenSheet = 'library' | 'layerBackgrounds' | 'settings' | 'export' | 'overlay' | 'clip' | 'audio' | 'subtitles' | 'project' | 'projectSettings' | null;
 
 /** "Página" del atomic design: ensambla las features sobre el template. */
 export function App() {
@@ -55,6 +56,12 @@ export function App() {
   const editClip = (id: string, section: ClipSectionId) => {
     setEditingClip({ id, section });
     setSheet('clip');
+  };
+  // Celular: lo mismo para un clip de la pista de audio.
+  const [editingAudio, setEditingAudio] = useState<{ id: string; section: AudioSectionId } | null>(null);
+  const editAudio = (id: string, section: AudioSectionId) => {
+    setEditingAudio({ id, section });
+    setSheet('audio');
   };
   const close = () => setSheet(null);
   const currentProject = useProjectsStore((s) => s.currentId);
@@ -92,6 +99,7 @@ export function App() {
               onOpenSubtitles={() => setSheet('subtitles')}
               onEditOverlay={editOverlay}
               onEditClip={editClip}
+              onEditAudio={editAudio}
             />
           }
           timeline={<Timeline />}
@@ -119,6 +127,14 @@ export function App() {
         live
       >
         {editingClip && <ClipSectionBody clipId={editingClip.id} section={editingClip.section} />}
+      </Sheet>
+      <Sheet
+        title={editingAudio ? audioSectionLabel(editingAudio.section) : 'Audio'}
+        open={sheet === 'audio' && !!editingAudio}
+        onClose={close}
+        live
+      >
+        {editingAudio && <AudioSectionBody audioId={editingAudio.id} section={editingAudio.section} />}
       </Sheet>
       <Sheet title="Medios" open={sheet === 'library'} onClose={close}>
         {/* En el celular, los fondos como capa se agregan desde «Capa». */}

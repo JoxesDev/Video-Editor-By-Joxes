@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { memo, useEffect, useRef } from 'react';
 import { Music } from 'lucide-react';
-import { WAVEFORM_RATE } from '@/engine';
-import { audioLanes, ensureWaveform, useProjectStore, type AudioClip } from '@/features/project';
+import { WAVEFORM_RATE, voiceDef } from '@/engine';
+import { MIN_AUDIO, audioDuration, audioLanes, ensureWaveform, useProjectStore, type AudioClip } from '@/features/project';
 import { usePlaybackStore } from '@/features/preview';
 
 export const AUDIO_LANE_HEIGHT = 30;
@@ -35,7 +35,7 @@ export const AudioLanes = memo(function AudioLanes({ pxPerSecond, drag, laneHeig
         const m = media.find((x) => x.id === a.mediaId);
         const selected = a.id === selectedId;
         const dragging = drag?.type === 'audio' && drag.id === a.id;
-        const width = Math.max(6, (a.out - a.in) * pxPerSecond);
+        const width = Math.max(6, audioDuration(a) * pxPerSecond);
         return (
           <div
             key={a.id}
@@ -56,7 +56,10 @@ export const AudioLanes = memo(function AudioLanes({ pxPerSecond, drag, laneHeig
           >
             <AudioWave clip={a} mediaId={a.mediaId} waveform={m?.waveform} width={width} height={laneHeight} />
             <span className="audio-bar__label">
-              <Music size={11} /> {m?.name ?? 'Audio'}
+              <Music size={11} />
+              {(a.speed ?? 1) !== 1 && <b>{a.speed}x</b>}
+              {a.voice && <b>{voiceDef(a.voice.id)?.label}</b>}
+              {m?.name ?? 'Audio'}
             </span>
             {selected && !dragging && (
               <>
@@ -86,17 +89,18 @@ function AudioWave({ clip, mediaId, waveform, width, height }: { clip: AudioClip
     if (!ctx) return;
     ctx.clearRect(0, 0, w, h);
     ctx.fillStyle = 'rgba(255,255,255,0.55)';
-    const dur = clip.out - clip.in;
+    const speed = clip.speed ?? 1;
+    const dur = (clip.out - clip.in) / speed;
     for (let x = 0; x < w; x++) {
       const t = (x / w) * dur; // tiempo dentro del clip
-      const i = Math.floor((clip.in + t) * WAVEFORM_RATE);
+      const i = Math.floor((clip.in + t * speed) * WAVEFORM_RATE);
       let v = waveform[i] ?? 0;
       if (clip.fadeIn > 0 && t < clip.fadeIn) v *= t / clip.fadeIn;
       if (clip.fadeOut > 0 && dur - t < clip.fadeOut) v *= (dur - t) / clip.fadeOut;
       const bh = Math.max(1, Math.min(1, v * clip.volume) * (h - 4));
       ctx.fillRect(x, (h - bh) / 2, 1, bh);
     }
-  }, [waveform, width, height, clip.in, clip.out, clip.fadeIn, clip.fadeOut, clip.volume]);
+  }, [waveform, width, height, clip.in, clip.out, clip.speed, clip.fadeIn, clip.fadeOut, clip.volume]);
   return <canvas ref={ref} className="audio-bar__wave" />;
 }
 
@@ -119,6 +123,7 @@ function AudioHandle({ edge, clip, pxPerSecond }: { edge: 'left' | 'right'; clip
         const d = drag.current;
         if (!d) return;
         const delta = (e.clientX - d.x) / pxPerSecond;
+        const speed = d.a.speed ?? 1;
         if (!d.started) {
           if (delta === 0) return;
           beginEdit();
@@ -126,10 +131,10 @@ function AudioHandle({ edge, clip, pxPerSecond }: { edge: 'left' | 'right'; clip
         }
         if (edge === 'left') {
           // El final queda en su lugar: se mueven juntos el inicio y el punto de entrada.
-          const shift = Math.max(-d.a.in, Math.max(-d.a.start, delta));
-          updateAudioLive(clip.id, { start: d.a.start + shift, in: d.a.in + shift });
+          const shift = Math.min(audioDuration(d.a) - MIN_AUDIO, Math.max(-d.a.in / speed, -d.a.start, delta));
+          updateAudioLive(clip.id, { start: d.a.start + shift, in: d.a.in + shift * speed });
         } else {
-          updateAudioLive(clip.id, { out: d.a.out + delta });
+          updateAudioLive(clip.id, { out: d.a.out + delta * speed });
         }
       }}
       onPointerUp={(e) => {

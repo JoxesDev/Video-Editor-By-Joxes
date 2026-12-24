@@ -6,6 +6,7 @@ import { overlaysAt, videoOverlayOut, videoOverlayTime, type CompositionOverlay,
 import type { FilterSettings } from '../render/filters';
 import type { Transition, TransitionType } from '../render/transitions';
 import type { Layer, Scene, VideoFit } from '../render/Renderer2D';
+import { AudioFxReader, hasAudioFx, type AudioFx } from '../audio/AudioFxReader';
 
 /** Un clip ya ubicado en la línea de tiempo. Todos los tiempos en segundos. */
 export interface CompositionClip {
@@ -35,6 +36,9 @@ export interface CompositionAudio {
   volume: number;
   fadeIn: number; // segundos
   fadeOut: number;
+  speed?: number;
+  /** Tono, ecualizador y efecto de voz. */
+  fx?: AudioFx;
 }
 
 /** Un trozo de audio a mezclar: el sonido de un clip de video o un clip de la pista de audio. */
@@ -46,6 +50,10 @@ export interface AudioItem {
   speed: number;
   /** Volumen a lo largo del tiempo (puntos [tiempo, ganancia]). */
   gain: [number, number][];
+  /** Solo si el sonido se procesa (pista de audio con velocidad, tono, ecualizador o voz). */
+  fx?: AudioFx;
+  /** Clip de la pista de audio del que sale. */
+  audioId?: string;
 }
 
 export function audioItems(comp: Composition): AudioItem[] {
@@ -55,13 +63,14 @@ export function audioItems(comp: Composition): AudioItem[] {
   });
   for (const a of comp.audio ?? []) {
     if (a.volume <= 0) continue;
-    const end = a.start + (a.out - a.in);
+    const speed = a.speed ?? 1;
+    const end = a.start + (a.out - a.in) / speed;
     const fi = Math.min(a.fadeIn, (end - a.start) / 2);
     const fo = Math.min(a.fadeOut, (end - a.start) / 2);
     const gain: [number, number][] = fi > 0 ? [[a.start, 0], [a.start + fi, a.volume]] : [[a.start, a.volume]];
     if (fo > 0) gain.push([end - fo, a.volume], [end, 0]);
     else gain.push([end, a.volume]);
-    items.push({ sourceId: a.sourceId, start: a.start, in: a.in, out: a.out, speed: 1, gain });
+    items.push({ sourceId: a.sourceId, start: a.start, in: a.in, out: a.out, speed, gain, audioId: a.id, fx: a.fx && hasAudioFx(speed, a.fx) ? a.fx : speed !== 1 ? {} : undefined });
   }
   // El sonido de las capas de video
   for (const o of comp.overlays) {
@@ -73,6 +82,8 @@ export function audioItems(comp: Composition): AudioItem[] {
 }
 
 export const itemEnd = (it: AudioItem) => it.start + (it.out - it.in) / it.speed;
+/** Final del trozo en el reloj de audio. */
+const toCtxEnd = (it: AudioItem, ctxStart: number, timeStart: number) => ctxStart + (itemEnd(it) - timeStart);
 const itemToTimeline = (it: AudioItem, src: number) => it.start + (src - it.in) / it.speed;
 const itemToSource = (it: AudioItem, t: number) => it.in + (t - it.start) * it.speed;
 
@@ -178,6 +189,12 @@ export type PlayerListener = (state: { currentTime: number; playing: boolean }) 
 const AUDIO_LEAD = 0.08;
 /** Cuánto audio se programa por adelantado. */
 const AUDIO_AHEAD = 1.5;
+/** Trozos en que se procesa el audio con efectos: el primero corto, para empezar a tiempo. */
+const FX_FIRST = 0.1;
+const FX_CHUNK = 0.25;
+/** Al ajustar el sonido mientras suena: cada cuánto se aplica y cuándo entra el cambio. */
+const RETUNE_DELAY = 120;
+const RETUNE_LEAD = 0.15;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -244,6 +261,7 @@ export class TimelinePlayer {
   private useAudioClock = false;
   private ctxStart = 0;
   private audioSession = 0;
+  private retuneTimer = 0;
   private readonly audioNodes = new Set<AudioBufferSourceNode>();
   /** Volumen de cada trozo que suena: se desconectan al pausar para no acumularlos. */
   private readonly audioGains = new Set<GainNode>();
@@ -281,13 +299,24 @@ export class TimelinePlayer {
    * Cambia solo las capas (texto/imagen): redibuja la composición sin volver a decodificar el
    * video. Se usa mientras se mueve o edita una capa.
    */
-  /** Cambió la pista de audio: sin volver a decodificar el video. Si suena, se reprograma. */
+  /** Cambió la pista de audio: el video sigue igual. Si suena, solo se reprograma el sonido. */
   setAudioTrack(audio: CompositionAudio[], duration: number): void {
     this.comp = { ...this.comp, audio, duration };
-    if (this.playing) {
-      this.stopLoop();
-      this.startLoop();
-    }
+    // Al mover un deslizador llegan muchos cambios seguidos: se aplica cada tanto.
+    if (this.playing) this.retuneTimer ||= window.setTimeout(() => this.retune(), RETUNE_DELAY);
+  }
+
+  /** Cambia el sonido sin parar: lo anterior suena hasta el instante en que entra lo nuevo. */
+  private retune(): void {
+    this.retuneTimer = 0;
+    const ctx = this.audioCtx;
+    if (!this.playing || !ctx || !this.useAudioClock) return;
+    const at = Math.max(ctx.currentTime + RETUNE_LEAD, this.ctxStart);
+    const oldGains = [...this.audioGains];
+    this.audioGains.clear();
+    for (const node of this.audioNodes) node.stop(at);
+    window.setTimeout(() => oldGains.forEach((g) => g.disconnect()), (at - ctx.currentTime + 0.1) * 1000);
+    void this.pumpAudio(++this.audioSession, ctx, this.timeStart + (at - this.ctxStart));
   }
 
   setOverlays(overlays: CompositionOverlay[], duration: number): void {
@@ -554,8 +583,7 @@ export class TimelinePlayer {
    * Programa el audio de los clips desde la posición actual, con un poco de adelanto.
    * Cada trozo decodificado se recorta a los límites del clip (in/out) y suena con su volumen.
    */
-  private async pumpAudio(session: number, ctx: AudioContext): Promise<void> {
-    const startT = this.timeStart;
+  private async pumpAudio(session: number, ctx: AudioContext, startT = this.timeStart): Promise<void> {
     // Por orden de inicio: así lo próximo en sonar se decodifica primero.
     const items = audioItems(this.comp)
       .filter((it) => itemEnd(it) > startT)
@@ -568,15 +596,17 @@ export class TimelinePlayer {
     const sink = this.resolveAudio(it.sourceId)?.audio;
     if (!sink) return;
     // No empezar a decodificar algo que suena mucho más adelante.
-    while (this.ctxStart + (it.start - startT) - ctx.currentTime > AUDIO_AHEAD) {
+    const toCtx = (t: number) => this.ctxStart + (t - this.timeStart);
+    while (toCtx(it.start) - ctx.currentTime > AUDIO_AHEAD) {
       await sleep(150);
       if (session !== this.audioSession) return;
     }
     const from = itemToSource(it, Math.max(it.start, startT)); // tiempo en el archivo
     const gain = ctx.createGain();
-    scheduleGain(gain.gain, it.gain, startT, (t) => this.ctxStart + (t - startT));
+    scheduleGain(gain.gain, it.gain, startT, toCtx);
     gain.connect(ctx.destination);
     this.audioGains.add(gain);
+    if (it.fx) return this.pumpFx(session, ctx, it, new AudioFxReader(sink, it, Math.max(it.start, startT), ctx.sampleRate), toCtx(Math.max(it.start, startT)), gain);
 
     for await (const { buffer, timestamp } of sink.buffers(from, it.out)) {
       if (session !== this.audioSession) return;
@@ -586,7 +616,7 @@ export class TimelinePlayer {
       const end = Math.min(timestamp + buffer.duration, it.out);
       let duration = end - (timestamp + offset);
       // Momento (en el reloj de audio) en que debe sonar
-      let when = this.ctxStart + (itemToTimeline(it, timestamp + offset) - startT);
+      let when = toCtx(itemToTimeline(it, timestamp + offset));
       const late = ctx.currentTime - when;
       if (late > 0) {
         // offset y duration están en tiempo del archivo (que avanza `speed` veces más rápido)
@@ -612,9 +642,44 @@ export class TimelinePlayer {
     }
   }
 
+  /** Igual que `pumpItem`, para el sonido que se procesa (velocidad, tono, ecualizador, voz). */
+  private async pumpFx(session: number, ctx: AudioContext, it: AudioItem, reader: AudioFxReader, startAt: number, gain: GainNode): Promise<void> {
+    const rate = ctx.sampleRate;
+    // Todo calza en muestras enteras: los trozos quedan pegados, sin chasquidos.
+    const base = Math.round(startAt * rate);
+    const total = Math.round((toCtxEnd(it, this.ctxStart, this.timeStart) - startAt) * rate);
+    try {
+      while (reader.position < total) {
+        const at = reader.position;
+        const frames = Math.min(total - at, Math.round((at ? FX_CHUNK : FX_FIRST) * rate));
+        const data = await reader.read(frames);
+        if (!data || session !== this.audioSession) return;
+        const when = (base + at) / rate;
+        const late = Math.max(0, ctx.currentTime - when);
+        if (late < frames / rate) {
+          const buffer = ctx.createBuffer(data.length, frames, rate);
+          data.forEach((d, c) => buffer.getChannelData(c).set(d));
+          const node = ctx.createBufferSource();
+          node.buffer = buffer;
+          node.connect(gain);
+          node.start(when + late, late);
+          this.audioNodes.add(node);
+          node.onended = () => this.audioNodes.delete(node);
+        }
+        while (when - ctx.currentTime > AUDIO_AHEAD) {
+          await sleep(100);
+          if (session !== this.audioSession) return;
+        }
+      }
+    } finally {
+      reader.close();
+    }
+  }
 
   private stopAudio(): void {
     this.audioSession++;
+    window.clearTimeout(this.retuneTimer);
+    this.retuneTimer = 0;
     for (const node of this.audioNodes) {
       try {
         node.stop();

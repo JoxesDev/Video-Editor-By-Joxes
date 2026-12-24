@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { createId } from '@/shared/lib/time';
+import { audioEnd } from '@/features/project';
 import { idbByIndex, idbGet, idbGetAll, idbWrite } from './idb';
 import { deleteBlob, keysInUse, listBlobKeys } from './blobs';
 import { PROJECT_FORMAT, migrate, proxyKey, type Checkpoint, type ProjectDoc, type ProjectMeta } from '../lib/format';
@@ -76,7 +77,7 @@ export function metaFor(base: Pick<ProjectMeta, 'id' | 'name' | 'createdAt'>, do
 function docDuration(doc: ProjectDoc): number {
   const main = doc.clips.reduce((t, c) => t + (c.out - c.in) / (c.speed ?? 1), 0);
   const overlays = doc.overlays.reduce((t, o) => Math.max(t, o.start + o.duration), 0);
-  const audio = doc.audioClips.reduce((t, a) => Math.max(t, a.start + a.out - a.in), 0);
+  const audio = doc.audioClips.reduce((t, a) => Math.max(t, audioEnd(a)), 0);
   return Math.max(main, overlays, audio);
 }
 

@@ -2,7 +2,7 @@
 export { useProjectStore, type MediaItem } from './store';
 export { audioPool, ensureWaveform, getImage, imagePool, loadAudio, loadImage, proxyListeners, releaseAllSources, resolveAudio, sourcePool } from './sources';
 export { ASPECTS, DEFAULT_ASPECT, DEFAULT_FIT, aspectRatio, canvasSize, isAspect, isFit, type AspectId, type VideoFit } from './aspect';
-export { MAX_FADE, MIN_AUDIO, audioDuration, audioEnd, audioLanes, type AudioClip } from './audio';
+export { MAX_FADE, MAX_SPEED, MIN_AUDIO, MIN_SPEED, audioDuration, canSplitAudio, audioEnd, audioLanes, type AudioClip } from './audio';
 export {
   MIN_CLIP,
   MAX_VOLUME,

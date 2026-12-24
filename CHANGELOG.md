@@ -10,6 +10,21 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
+## [1.3.0-alpha.2] - 2026-12-24
+
+### Agregado
+- **Velocidad en la pista de audio**: de 0.25x a 4x, con botones o un valor exacto. El tono se conserva; con «Conservar el tono» apagado, sube o baja con la velocidad.
+- **Tono**: hasta 12 semitonos (una octava) más agudo o más grave, sin cambiar la duración.
+- **Ecualizador** de 5 bandas (±12 dB) con 8 ajustes ya hechos: Más graves, Más agudos, Voz clara, Cálido, Fiesta, Pódcast, De fondo y Normal.
+- **16 efectos de voz** con intensidad: Ardilla, Aguda, Grave, Monstruo, Robot, Alienígena, Temblorosa, Coro, Eco, Sala, Catedral, Teléfono, Megáfono, Radio antigua, Bajo el agua y 8 bits.
+- Al elegir un efecto de voz o un ajuste del ecualizador suena una muestra, y cada ajuste tiene el botón «Escuchar».
+- La línea de tiempo muestra la velocidad y el efecto de voz de cada audio.
+
+### Cambiado
+- El audio seleccionado muestra sus funciones en lista, igual que los clips y las capas.
+- Al ajustar un audio mientras se reproduce, el video ya no se reinicia: solo cambia el sonido.
+- «Extraer audio» también funciona con clips acelerados o en cámara lenta.
+
 ## [1.3.0-alpha.1] - 2026-12-24
 
 ### Cambiado

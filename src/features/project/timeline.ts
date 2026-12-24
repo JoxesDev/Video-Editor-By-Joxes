@@ -178,6 +178,8 @@ export function buildComposition(clips: Clip[], overlays: Overlay[] = [], audioC
       volume: a.volume,
       fadeIn: a.fadeIn,
       fadeOut: a.fadeOut,
+      speed: a.speed ?? 1,
+      fx: { keepPitch: a.keepPitch, pitch: a.pitch, eq: a.eq, voice: a.voice },
     })),
     // Si una capa o un audio termina después del último clip, el video dura hasta ahí (fondo negro).
     duration: Math.max(videoEnd, ...overlays.map(overlayEnd), ...audioClips.map(audioEnd)),

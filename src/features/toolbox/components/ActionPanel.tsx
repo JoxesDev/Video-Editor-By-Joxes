@@ -19,7 +19,6 @@ import {
   Sparkles,
   Trash2,
   Type,
-  Volume2,
 } from 'lucide-react';
 import { IconButton, RadialMenu } from '@/shared/ui';
 import { useFilePicker } from '@/shared/hooks/useFilePicker';
@@ -30,7 +29,7 @@ import { canGoToMain, clipToLayer, layerToMain, useImportMedia } from '@/feature
 import { ClipFunctionList, EffectPicker, type ClipSectionId } from '@/features/effects';
 import { useToolView } from '../store';
 import { AUDIO_ACCEPT } from '@/shared/lib/media';
-import { AudioControls } from '@/features/audio-track';
+import { AudioFunctionList, type AudioSectionId } from '@/features/audio-track';
 import { FontPicker, OverlayFunctionList, type OverlaySectionId } from '@/features/overlays';
 import { useEffect, useState } from 'react';
 
@@ -44,13 +43,15 @@ interface ActionPanelProps {
   onEditOverlay: (id: string, section?: OverlaySectionId | 'text') => void;
   /** Abrir el ajuste de una función de un clip del video principal. */
   onEditClip: (id: string, section: ClipSectionId) => void;
+  /** Abrir el ajuste de una función de un clip de la pista de audio. */
+  onEditAudio: (id: string, section: AudioSectionId) => void;
 }
 
 /**
  * Panel derecho. Sin selección: menú circular para agregar cosas al proyecto.
  * Con un clip o una capa seleccionados: sus herramientas.
  */
-export function ActionPanel({ onOpenLibrary, onOpenLayerBackgrounds, onOpenExport, onOpenSubtitles, onEditOverlay, onEditClip }: ActionPanelProps) {
+export function ActionPanel({ onOpenLibrary, onOpenLayerBackgrounds, onOpenExport, onOpenSubtitles, onEditOverlay, onEditClip, onEditAudio }: ActionPanelProps) {
   const selectedId = useProjectStore((s) => s.selectedClipId);
   const selectedOverlayId = useProjectStore((s) => s.selectedOverlayId);
   const selectedAudioId = useProjectStore((s) => s.selectedAudioId);
@@ -98,7 +99,7 @@ export function ActionPanel({ onOpenLibrary, onOpenLayerBackgrounds, onOpenExpor
             onChangeEffect={() => setEffects({ overlayId: selectedOverlayId })}
           />
         ) : selectedAudioId ? (
-          <AudioTools audioId={selectedAudioId} />
+          <AudioTools audioId={selectedAudioId} onEdit={(section) => onEditAudio(selectedAudioId, section)} />
         ) : selectedId ? (
           <ClipTools clipId={selectedId} onEdit={(section) => onEditClip(selectedId, section)} />
         ) : layerMenu ? (
@@ -292,45 +293,29 @@ function ClipTools({ clipId, onEdit }: { clipId: string; onEdit: (section: ClipS
   );
 }
 
-/** Herramientas de un clip de la pista de audio. */
-function AudioTools({ audioId }: { audioId: string }) {
-  const toolView = useToolView();
-  const view = toolView.clipId === audioId ? toolView.view : 'main';
-  const a = useProjectStore((s) => s.audioClips.find((x) => x.id === audioId));
+/** Herramientas de un clip de la pista de audio: las acciones y la lista de funciones. */
+function AudioTools({ audioId, onEdit }: { audioId: string; onEdit: (section: AudioSectionId) => void }) {
   const canSplit = useCanSplitAudio(audioId);
   const { splitAudioAt, duplicateAudio, deleteAudio } = useProjectStore.getState();
-  if (!a) return null;
-
-  if (view === 'volume')
-    return (
-      <SubTool title="Volumen y fundidos" onBack={() => toolView.open('main', audioId)}>
-        <AudioControls audioId={audioId} />
-      </SubTool>
-    );
-
   return (
-    <div className="clip-tools">
+    <div className="clip-tools overlay-tools">
       <p className="clip-tools__title">Audio</p>
-      <div className="clip-tools__grid clip-tools__grid--3">
-        <button className="tool" disabled={!canSplit} onClick={() => splitAudioAt(audioId, nowTime())}>
-          <Scissors size={26} />
+      <div className="overlay-tools__actions">
+        <button className="tool tool--row" disabled={!canSplit} onClick={() => splitAudioAt(audioId, nowTime())} aria-label="Dividir">
+          <Scissors size={18} />
           <span>Dividir</span>
         </button>
-        <button className="tool" onClick={() => toolView.open('volume', audioId)}>
-          <Volume2 size={26} />
-          <span className="tool__text">
-            <span>Volumen</span>
-            <small className="tool__value">{Math.round(a.volume * 100)}%</small>
-          </span>
-        </button>
-        <button className="tool" onClick={() => duplicateAudio(audioId)}>
-          <Copy size={26} />
+        <button className="tool tool--row" onClick={() => duplicateAudio(audioId)} aria-label="Duplicar">
+          <Copy size={18} />
           <span>Duplicar</span>
         </button>
-        <button className="tool tool--danger" onClick={() => deleteAudio(audioId)}>
-          <Trash2 size={26} />
+        <button className="tool tool--row tool--danger" onClick={() => deleteAudio(audioId)} aria-label="Eliminar">
+          <Trash2 size={18} />
           <span>Eliminar</span>
         </button>
+      </div>
+      <div className="overlay-tools__list">
+        <AudioFunctionList audioId={audioId} compact onOpen={onEdit} />
       </div>
     </div>
   );

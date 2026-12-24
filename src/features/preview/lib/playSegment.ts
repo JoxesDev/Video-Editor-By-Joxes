@@ -3,6 +3,9 @@ import { usePlaybackStore } from '../store';
 
 let stopCurrent: (() => void) | null = null;
 
+/** ¿Se está reproduciendo un tramo de muestra (y no el video, con el botón ▶)? */
+export const isPlayingSegment = (): boolean => stopCurrent !== null;
+
 /**
  * Reproduce un tramo de la línea de tiempo (para ver una animación o transición recién elegida)
  * y, al llegar a `until`, pausa y deja el cursor en `rest`.

@@ -11,10 +11,6 @@ export async function extractAudio(clipId: string) {
   const clip = project.clips.find((c) => c.id === clipId);
   const media = project.media.find((m) => m.id === clip?.mediaId);
   if (!clip || !media) return;
-  if ((clip.speed ?? 1) !== 1) {
-    toast('Vuelve la velocidad a 1x para extraer el audio');
-    return;
-  }
   const start = layoutClips(project.clips).find((c) => c.id === clipId)?.start ?? 0;
   const id = project.addMedia(new File([media.file], `Audio de ${media.name}`, { type: media.file.type }), 'audio');
   try {

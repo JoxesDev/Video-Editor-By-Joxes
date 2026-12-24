@@ -114,6 +114,9 @@ export {
 } from './render/transitions';
 export { drawTransitionPreview, transitionThumbnail } from './render/transitionPaint';
 export { mixAudio } from './export/mixAudio';
+export { hasAudioFx, MAX_PITCH, type AudioFx } from './audio/AudioFxReader';
+export { EQ_BANDS, EQ_PRESETS, EQ_RANGE, eqPreset, isFlatEq, type EqGains } from './audio/equalizer';
+export { VOICES, voiceDef, type VoiceEffect, type VoiceId } from './audio/voices';
 export { AudioSource, type AudioInfo } from './decode/AudioSource';
 export type { CompositionAudio, AudioProvider, AudioResolver } from './playback/TimelinePlayer';
 export {

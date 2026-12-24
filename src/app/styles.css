@@ -1591,6 +1591,8 @@ a { color: var(--accent); }
 .media-item__thumb--audio { display: grid; place-items: center; background: #1f6f4a; color: #fff; }
 .audio-controls { font-size: 13px; }
 .audio-bar.is-selected .audio-bar__label { left: 16px; }
+.audio-bar__label b { flex: none; padding: 0 4px; border-radius: 4px; background: rgba(0, 0, 0, 0.45); }
+.voice-grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
 
 /* Canales alpha/beta */
 .channels { display: flex; flex-direction: column; gap: 8px; }

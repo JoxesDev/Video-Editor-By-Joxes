@@ -16,7 +16,7 @@ import {
 } from './timeline';
 import { DEFAULT_ASPECT, DEFAULT_FIT, aspectRatio, type AspectId, type VideoFit } from './aspect';
 import { MIN_OVERLAY, coversCanvas, fitVideoOverlay, sameRatio, scaleLikeClip, splitOverlay, withSpeed, refitOverlay, newEffectOverlay, newImageOverlay, newTextOverlay, newVideoOverlay, type Overlay, type VideoOverlay } from './overlays';
-import { MIN_AUDIO, audioDuration, type AudioClip } from './audio';
+import { MAX_SPEED, MIN_AUDIO, MIN_SPEED, audioDuration, canSplitAudio, type AudioClip } from './audio';
 
 export interface MediaItem {
   id: string;
@@ -471,8 +471,11 @@ export const useProjectStore = create<ProjectState>((set, get) => {
           const max = media?.audio?.duration ?? Infinity;
           const next = { ...a, ...patch };
           // Recorte dentro del archivo y con un largo mínimo
-          next.in = Math.max(0, Math.min(next.in, max - MIN_AUDIO));
-          next.out = Math.min(max, Math.max(next.out, next.in + MIN_AUDIO));
+          const speed = Math.max(MIN_SPEED, Math.min(MAX_SPEED, next.speed ?? 1));
+          if (next.speed !== undefined) next.speed = speed;
+          const min = MIN_AUDIO * Math.min(1, speed);
+          next.in = Math.max(0, Math.min(next.in, max - min));
+          next.out = Math.min(max, Math.max(next.out, next.in + min));
           next.start = Math.max(0, next.start);
           return next;
         }),
@@ -503,6 +506,8 @@ export const useProjectStore = create<ProjectState>((set, get) => {
         fadeIn: 0,
         fadeOut: 0,
       };
+      // Un clip acelerado o en cámara lenta suena con otro tono: el audio extraído queda igual.
+      if ((clip.speed ?? 1) !== 1) Object.assign(audio, { speed: clip.speed, keepPitch: false });
       commit(
         {
           clips: get().clips.map((c) => (c.id === clipId ? { ...c, volume: 0 } : c)),
@@ -514,9 +519,8 @@ export const useProjectStore = create<ProjectState>((set, get) => {
 
     splitAudioAt: (id, time) => {
       const a = get().audioClips.find((x) => x.id === id);
-      if (!a) return;
-      const cut = a.in + (time - a.start);
-      if (cut - a.in < MIN_AUDIO || a.out - cut < MIN_AUDIO) return;
+      if (!a || !canSplitAudio(a, time)) return;
+      const cut = a.in + (time - a.start) * (a.speed ?? 1);
       const left: AudioClip = { ...a, out: cut, fadeOut: 0 };
       const right: AudioClip = { ...a, id: createId(), start: time, in: cut, fadeIn: 0 };
       commit(

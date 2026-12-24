@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { AudioControls } from '@/features/audio-track';
+import { AudioFunctionList, AudioSectionBody, audioSectionLabel, type AudioSectionId } from '@/features/audio-track';
 import { ClipFunctionList, ClipSectionBody, clipSectionLabel, type ClipSectionId } from '@/features/effects';
 import { useEffect, useState } from 'react';
 import { ChevronLeft, Clapperboard, Copy, Layers, MousePointerClick, Scissors, Trash2 } from 'lucide-react';
 import { Button } from '@/shared/ui';
 import { formatTime } from '@/shared/lib/time';
-import { layoutClips, overlayKindLabel, overlayLabel, useProjectStore } from '@/features/project';
+import { audioDuration, layoutClips, overlayKindLabel, overlayLabel, useProjectStore } from '@/features/project';
 import { canGoToMain, clipToLayer, layerToMain } from '@/features/media-library';
 import { OverlayForm } from '@/features/overlays';
-import { ProjectSettings, useCanSplitClip, useCanSplitOverlay, nowTime } from '@/features/preview';
+import { ProjectSettings, useCanSplitAudio, useCanSplitClip, useCanSplitOverlay, nowTime } from '@/features/preview';
 import { useToolView } from '@/features/toolbox/store';
 
 interface InspectorProps {
@@ -25,7 +25,7 @@ export function Inspector({ focusKey = 0 }: InspectorProps) {
     <div className="inspector">
       <h2 className="panel-title">Propiedades</h2>
       {selectedAudioId ? (
-        <AudioProperties audioId={selectedAudioId} />
+        <AudioProperties key={selectedAudioId} audioId={selectedAudioId} />
       ) : selectedOverlayId ? (
         <OverlayProperties key={`${selectedOverlayId}-${focusKey}`} overlayId={selectedOverlayId} autoFocus={focusKey > 0} />
       ) : selectedId ? (
@@ -168,27 +168,40 @@ function ClipProperties({ clipId }: { clipId: string }) {
 function AudioProperties({ audioId }: { audioId: string }) {
   const a = useProjectStore((s) => s.audioClips.find((x) => x.id === audioId));
   const name = useProjectStore((s) => s.media.find((m) => m.id === a?.mediaId)?.name);
+  const canSplit = useCanSplitAudio(audioId);
+  const [section, setSection] = useState<AudioSectionId | null>(null);
   if (!a) return null;
   const { splitAudioAt, duplicateAudio, deleteAudio } = useProjectStore.getState();
+  if (section) {
+    return (
+      <div className="inspector__body overlay-form">
+        <button className="overlay-form__back" onClick={() => setSection(null)}>
+          <ChevronLeft size={18} />
+          <span>{audioSectionLabel(section)}</span>
+        </button>
+        <AudioSectionBody audioId={audioId} section={section} />
+      </div>
+    );
+  }
   return (
     <div className="inspector__body">
       <h3 className="inspector__section">Audio</h3>
       <Row label="Archivo" value={name ?? '—'} />
       <Row label="Empieza" value={`${a.start.toFixed(2)} s`} />
-      <Row label="Duración" value={`${(a.out - a.in).toFixed(2)} s`} />
-      <h3 className="inspector__section">Volumen y fundidos</h3>
-      <AudioControls audioId={audioId} />
+      <Row label="Duración" value={`${audioDuration(a).toFixed(2)} s`} />
       <div className="inspector__actions">
-        <button className="chip" onClick={() => splitAudioAt(audioId, nowTime())}>
-          Dividir en el cursor
-        </button>
-        <button className="chip" onClick={() => duplicateAudio(audioId)}>
-          Duplicar
-        </button>
-        <button className="chip" onClick={() => deleteAudio(audioId)}>
-          Eliminar
-        </button>
+        <Button disabled={!canSplit} onClick={() => splitAudioAt(audioId, nowTime())} title="Ctrl+B">
+          <Scissors size={16} /> Dividir
+        </Button>
+        <Button onClick={() => duplicateAudio(audioId)} title="Ctrl+D">
+          <Copy size={16} /> Duplicar
+        </Button>
+        <Button className="btn--danger" onClick={() => deleteAudio(audioId)} title="Supr">
+          <Trash2 size={16} /> Eliminar
+        </Button>
       </div>
+      <h3 className="inspector__section">Funciones</h3>
+      <AudioFunctionList audioId={audioId} onOpen={setSection} />
     </div>
   );
 }

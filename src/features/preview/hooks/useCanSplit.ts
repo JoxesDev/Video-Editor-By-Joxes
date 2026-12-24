@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useMemo } from 'react';
-import { canSplitOverlay, findSplitTarget, layoutClips, useProjectStore } from '@/features/project';
+import { canSplitAudio, canSplitOverlay, findSplitTarget, layoutClips, useProjectStore } from '@/features/project';
 import { usePlaybackStore } from '../store';
 
 /**
@@ -17,7 +17,7 @@ export function useCanSplitClip(clipId: string | null): boolean {
 /** Lo mismo para un clip de la pista de audio (deja al menos 0.2 s a cada lado). */
 export function useCanSplitAudio(audioId: string | null): boolean {
   const a = useProjectStore((s) => s.audioClips.find((x) => x.id === audioId));
-  return usePlaybackStore((s) => !!a && s.currentTime > a.start + 0.2 && s.currentTime < a.start + (a.out - a.in) - 0.2);
+  return usePlaybackStore((s) => !!a && canSplitAudio(a, s.currentTime));
 }
 
 /** Lo mismo para una capa. */
