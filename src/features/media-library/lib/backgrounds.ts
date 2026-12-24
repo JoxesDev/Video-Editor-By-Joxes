@@ -535,6 +535,12 @@ export const backgroundFileName = (bg: Background, aspect: AspectId) =>
   // En 16:9 sin sufijo: así se reconocen los fondos de los proyectos de antes.
   `Fondo ${bg.label}${aspect === DEFAULT_ASPECT ? '' : ` ${aspect.replace(':', 'x')}`}.${bg.category === 'colors' ? 'png' : 'jpg'}`;
 
+/** ¿Este archivo es uno de los fondos ya hechos? (en cualquier formato) */
+export const isBackgroundFile = (name: string) => {
+  const label = /^Fondo (.+?)(?: \d+x\d+)?\.(?:png|jpg)$/.exec(name)?.[1];
+  return !!label && BACKGROUNDS.some((b) => b.label === label);
+};
+
 /** Dibuja el fondo con el formato del proyecto (en 1080p) y lo devuelve como archivo de imagen. */
 export async function renderBackgroundFile(bg: Background, aspect: AspectId): Promise<File> {
   const canvas = document.createElement('canvas');

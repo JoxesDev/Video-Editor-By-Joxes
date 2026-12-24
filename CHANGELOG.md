@@ -10,6 +10,18 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
+## [1.2.0-alpha.7] - 2026-12-24
+
+### Agregado
+- **Imágenes y fondos en el video principal**: ahora son un clip más de la pista principal. Duran 3 segundos y se alargan todo lo que quieras desde los bordes; se pueden dividir, mover, duplicar, ponerles filtro y transiciones con otros clips.
+- En Fondos se elige dónde agregarlo: «Video principal» o «Capa».
+- En Mis medios, las imágenes también tienen su botón «Capa», igual que los videos.
+- Si el proyecto solo tiene capas o audio, la línea de tiempo muestra la pista «Video principal» vacía debajo, para distinguirla de las capas.
+
+### Cambiado
+- Importar una imagen, tocarla en Mis medios o elegir un fondo la agrega al video principal. Antes siempre quedaba como capa. Para ponerla encima del video, usa «Capa».
+- El botón «+» del celular también acepta fotos.
+
 ## [1.2.0-alpha.6] - 2026-12-23
 
 ### Corregido

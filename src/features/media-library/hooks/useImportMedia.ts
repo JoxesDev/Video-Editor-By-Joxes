@@ -56,8 +56,8 @@ function queueProxy(id: string, file: File): void {
  * Importa archivos.
  * - Videos: se abren con el camino rápido (WebCodecs) y se agregan al final de la pista principal.
  *   Si son pesados (más de 720p o de 30 fps), se crea una copia liviana para editar.
- * - Imágenes: se agregan como capa en el instante donde está el cursor.
- * - Con `asOverlay`, los videos también se agregan como capa (video sobre video) en el cursor.
+ * - Imágenes: igual que los videos, al final de la pista principal.
+ * - Con `asOverlay`, videos e imágenes van como capa sobre el video principal, en el cursor.
  */
 export function useImportMedia() {
   const addMedia = useProjectStore((s) => s.addMedia);
@@ -70,7 +70,7 @@ export function useImportMedia() {
   return useCallback(
     /**
      * `asAudio`: usar solo el sonido (música, o el audio de un video).
-     * `asOverlay`: los videos van como capa sobre el video principal.
+     * `asOverlay`: los videos e imágenes van como capa sobre el video principal.
      */
     async (files: File[], { asAudio = false, asOverlay = false }: { asAudio?: boolean; asOverlay?: boolean } = {}) => {
       for (const file of files) {
@@ -93,7 +93,8 @@ export function useImportMedia() {
           try {
             const { width, height, thumbnail } = await loadImage(id, file);
             updateMedia(id, { status: 'ready', image: { width, height }, thumbnail });
-            addImageOverlay(id, usePlaybackStore.getState().currentTime);
+            if (asOverlay) addImageOverlay(id, usePlaybackStore.getState().currentTime);
+            else addClip(id);
           } catch {
             updateMedia(id, { status: 'unsupported', error: 'No se pudo leer la imagen.' });
           }

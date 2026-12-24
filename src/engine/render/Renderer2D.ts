@@ -15,12 +15,14 @@ import { paintTransition } from './transitionPaint';
 /** Cómo entra el video principal en el lienzo: completo (con bandas) o llenándolo (recortado). */
 export type VideoFit = 'contain' | 'cover';
 
-type Drawable = HTMLCanvasElement | OffscreenCanvas;
+type Drawable = HTMLCanvasElement | OffscreenCanvas | HTMLImageElement;
 
-/** Un cuadro de un clip: decodificado (VideoSample) o ya en un canvas, con su filtro. */
+/** Un cuadro de un clip: decodificado (VideoSample), en un canvas o una imagen, con su filtro. */
 export interface Layer {
   frame: VideoSample | Drawable;
   filter?: FilterSettings | null;
+  /** Ajuste propio del clip (por ejemplo, un fondo siempre llena); si falta, el del proyecto. */
+  fit?: VideoFit;
 }
 
 /** Lo que se ve en un instante: un clip, o dos en medio de una transición. */
@@ -87,6 +89,11 @@ export class Renderer2D {
   /** De dónde sacar el cuadro actual de las capas de video. */
   setVideoFrames(resolver: VideoFrameResolver): void {
     this.videoFrames = resolver;
+  }
+
+  /** La imagen de un clip fijo (foto o fondo en la pista principal). */
+  image(id: string): Drawable | undefined {
+    return this.getImage?.(id) as Drawable | undefined;
   }
 
   get width(): number {
@@ -172,10 +179,11 @@ export class Renderer2D {
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, W, H);
     const f = layer.frame;
+    const fit = layer.fit ?? this.fit;
     let fw: number;
     let fh: number;
     if (isSample(f)) {
-      f.drawWithFit(ctx, { fit: this.fit }); // respeta la rotación de los videos de celular
+      f.drawWithFit(ctx, { fit }); // respeta la rotación de los videos de celular
       fw = f.displayWidth;
       fh = f.displayHeight;
     } else {
@@ -183,7 +191,7 @@ export class Renderer2D {
       fh = f.height;
       if (!fw || !fh) return; // lienzo ya liberado: queda en negro
     }
-    const scale = this.fit === 'cover' ? Math.max(W / fw, H / fh) : Math.min(W / fw, H / fh);
+    const scale = fit === 'cover' ? Math.max(W / fw, H / fh) : Math.min(W / fw, H / fh);
     const w = fw * scale;
     const h = fh * scale;
     const x = (W - w) / 2;

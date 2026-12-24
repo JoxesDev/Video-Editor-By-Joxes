@@ -17,6 +17,10 @@ export interface CompositionClip {
   volume: number; // 1 = original, 0 = silencio, hasta 2
   speed?: number; // 1 = normal, 0.5 = cámara lenta, 2 = el doble de rápido
   filter?: FilterSettings | null;
+  /** Clip fijo: una imagen (`sourceId` es el id de la imagen) en vez de un video. */
+  still?: boolean;
+  /** Ajuste propio al lienzo; si falta, el del proyecto. */
+  fit?: VideoFit;
   /** Transición desde el clip anterior (los dos se superponen `duration` segundos). */
   transition?: Transition | null;
 }
@@ -47,7 +51,7 @@ export interface AudioItem {
 export function audioItems(comp: Composition): AudioItem[] {
   const items: AudioItem[] = [];
   comp.clips.forEach((c, i) => {
-    if (c.volume > 0) items.push({ sourceId: c.sourceId, start: c.start, in: c.in, out: c.out, speed: clipSpeed(c), gain: gainPoints(comp, i) });
+    if (c.volume > 0 && !c.still) items.push({ sourceId: c.sourceId, start: c.start, in: c.in, out: c.out, speed: clipSpeed(c), gain: gainPoints(comp, i) });
   });
   for (const a of comp.audio ?? []) {
     if (a.volume <= 0) continue;
@@ -208,6 +212,8 @@ const visibleVideos = (overlays: CompositionOverlay[], t: number): VideoOverlay[
 export class TimelinePlayer {
   private comp: Composition = { clips: [], overlays: [], duration: 0 };
   private showingClip = false; // si el lienzo base tiene un cuadro de video
+  /** Clip fijo ya dibujado en la base: no se vuelve a dibujar mientras siga a la vista. */
+  private shownStill: CompositionClip | null = null;
   private lastDrawAt = 0; // performance.now() del último cuadro dibujado al reproducir
   private playing = false;
   private time = 0;
@@ -429,15 +435,17 @@ export class TimelinePlayer {
       return;
     }
     const grab = async (clip: CompositionClip, time: number): Promise<Layer | null> => {
+      if (clip.still) return this.stillLayer(clip);
       const frame = await this.resolve(clip.sourceId)?.frameAt(time);
-      return frame ? { frame, filter: clip.filter } : null;
+      return frame ? { frame, filter: clip.filter, fit: clip.fit } : null;
     };
     // De a uno: el CanvasSink reutiliza pocos lienzos (poolSize), así cada uno se dibuja antes
     // de pedir el siguiente.
     if (hit.prev) {
       const a = await grab(hit.prev, hit.prevTime!);
       if (gen !== this.generation) return;
-      const copy = a ? this.copyLayer(a) : null;
+      // Una imagen es propia del proyecto (no se reutiliza): no hace falta copiarla.
+      const copy = a && !hit.prev.still ? this.copyLayer(a) : a;
       const b = await grab(hit.main, hit.mainTime);
       if (gen !== this.generation) return;
       if (copy && b) this.renderer.render({ a: copy, b, transition: hit.transition, progress: hit.progress });
@@ -446,6 +454,7 @@ export class TimelinePlayer {
       const a = await grab(hit.main, hit.mainTime);
       if (gen !== this.generation) return; // llegó otro seek mientras tanto
       if (a) this.renderer.render({ a });
+      else if (hit.main.still) this.renderer.clear(); // la imagen todavía carga, o falta
     }
     this.showingClip = true;
   }
@@ -491,7 +500,12 @@ export class TimelinePlayer {
     this.pausedCopy.width = Math.max(1, src.width);
     this.pausedCopy.height = Math.max(1, src.height);
     if (src.width && src.height) this.pausedCopy.getContext('2d')!.drawImage(src, 0, 0);
-    return { frame: this.pausedCopy, filter: layer.filter };
+    return { ...layer, frame: this.pausedCopy };
+  }
+
+  private stillLayer(clip: CompositionClip): Layer | null {
+    const frame = this.renderer.image(clip.sourceId);
+    return frame ? { frame, filter: clip.filter, fit: clip.fit } : null;
   }
 
   private ensureAudio(): AudioContext | null {
@@ -508,6 +522,7 @@ export class TimelinePlayer {
     this.playing = true;
     this.generation++;
     this.closeStreams();
+    this.shownStill = null;
     this.wallStart = performance.now();
     this.timeStart = this.time;
 
@@ -635,26 +650,35 @@ export class TimelinePlayer {
     if (!hit && this.showingClip) {
       // Pasado el último clip (quedan capas): fondo negro.
       this.showingClip = false;
+      this.shownStill = null;
       this.renderer.clear();
     }
     if (hit) {
-      // Lectores solo para los clips visibles; al entrar a otro clip se abre uno nuevo.
-      const main = this.stream(hit.main, hit.mainTime);
-      const prev = hit.prev ? this.stream(hit.prev, hit.prevTime!) : null;
+      // Lectores solo para los videos visibles; al entrar a otro clip se abre uno nuevo.
+      const main = hit.main.still ? null : this.stream(hit.main, hit.mainTime);
+      const prev = hit.prev && !hit.prev.still ? this.stream(hit.prev, hit.prevTime!) : null;
       for (const [id, st] of this.streams) {
         if (st !== main && st !== prev) {
           st.close();
           this.streams.delete(id);
         }
       }
-      let changed = main.advance(hit.mainTime);
-      if (prev && prev.advance(hit.prevTime!)) changed = true;
+      let changed = main?.advance(hit.mainTime) ?? false;
+      if (prev?.advance(hit.prevTime!)) changed = true;
+      // Una imagen se dibuja una sola vez, salvo en una transición (que avanza en cada cuadro).
+      if (hit.prev ? hit.main.still || hit.prev.still : hit.main.still && this.shownStill !== hit.main) changed = true;
 
       const now = performance.now();
       if (changed && now - this.lastDrawAt >= PREVIEW_MIN_FRAME_MS) {
         const scene = this.liveScene(hit, main, prev);
-        if (scene) {
-          this.renderer.renderLive(scene);
+        const still = hit.main.still && !hit.prev ? hit.main : null;
+        // Imagen: por la base, así las capas que aparecen o se mueven se redibujan encima de
+        // ella (no va a llegar otro cuadro de video que las dibuje).
+        if (scene && still) this.renderer.render(scene);
+        else if (scene) this.renderer.renderLive(scene);
+        else if (still) this.renderer.clear(); // falta la imagen
+        if (scene || still) {
+          this.shownStill = still;
           this.lastDrawAt = now;
           this.showingClip = true;
         }
@@ -709,9 +733,13 @@ export class TimelinePlayer {
     }
   }
 
-  private liveScene(hit: ActiveClips, main: FrameStream, prev: FrameStream | null): Scene | null {
-    const b: Layer | null = main.current ? { frame: main.current, filter: hit.main.filter } : null;
-    const a: Layer | null = prev?.current ? { frame: prev.current, filter: hit.prev!.filter } : null;
+  private liveScene(hit: ActiveClips, main: FrameStream | null, prev: FrameStream | null): Scene | null {
+    const layer = (clip: CompositionClip | undefined, stream: FrameStream | null): Layer | null => {
+      if (clip?.still) return this.stillLayer(clip);
+      return clip && stream?.current ? { frame: stream.current, filter: clip.filter, fit: clip.fit } : null;
+    };
+    const b = layer(hit.main, main);
+    const a = layer(hit.prev, prev);
     if (a && b) return { a, b, transition: hit.transition, progress: hit.progress };
     // Mientras el clip que entra decodifica su primer cuadro, se sigue viendo el que sale.
     const only = b ?? a;

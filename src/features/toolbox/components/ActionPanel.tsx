@@ -54,7 +54,8 @@ export function ActionPanel({ onOpenLibrary, onOpenExport, onOpenSubtitles, onEd
   const playing = usePlaybackStore((s) => s.playing);
   const isEmpty = useProjectStore((s) => s.clips.length === 0 && s.overlays.length === 0 && s.audioClips.length === 0);
   const importMedia = useImportMedia();
-  const openPicker = useFilePicker(importMedia);
+  // Videos y fotos al video principal.
+  const openPicker = useFilePicker(importMedia, 'video/*,image/*');
   // Capa: imagen, sticker o video (video sobre video).
   const openLayerPicker = useFilePicker((files) => void importMedia(files, { asOverlay: true }), 'image/*,video/*');
   // Solo audio: si se aceptan videos, iOS muestra fotos/cámara en vez de los archivos de música.

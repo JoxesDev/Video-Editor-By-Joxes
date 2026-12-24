@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Lógica pura de la pista principal (sin React ni estado): fácil de probar.
 import { audioEnd, type AudioClip } from './audio';
-import { MIN_TRANSITION, type Composition, type FilterSettings, type Transition } from '@/engine';
+import { MIN_TRANSITION, type Composition, type FilterSettings, type Transition, type VideoFit } from '@/engine';
 import { overlayEnd, type Overlay } from './overlays';
+
+/** Cuánto dura una imagen o un fondo al agregarlo al video principal, en segundos. */
+export const DEFAULT_STILL_DURATION = 3;
 
 /** Duración mínima de un clip, en segundos. */
 export const MIN_CLIP = 0.1;
@@ -21,6 +24,10 @@ export interface Clip {
   filter?: FilterSettings;
   /** Transición desde el clip anterior (no aplica al primer clip). */
   transition?: Transition;
+  /** Clip fijo: una imagen o un fondo en vez de un video. Se puede alargar sin límite. */
+  still?: boolean;
+  /** Ajuste propio al lienzo (los fondos siempre lo llenan); si falta, el del proyecto. */
+  fit?: VideoFit;
 }
 
 export const MAX_VOLUME = 2;
@@ -121,6 +128,8 @@ export function trimClip(
 ): Clip[] {
   return clips.map((c) => {
     if (c.id !== id) return c;
+    // Una imagen no tiene principio ni final: solo importa cuánto dura.
+    if (c.still) return { ...c, in: 0, out: Math.max(MIN_CLIP, range.out - range.in) };
     const newIn = Math.max(0, Math.min(range.in, range.out - MIN_CLIP));
     const newOut = Math.min(mediaDuration, Math.max(range.out, newIn + MIN_CLIP));
     return { ...c, in: newIn, out: newOut };
@@ -142,6 +151,8 @@ export function buildComposition(clips: Clip[], overlays: Overlay[] = [], audioC
       volume: c.volume,
       speed: c.speed ?? 1,
       filter: c.filter ?? null,
+      still: c.still,
+      fit: c.fit,
       transition: c.transitionDuration > 0 ? { type: c.transition!.type, duration: c.transitionDuration } : null,
     })),
     audio: audioClips.map((a) => ({

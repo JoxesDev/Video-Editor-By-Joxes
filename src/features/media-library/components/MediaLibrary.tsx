@@ -7,6 +7,7 @@ import { formatTime } from '@/shared/lib/time';
 import { useProjectStore } from '@/features/project';
 import { usePlaybackStore } from '@/features/preview';
 import { ensureProxy, useImportMedia } from '../hooks/useImportMedia';
+import { isBackgroundFile } from '../lib/backgrounds';
 import { BackgroundLibrary } from './BackgroundLibrary';
 
 /**
@@ -17,7 +18,6 @@ export function MediaLibrary({ onAdded }: { onAdded?: () => void }) {
   const [tab, setTab] = useState<'mine' | 'backgrounds'>('mine');
   const media = useProjectStore((s) => s.media);
   const addClip = useProjectStore((s) => s.addClip);
-  const addImageOverlay = useProjectStore((s) => s.addImageOverlay);
   const importMedia = useImportMedia();
 
   return (
@@ -57,11 +57,10 @@ export function MediaLibrary({ onAdded }: { onAdded?: () => void }) {
                 <button
                   className="media-item"
                   disabled={m.status !== 'ready'}
-                  title="Agregar a la línea de tiempo"
+                  title={m.kind === 'audio' ? 'Agregar a la pista de audio' : 'Agregar al video principal'}
                   onClick={() => {
-                    const now = usePlaybackStore.getState().currentTime;
-                    if (m.kind === 'image') addImageOverlay(m.id, now);
-                    else if (m.kind === 'audio') useProjectStore.getState().addAudioClip(m.id, now);
+                    if (m.kind === 'audio') useProjectStore.getState().addAudioClip(m.id, usePlaybackStore.getState().currentTime);
+                    else if (isBackgroundFile(m.name)) addClip(m.id, 'cover');
                     else addClip(m.id);
                   }}
                 >
@@ -92,12 +91,17 @@ export function MediaLibrary({ onAdded }: { onAdded?: () => void }) {
                   </span>
                   {m.status === 'ready' && <Plus className="media-item__add" size={20} />}
                 </button>
-                {m.status === 'ready' && m.kind === 'video' && (
+                {m.status === 'ready' && m.kind !== 'audio' && (
                   <button
                     className="media-item__layer"
-                    title="Agregar como capa sobre el video (video sobre video)"
+                    title="Agregar como capa, encima del video principal"
                     onClick={() => {
-                      useProjectStore.getState().addVideoOverlay(m.id, usePlaybackStore.getState().currentTime);
+                      const now = usePlaybackStore.getState().currentTime;
+                      if (m.kind === 'image') {
+                        useProjectStore.getState().addImageOverlay(m.id, now);
+                        return;
+                      }
+                      useProjectStore.getState().addVideoOverlay(m.id, now);
                       ensureProxy(m.id, true);
                     }}
                   >

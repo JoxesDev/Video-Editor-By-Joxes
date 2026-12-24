@@ -14,7 +14,7 @@ import {
   type VideoSample,
   type VideoSampleSink,
 } from 'mediabunny';
-import { Renderer2D, type VideoFit } from '../render/Renderer2D';
+import { Renderer2D, type Layer, type VideoFit } from '../render/Renderer2D';
 import { overlaysAt, videoOverlayTime, type ImageResolver, type VideoOverlay } from '../render/overlays';
 import { loadFonts } from '../render/fonts';
 import {
@@ -200,6 +200,12 @@ export async function exportComposition(
     }
     return r;
   };
+  /** El cuadro de un clip: del video, o la imagen si es un clip fijo. */
+  const layerOf = async (clip: CompositionClip, time: number): Promise<Layer | null> => {
+    const frame = clip.still ? renderer.image(clip.sourceId) : await reader(clip).frameAt(time);
+    if (clip.still && !frame) throw new Error('Falta un archivo del proyecto.');
+    return frame ? { frame, filter: clip.filter, fit: clip.fit } : null;
+  };
   // Capas de video: un lector por capa visible (con el archivo original, como los clips).
   const overlayFrames = new Map<string, VideoSample>();
   renderer.setVideoFrames((id) => overlayFrames.get(id));
@@ -254,10 +260,8 @@ export async function exportComposition(
         // Después del último clip (quedan capas de texto/imagen): fondo negro.
         renderer.clear();
       } else {
-        const b = await reader(hit.main).frameAt(hit.mainTime);
-        const a = hit.prev ? await reader(hit.prev).frameAt(hit.prevTime!) : null;
-        const lb = b ? { frame: b, filter: hit.main.filter } : null;
-        const la = a ? { frame: a, filter: hit.prev!.filter } : null;
+        const lb = await layerOf(hit.main, hit.mainTime);
+        const la = hit.prev ? await layerOf(hit.prev, hit.prevTime!) : null;
         if (la && lb) renderer.render({ a: la, b: lb, transition: hit.transition, progress: hit.progress });
         else if (lb ?? la) renderer.render({ a: (lb ?? la)! });
         else renderer.clear();

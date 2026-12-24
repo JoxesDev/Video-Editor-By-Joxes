@@ -26,7 +26,8 @@ export function DesktopEditor({ onOpenExport, onOpenSettings, onOpenSubtitles, o
   const projectName = useProjectsStore((s) => s.name);
   const importMedia = useImportMedia();
   const openPicker = useFilePicker(importMedia, 'video/*,image/*');
-  const openImagePicker = useFilePicker(importMedia, 'image/*');
+  // Imagen o sticker: como capa. (Una foto para el video principal se importa como un video.)
+  const openImagePicker = useFilePicker((files) => void importMedia(files, { asOverlay: true }), 'image/*');
   const openLayerPicker = useFilePicker((files) => void importMedia(files, { asOverlay: true }), 'video/*,image/*');
   const [focusKey, setFocusKey] = useState(0);
   // Panel izquierdo: medios o efectos (como las pestañas de CapCut).
@@ -133,11 +134,11 @@ export function DesktopEditor({ onOpenExport, onOpenSettings, onOpenSubtitles, o
       label: 'Insertar',
       items: [
         { label: 'Texto', shortcut: 'T', onSelect: addText },
-        { label: 'Imagen o sticker…', onSelect: openImagePicker },
+        { label: 'Imagen o sticker como capa…', onSelect: openImagePicker },
         { label: 'Video como capa…', onSelect: openLayerPicker },
         { label: 'Efecto…', onSelect: () => setLeftTab('effects') },
         { label: 'Subtítulos automáticos…', onSelect: onOpenSubtitles },
-        { label: 'Video…', onSelect: openPicker, separatorBefore: true },
+        { label: 'Video o imagen al video principal…', onSelect: openPicker, separatorBefore: true },
       ],
     },
   ];

@@ -68,7 +68,8 @@ function FitPicker() {
   const canvas = aspectRatio(useProjectStore((s) => s.aspect));
   const media = useProjectStore((s) => s.media.find((m) => m.id === s.clips[0]?.mediaId));
   // Sin video todavía: un ejemplo de la orientación contraria, para que se note la diferencia.
-  const video = media?.info?.height ? media.info.width / media.info.height : canvas >= 1 ? 9 / 16 : 16 / 9;
+  const size = media?.info ?? media?.image;
+  const video = size?.height ? size.width / size.height : canvas >= 1 ? 9 / 16 : 16 / 9;
   const matches = Math.abs(video / canvas - 1) < 0.02;
   const width = Math.min(FIT_PREVIEW.width, FIT_PREVIEW.height * canvas);
   return (

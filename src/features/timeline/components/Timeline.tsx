@@ -59,7 +59,7 @@ export function Timeline({ variant = 'mobile', onAddText, onAddImage, onAddEffec
   const innerRef = useRef<HTMLDivElement>(null);
   useTimelineShortcuts();
   const importMedia = useImportMedia();
-  const openPicker = useFilePicker(importMedia);
+  const openPicker = useFilePicker(importMedia, 'video/*,image/*');
 
   const placed = useMemo(() => layoutClips(clips), [clips]);
   const audioTrack = useProjectStore((s) => s.audioClips);
@@ -249,6 +249,12 @@ export function Timeline({ variant = 'mobile', onAddText, onAddImage, onAddEffec
                 )}
                 <OverlayLanes pxPerSecond={pxPerSecond} drag={gestures.drag} minLanes={desktop ? 1 : 0} />
                 <div className="timeline__track" onClick={(e) => e.target === e.currentTarget && selectClip(null)}>
+                  {/* Solo hay capas o audio: la pista principal se muestra vacía, aparte de las capas. */}
+                  {clips.length === 0 && duration > 0 && (
+                    <button className="timeline__empty-track" onClick={openPicker}>
+                      <Plus size={16} /> Video principal
+                    </button>
+                  )}
                   {placed.map((clip) => (
                     <ClipView
                       key={clip.id}
@@ -332,7 +338,7 @@ export function Timeline({ variant = 'mobile', onAddText, onAddImage, onAddEffec
           )}
 
           {/* Sin clips: botón para agregar (en el celular, justo donde está el cursor) */}
-          {clips.length === 0 && overlays.length === 0 && (
+          {clips.length === 0 && duration === 0 && (
             <button className="timeline__add" onClick={openPicker}>
               <Plus size={22} />
               {desktop ? 'Agregar video o arrastrar archivos aquí' : 'Agregar video'}
