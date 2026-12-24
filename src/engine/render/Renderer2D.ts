@@ -12,12 +12,17 @@ import { sharedFilterPass, isNeutralFilter, type FilterSettings } from './filter
 import { ease, type TransitionType } from './transitions';
 import { paintTransition } from './transitionPaint';
 
-type Drawable = HTMLCanvasElement | OffscreenCanvas;
+/** Cómo entra el video principal en el lienzo: completo (con bandas) o llenándolo (recortado). */
+export type VideoFit = 'contain' | 'cover';
 
-/** Un cuadro de un clip: decodificado (VideoSample) o ya en un canvas, con su filtro. */
+type Drawable = HTMLCanvasElement | OffscreenCanvas | HTMLImageElement;
+
+/** Un cuadro de un clip: decodificado (VideoSample), en un canvas o una imagen, con su filtro. */
 export interface Layer {
   frame: VideoSample | Drawable;
   filter?: FilterSettings | null;
+  /** Ajuste propio del clip (por ejemplo, un fondo siempre llena); si falta, el del proyecto. */
+  fit?: VideoFit;
 }
 
 /** Lo que se ve en un instante: un clip, o dos en medio de una transición. */
@@ -55,6 +60,8 @@ export class Renderer2D {
   /** Cuadro actual de cada capa de video (lo entrega el reproductor o la exportación). */
   private videoFrames?: VideoFrameResolver;
   private offFont?: () => void;
+  /** Cambiarlo no redibuja: lo hace quien lo cambia. */
+  fit: VideoFit = 'contain';
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -82,6 +89,11 @@ export class Renderer2D {
   /** De dónde sacar el cuadro actual de las capas de video. */
   setVideoFrames(resolver: VideoFrameResolver): void {
     this.videoFrames = resolver;
+  }
+
+  /** La imagen de un clip fijo (foto o fondo en la pista principal). */
+  image(id: string): Drawable | undefined {
+    return this.getImage?.(id) as Drawable | undefined;
   }
 
   get width(): number {
@@ -161,16 +173,17 @@ export class Renderer2D {
     paintTransition(ctx as CanvasRenderingContext2D, sa, sb, transition, scene.progress ?? 0);
   }
 
-  /** Fondo negro + cuadro ajustado (letterbox) + filtro del clip. */
+  /** Fondo negro + cuadro ajustado (con bandas) o recortado para llenar + filtro del clip. */
   private drawLayer(ctx: CanvasRenderingContext2D, layer: Layer): void {
     const { width: W, height: H } = ctx.canvas;
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, W, H);
     const f = layer.frame;
+    const fit = layer.fit ?? this.fit;
     let fw: number;
     let fh: number;
     if (isSample(f)) {
-      f.drawWithFit(ctx, { fit: 'contain' }); // respeta la rotación de los videos de celular
+      f.drawWithFit(ctx, { fit }); // respeta la rotación de los videos de celular
       fw = f.displayWidth;
       fh = f.displayHeight;
     } else {
@@ -178,14 +191,15 @@ export class Renderer2D {
       fh = f.height;
       if (!fw || !fh) return; // lienzo ya liberado: queda en negro
     }
-    const scale = Math.min(W / fw, H / fh);
+    const scale = fit === 'cover' ? Math.max(W / fw, H / fh) : Math.min(W / fw, H / fh);
     const w = fw * scale;
     const h = fh * scale;
     const x = (W - w) / 2;
     const y = (H - h) / 2;
     if (!isSample(f)) ctx.drawImage(f, x, y, w, h);
     if (layer.filter && !isNeutralFilter(layer.filter)) {
-      sharedFilterPass('clip').apply(ctx, layer.filter, x, y, w, h);
+      // Al llenar, solo la parte visible (lo que sobra fuera del lienzo gastaría memoria).
+      sharedFilterPass('clip').apply(ctx, layer.filter, Math.max(0, x), Math.max(0, y), Math.min(W, w), Math.min(H, h));
     }
   }
 

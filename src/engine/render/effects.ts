@@ -265,7 +265,7 @@ export const EFFECTS: EffectDef[] = [
   for (int i = 0; i < 24; i++) {
     float a = float(i) * 2.399963;
     float r = sqrt(float(i) + 0.5) / sqrt(24.0) * (6.0 + u_amt * 30.0);
-    vec3 s = tx(uv + vec2(cos(a), sin(a)) * r / u_res * (u_res.y / 720.0)).rgb;
+    vec3 s = tx(uv + vec2(cos(a), sin(a)) * r / u_res * (min(u_res.x, u_res.y) / 720.0)).rgb;
     b += s * smoothstep(0.5, 0.95, luma(s));
   }
   b /= 24.0;
@@ -449,7 +449,7 @@ vec3 effect(vec2 uv) {
     animated: false,
     knob: 'Tamaño',
     glsl: `vec3 effect(vec2 uv) {
-  float size = mix(3.0, 48.0, u_amt) * u_res.y / 720.0;
+  float size = mix(3.0, 48.0, u_amt) * min(u_res.x, u_res.y) / 720.0;
   vec2 cell = size / u_res;
   return tx((floor(uv / cell) + 0.5) * cell).rgb;
 }`,

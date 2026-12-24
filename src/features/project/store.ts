@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import type { AudioInfo, EffectId, VideoInfo } from '@/engine';
 import { createId } from '@/shared/lib/time';
 import {
+  DEFAULT_STILL_DURATION,
   MAX_VOLUME,
   findSplitTarget,
   layoutClips,
@@ -12,7 +13,8 @@ import {
   trimClip,
   type Clip,
 } from './timeline';
-import { MIN_OVERLAY, newEffectOverlay, newImageOverlay, newTextOverlay, newVideoOverlay, type Overlay } from './overlays';
+import { DEFAULT_ASPECT, DEFAULT_FIT, aspectRatio, type AspectId, type VideoFit } from './aspect';
+import { MIN_OVERLAY, refitOverlay, newEffectOverlay, newImageOverlay, newTextOverlay, newVideoOverlay, type Overlay } from './overlays';
 import { MIN_AUDIO, audioDuration, type AudioClip } from './audio';
 
 export interface MediaItem {
@@ -20,7 +22,10 @@ export interface MediaItem {
   name: string;
   file: File;
   kind: 'video' | 'image' | 'audio';
-  status: 'loading' | 'ready' | 'unsupported';
+  /** `missing`: el proyecto se abrió sin este archivo (importado en modo ligero). */
+  status: 'loading' | 'ready' | 'unsupported' | 'missing';
+  /** Clave del archivo en el almacenamiento de proyectos (se asigna al guardarlo). */
+  key?: string;
   info?: VideoInfo; // videos
   image?: { width: number; height: number }; // imágenes
   audio?: AudioInfo; // archivos de audio
@@ -34,6 +39,8 @@ export interface MediaItem {
 
 /** Lo que guarda el historial para deshacer/rehacer. */
 interface Snapshot {
+  aspect: AspectId;
+  fit: VideoFit;
   clips: Clip[];
   overlays: Overlay[];
   audioClips: AudioClip[];
@@ -46,6 +53,10 @@ const HISTORY_LIMIT = 100;
  * (texto/imagen) e historial. Cada cambio guarda el estado anterior para deshacer/rehacer.
  */
 interface ProjectState {
+  /** Relación de aspecto del lienzo. */
+  aspect: AspectId;
+  /** Cómo entra el video principal en el lienzo: con bandas o llenándolo. */
+  fit: VideoFit;
   media: MediaItem[];
   clips: Clip[];
   overlays: Overlay[];
@@ -60,8 +71,17 @@ interface ProjectState {
   addMedia: (file: File, kind: MediaItem['kind']) => string;
   updateMedia: (id: string, patch: Partial<MediaItem>) => void;
 
+  /** Cambia el formato del lienzo (se puede deshacer). */
+  setAspect: (aspect: AspectId) => void;
+  /** Cambia el ajuste del video al lienzo (se puede deshacer). */
+  setFit: (fit: VideoFit) => void;
+
   // Clips
-  addClip: (mediaId: string) => void;
+  /**
+   * Agrega un video, una imagen o un fondo al final del video principal. Devuelve el id del clip.
+   * `fit`: ajuste propio al lienzo (si falta, el del proyecto).
+   */
+  addClip: (mediaId: string, fit?: VideoFit) => string | null;
   selectClip: (id: string | null) => void;
   splitAt: (time: number) => void;
   deleteClip: (id: string) => void;
@@ -102,6 +122,9 @@ interface ProjectState {
   /** Pasa el sonido de un clip a la pista de audio y silencia el clip (un solo paso de deshacer). */
   detachAudio: (clipId: string, audioMediaId: string, start: number) => void;
 
+  /** Reemplaza todo el proyecto (al abrir uno guardado). Borra el historial. */
+  replaceProject: (data: { aspect: AspectId; fit: VideoFit; media: MediaItem[]; clips: Clip[]; overlays: Overlay[]; audioClips: AudioClip[] }) => void;
+
   /** Guarda un punto de deshacer antes de una edición continua (arrastrar, escribir, deslizar). */
   beginEdit: () => void;
   undo: () => void;
@@ -109,7 +132,13 @@ interface ProjectState {
 }
 
 export const useProjectStore = create<ProjectState>((set, get) => {
-  const snapshot = (s: ProjectState): Snapshot => ({ clips: s.clips, overlays: s.overlays, audioClips: s.audioClips });
+  const snapshot = (s: ProjectState): Snapshot => ({
+    aspect: s.aspect,
+    fit: s.fit,
+    clips: s.clips,
+    overlays: s.overlays,
+    audioClips: s.audioClips,
+  });
 
   /** Aplica un cambio guardando el estado anterior en el historial. */
   const commit = (change: Partial<Snapshot>, patch: Partial<ProjectState> = {}) =>
@@ -123,6 +152,8 @@ export const useProjectStore = create<ProjectState>((set, get) => {
   const keep = (list: { id: string }[], id: string | null) => (id && list.some((x) => x.id === id) ? id : null);
 
   const restore = (snap: Snapshot, s: ProjectState) => ({
+    aspect: snap.aspect,
+    fit: snap.fit,
     clips: snap.clips,
     overlays: snap.overlays,
     audioClips: snap.audioClips,
@@ -149,6 +180,8 @@ export const useProjectStore = create<ProjectState>((set, get) => {
     get().overlays.map((o) => (o.id === id ? fn(o) : o));
 
   return {
+    aspect: DEFAULT_ASPECT,
+    fit: DEFAULT_FIT,
     media: [],
     clips: [],
     overlays: [],
@@ -167,12 +200,33 @@ export const useProjectStore = create<ProjectState>((set, get) => {
     updateMedia: (id, patch) =>
       set((s) => ({ media: s.media.map((m) => (m.id === id ? { ...m, ...patch } : m)) })),
 
+    setAspect: (aspect) => {
+      const { aspect: current, overlays, media } = get();
+      if (aspect === current) return;
+      const imageRatio = (o: Overlay) => {
+        const image = o.kind === 'image' ? media.find((m) => m.id === o.imageId)?.image : undefined;
+        return image && image.height > 0 ? image.width / image.height : undefined;
+      };
+      commit({
+        aspect,
+        overlays: overlays.map((o) => refitOverlay(o, aspectRatio(current), aspectRatio(aspect), imageRatio(o))),
+      });
+    },
+
+    setFit: (fit) => {
+      if (fit !== get().fit) commit({ fit });
+    },
+
     // ── Clips ──────────────────────────────────────────────────────────────
-    addClip: (mediaId) => {
+    addClip: (mediaId, fit) => {
       const media = get().media.find((m) => m.id === mediaId);
-      if (!media?.info) return;
-      const clip: Clip = { id: createId(), mediaId, in: 0, out: media.info.duration, volume: 1 };
+      const still = media?.kind === 'image' && media.status === 'ready';
+      if (!still && !media?.info) return null;
+      const clip: Clip = { id: createId(), mediaId, in: 0, out: still ? DEFAULT_STILL_DURATION : media!.info!.duration, volume: 1 };
+      if (still) clip.still = true;
+      if (fit) clip.fit = fit;
       commit({ clips: [...get().clips, clip] });
+      return clip.id;
     },
 
     selectClip: (id) => set(only('clip', id)),
@@ -206,7 +260,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
     trimClipLive: (id, range) => {
       const { clips, media } = get();
       const clip = clips.find((c) => c.id === id);
-      const duration = media.find((m) => m.id === clip?.mediaId)?.info?.duration;
+      const duration = clip?.still ? Infinity : media.find((m) => m.id === clip?.mediaId)?.info?.duration;
       if (!clip || duration === undefined) return;
       set({ clips: trimClip(clips, id, range, duration) });
     },
@@ -375,6 +429,16 @@ export const useProjectStore = create<ProjectState>((set, get) => {
         only('audio', right.id),
       );
     },
+
+    replaceProject: (data) =>
+      set({
+        ...data,
+        selectedClipId: null,
+        selectedOverlayId: null,
+        selectedAudioId: null,
+        past: [],
+        future: [],
+      }),
 
     // ── Historial ──────────────────────────────────────────────────────────
     beginEdit: () => set((s) => ({ past: [...s.past, snapshot(s)].slice(-HISTORY_LIMIT), future: [] })),

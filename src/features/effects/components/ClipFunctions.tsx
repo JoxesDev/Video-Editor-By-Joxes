@@ -28,7 +28,7 @@ function filterSummary(clip: Clip): string {
 }
 
 export function clipItems(clip: Clip, isFirst: boolean): ClipItem[] {
-  return [
+  const items: ClipItem[] = [
     {
       id: 'volume',
       label: 'Volumen',
@@ -48,6 +48,8 @@ export function clipItems(clip: Clip, isFirst: boolean): ClipItem[] {
           : 'Ninguna',
     },
   ];
+  // Una imagen no suena ni tiene velocidad (su duración se cambia desde los bordes).
+  return clip.still ? items.filter((i) => i.id !== 'volume' && i.id !== 'speed') : items;
 }
 
 export const clipSectionLabel = (id: ClipSectionId): string =>

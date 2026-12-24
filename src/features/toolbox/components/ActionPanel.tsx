@@ -8,6 +8,7 @@ import {
   Image as ImageIcon,
   Layers,
   Library,
+  PaintBucket,
   Pause,
   Pencil,
   Play,
@@ -34,6 +35,8 @@ import { useEffect, useState } from 'react';
 
 interface ActionPanelProps {
   onOpenLibrary: () => void;
+  /** Abrir los fondos ya hechos para agregar uno como capa. */
+  onOpenLayerBackgrounds: () => void;
   onOpenExport: () => void;
   onOpenSubtitles: () => void;
   /** Abrir la edición de una capa: el contenido del texto ('text', por defecto) o una función. */
@@ -46,7 +49,7 @@ interface ActionPanelProps {
  * Panel derecho. Sin selección: menú circular para agregar cosas al proyecto.
  * Con un clip o una capa seleccionados: sus herramientas.
  */
-export function ActionPanel({ onOpenLibrary, onOpenExport, onOpenSubtitles, onEditOverlay, onEditClip }: ActionPanelProps) {
+export function ActionPanel({ onOpenLibrary, onOpenLayerBackgrounds, onOpenExport, onOpenSubtitles, onEditOverlay, onEditClip }: ActionPanelProps) {
   const selectedId = useProjectStore((s) => s.selectedClipId);
   const selectedOverlayId = useProjectStore((s) => s.selectedOverlayId);
   const selectedAudioId = useProjectStore((s) => s.selectedAudioId);
@@ -54,7 +57,8 @@ export function ActionPanel({ onOpenLibrary, onOpenExport, onOpenSubtitles, onEd
   const playing = usePlaybackStore((s) => s.playing);
   const isEmpty = useProjectStore((s) => s.clips.length === 0 && s.overlays.length === 0 && s.audioClips.length === 0);
   const importMedia = useImportMedia();
-  const openPicker = useFilePicker(importMedia);
+  // Videos y fotos al video principal.
+  const openPicker = useFilePicker(importMedia, 'video/*,image/*');
   // Capa: imagen, sticker o video (video sobre video).
   const openLayerPicker = useFilePicker((files) => void importMedia(files, { asOverlay: true }), 'image/*,video/*');
   // Solo audio: si se aceptan videos, iOS muestra fotos/cámara en vez de los archivos de música.
@@ -65,7 +69,7 @@ export function ActionPanel({ onOpenLibrary, onOpenExport, onOpenSubtitles, onEd
     const id = useProjectStore.getState().addTextOverlay(usePlaybackStore.getState().currentTime);
     onEditOverlay(id);
   };
-  // «Capa» abre un submenú: imagen/video o efecto. La ventana de efectos queda abierta aunque
+  // «Capa» abre un submenú: imagen/video, fondo o efecto. La ventana de efectos queda abierta aunque
   // cambie la selección (al agregar, el efecto nuevo queda seleccionado).
   const [layerMenu, setLayerMenu] = useState(false);
   const [effects, setEffects] = useState<{ overlayId?: string } | null>(null);
@@ -108,6 +112,16 @@ export function ActionPanel({ onOpenLibrary, onOpenExport, onOpenSubtitles, onEd
               >
                 <ImageIcon size={30} />
                 <span>Imagen o video</span>
+              </button>
+              <button
+                className="tool layer-menu__item layer-menu__item--background"
+                onClick={() => {
+                  setLayerMenu(false);
+                  onOpenLayerBackgrounds();
+                }}
+              >
+                <PaintBucket size={30} />
+                <span>Fondos</span>
               </button>
               <button className="tool layer-menu__item layer-menu__item--effect" onClick={() => setEffects({})}>
                 <Sparkles size={30} />

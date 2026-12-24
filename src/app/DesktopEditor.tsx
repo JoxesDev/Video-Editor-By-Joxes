@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useEffect, useState } from 'react';
-import { ArrowLeftRight, Film, Settings, Share, Sparkles } from 'lucide-react';
+import { ArrowLeftRight, Film, FolderOpen, Save, Settings, Share, Sparkles } from 'lucide-react';
 import { Button, ChannelBadge, DesktopLayout, IconButton, MenuBar, type MenuDef } from '@/shared/ui';
 import { useFilePicker } from '@/shared/hooks/useFilePicker';
 import { toast } from '@/shared/lib/toast';
 import { currentBuild } from '@/shared/lib/version';
 import { useProjectStore } from '@/features/project';
+import { closeProject, saveCheckpoint, SaveStatus, useProjectsStore } from '@/features/projects';
 import { PlaybackControls, Preview, usePlaybackStore, useCanSplitClip, nowTime } from '@/features/preview';
 import { MediaLibrary, useImportMedia } from '@/features/media-library';
 import { Timeline } from '@/features/timeline';
@@ -16,13 +17,17 @@ interface DesktopEditorProps {
   onOpenExport: () => void;
   onOpenSettings: () => void;
   onOpenSubtitles: () => void;
+  onOpenProject: () => void;
+  onOpenProjectSettings: () => void;
 }
 
 /** Página de escritorio: barra de menús, medios, vista previa, propiedades y línea de tiempo ancha. */
-export function DesktopEditor({ onOpenExport, onOpenSettings, onOpenSubtitles }: DesktopEditorProps) {
+export function DesktopEditor({ onOpenExport, onOpenSettings, onOpenSubtitles, onOpenProject, onOpenProjectSettings }: DesktopEditorProps) {
+  const projectName = useProjectsStore((s) => s.name);
   const importMedia = useImportMedia();
   const openPicker = useFilePicker(importMedia, 'video/*,image/*');
-  const openImagePicker = useFilePicker(importMedia, 'image/*');
+  // Imagen o sticker: como capa. (Una foto para el video principal se importa como un video.)
+  const openImagePicker = useFilePicker((files) => void importMedia(files, { asOverlay: true }), 'image/*');
   const openLayerPicker = useFilePicker((files) => void importMedia(files, { asOverlay: true }), 'video/*,image/*');
   const [focusKey, setFocusKey] = useState(0);
   // Panel izquierdo: medios o efectos (como las pestañas de CapCut).
@@ -59,7 +64,10 @@ export function DesktopEditor({ onOpenExport, onOpenSettings, onOpenSubtitles }:
       }
       if (!(e.ctrlKey || e.metaKey)) return;
       const key = e.key.toLowerCase();
-      if (key === 'i') {
+      if (key === 's') {
+        e.preventDefault();
+        void saveCheckpoint();
+      } else if (key === 'i') {
         e.preventDefault();
         openPicker();
       } else if (key === 'e') {
@@ -76,7 +84,11 @@ export function DesktopEditor({ onOpenExport, onOpenSettings, onOpenSubtitles }:
     {
       label: 'Archivo',
       items: [
-        { label: 'Importar video o imagen…', shortcut: 'Ctrl+I', onSelect: openPicker },
+        { label: 'Mis proyectos', onSelect: () => void closeProject() },
+        { label: 'Guardar', shortcut: 'Ctrl+S', onSelect: () => void saveCheckpoint() },
+        { label: 'Proyecto y puntos guardados…', onSelect: onOpenProject },
+        { label: 'Configuración del proyecto…', onSelect: onOpenProjectSettings },
+        { label: 'Importar video o imagen…', shortcut: 'Ctrl+I', onSelect: openPicker, separatorBefore: true },
         { label: 'Exportar video…', shortcut: 'Ctrl+E', onSelect: exportVideo, disabled: isEmpty, separatorBefore: true },
         { label: 'Ajustes', onSelect: onOpenSettings, separatorBefore: true },
       ],
@@ -122,11 +134,11 @@ export function DesktopEditor({ onOpenExport, onOpenSettings, onOpenSubtitles }:
       label: 'Insertar',
       items: [
         { label: 'Texto', shortcut: 'T', onSelect: addText },
-        { label: 'Imagen o sticker…', onSelect: openImagePicker },
+        { label: 'Imagen o sticker como capa…', onSelect: openImagePicker },
         { label: 'Video como capa…', onSelect: openLayerPicker },
         { label: 'Efecto…', onSelect: () => setLeftTab('effects') },
         { label: 'Subtítulos automáticos…', onSelect: onOpenSubtitles },
-        { label: 'Video…', onSelect: openPicker, separatorBefore: true },
+        { label: 'Video o imagen al video principal…', onSelect: openPicker, separatorBefore: true },
       ],
     },
   ];
@@ -135,11 +147,16 @@ export function DesktopEditor({ onOpenExport, onOpenSettings, onOpenSubtitles }:
     <DesktopLayout
       topbar={
         <>
+          <IconButton label="Mis proyectos" icon={<FolderOpen size={18} />} onClick={() => void closeProject()} />
           <span className="desk__brand">
             Video Editor <ChannelBadge /> <span className="muted">v{currentBuild.version}</span>
           </span>
           <MenuBar menus={menus} />
           <span className="desk__spacer" />
+          <button className="desk__project" onClick={onOpenProject} title="Proyecto y puntos guardados">
+            {projectName} <SaveStatus compact />
+          </button>
+          <IconButton label="Guardar (Ctrl+S)" icon={<Save size={18} />} onClick={() => void saveCheckpoint()} />
           <IconButton label="Ajustes" icon={<Settings size={18} />} onClick={onOpenSettings} />
           <Button variant="primary" onClick={exportVideo}>
             <Share size={16} /> Exportar
@@ -180,7 +197,7 @@ export function DesktopEditor({ onOpenExport, onOpenSettings, onOpenSubtitles }:
       center={
         <div className="desk-preview">
           <Preview onEditOverlay={editOverlay} />
-          <PlaybackControls />
+          <PlaybackControls onOpenProjectSettings={onOpenProjectSettings} />
         </div>
       }
       right={<Inspector focusKey={focusKey} />}
