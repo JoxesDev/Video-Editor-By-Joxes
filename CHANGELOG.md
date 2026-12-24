@@ -10,6 +10,14 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
+## [1.2.0-alpha.8] - 2026-12-24
+
+### Agregado
+- Celular: al tocar «Capa» aparece también **Fondos**. El fondo que elijas entra directo como capa en el cursor y llena la pantalla.
+
+### Cambiado
+- Celular: en Medios → Fondos ya no hay que elegir el destino; desde ahí siempre van al video principal. En el computador el selector «Video principal / Capa» sigue igual.
+
 ## [1.2.0-alpha.7] - 2026-12-24
 
 ### Agregado

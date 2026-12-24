@@ -8,7 +8,7 @@ import { useIsPhonePortrait } from '@/shared/hooks/useOrientation';
 import { useFullscreen } from '@/shared/hooks/useFullscreen';
 import { useAppHeight } from '@/shared/hooks/useAppHeight';
 import { useIsDesktop } from '@/shared/hooks/useIsDesktop';
-import { MediaLibrary } from '@/features/media-library';
+import { BackgroundLibrary, MediaLibrary } from '@/features/media-library';
 import { AspectButton, Preview, ProjectSettings } from '@/features/preview';
 import { Timeline } from '@/features/timeline';
 import { ActionPanel } from '@/features/toolbox';
@@ -21,7 +21,7 @@ import { MissingMediaBanner, ProjectPanel, ProjectsHome, useProjectsStore } from
 import { EditorRail } from './EditorRail';
 import { DesktopEditor } from './DesktopEditor';
 
-type OpenSheet = 'library' | 'settings' | 'export' | 'overlay' | 'clip' | 'subtitles' | 'project' | 'projectSettings' | null;
+type OpenSheet = 'library' | 'layerBackgrounds' | 'settings' | 'export' | 'overlay' | 'clip' | 'subtitles' | 'project' | 'projectSettings' | null;
 
 /** "Página" del atomic design: ensambla las features sobre el template. */
 export function App() {
@@ -85,6 +85,7 @@ export function App() {
           panel={
             <ActionPanel
               onOpenLibrary={() => setSheet('library')}
+              onOpenLayerBackgrounds={() => setSheet('layerBackgrounds')}
               onOpenExport={() => setSheet('export')}
               onOpenSubtitles={() => setSheet('subtitles')}
               onEditOverlay={editOverlay}
@@ -118,7 +119,11 @@ export function App() {
         {editingClip && <ClipSectionBody clipId={editingClip.id} section={editingClip.section} />}
       </Sheet>
       <Sheet title="Medios" open={sheet === 'library'} onClose={close}>
-        <MediaLibrary onAdded={close} />
+        {/* En el celular, los fondos como capa se agregan desde «Capa». */}
+        <MediaLibrary onAdded={close} backgroundTarget="main" />
+      </Sheet>
+      <Sheet title="Fondo como capa" open={sheet === 'layerBackgrounds'} onClose={close}>
+        <BackgroundLibrary target="overlay" onAdded={close} />
       </Sheet>
       {/* Mientras exporta no se puede cerrar: hay que cancelar */}
       <Sheet

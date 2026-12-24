@@ -14,7 +14,7 @@ import { BackgroundLibrary } from './BackgroundLibrary';
  * Contenido de la biblioteca: importar y volver a agregar medios a la línea de tiempo,
  * y fondos ya hechos. `onAdded`: al agregar un fondo (el celular cierra la hoja para verlo).
  */
-export function MediaLibrary({ onAdded }: { onAdded?: () => void }) {
+export function MediaLibrary({ onAdded, backgroundTarget }: { onAdded?: () => void; backgroundTarget?: 'main' | 'overlay' }) {
   const [tab, setTab] = useState<'mine' | 'backgrounds'>('mine');
   const media = useProjectStore((s) => s.media);
   const addClip = useProjectStore((s) => s.addClip);
@@ -41,7 +41,7 @@ export function MediaLibrary({ onAdded }: { onAdded?: () => void }) {
         </button>
       </div>
       {tab === 'backgrounds' ? (
-        <BackgroundLibrary onAdded={onAdded} />
+        <BackgroundLibrary onAdded={onAdded} target={backgroundTarget} />
       ) : (
         <>
           <FilePicker

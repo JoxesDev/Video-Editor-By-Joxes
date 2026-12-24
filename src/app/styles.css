@@ -1790,8 +1790,10 @@ a { color: var(--accent); }
 }
 .desk-tabs__tab.is-active { color: var(--text); border-bottom-color: var(--accent); }
 /* Submenú «Capa» (celular) */
-.layer-menu { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 4px 0; }
-.layer-menu__item { min-height: 96px; }
+.layer-menu { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 4px 0; }
+.layer-menu__item { min-height: 72px; }
+.layer-menu__item:first-child { grid-column: 1 / -1; }
+.layer-menu__item--background svg { color: #60a5fa; }
 .layer-menu__item--effect svg { color: #f472b6; }
 
 /* Galería de animaciones y transiciones */
