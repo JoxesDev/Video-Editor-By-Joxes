@@ -40,13 +40,15 @@ interface ColorPickerProps {
   onPick: (color: string) => void;
   /** Color libre mientras se arrastra en el selector del sistema (en vivo). */
   onLive: (color: string) => void;
+  /** Colores de la paleta (por defecto, los de los textos). */
+  colors?: string[];
 }
 
-export function ColorPicker({ value, onPick, onLive }: ColorPickerProps) {
+export function ColorPicker({ value, onPick, onLive, colors = TEXT_COLORS }: ColorPickerProps) {
   const { beginEdit } = useProjectStore.getState();
   return (
     <div className="swatches">
-      {TEXT_COLORS.map((c) => (
+      {colors.map((c) => (
         <button
           key={c}
           className={`swatch ${value.toLowerCase() === c ? 'is-active' : ''}`}
@@ -56,7 +58,7 @@ export function ColorPicker({ value, onPick, onLive }: ColorPickerProps) {
         />
       ))}
       <label
-        className={`swatch swatch--custom ${TEXT_COLORS.includes(value.toLowerCase()) ? '' : 'is-active'}`}
+        className={`swatch swatch--custom ${colors.includes(value.toLowerCase()) ? '' : 'is-active'}`}
         title="Otro color"
       >
         <input type="color" aria-label="Otro color" value={value} onPointerDown={beginEdit} onChange={(e) => onLive(e.target.value)} />

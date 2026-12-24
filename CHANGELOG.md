@@ -10,6 +10,16 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
+## [1.3.0-alpha.4] - 2026-12-24
+
+### Agregado
+- **Chroma key en las capas de video e imagen**: quita la pantalla verde, la azul o cualquier otro color, y se ve lo que hay debajo. Al activarlo busca solo el color del fondo.
+- **Cuentagotas**: «Elegir color del video» muestra el cuadro original en grande; se toca o se arrastra, con una lupa que muestra el color exacto. También hay colores listos y un selector de color libre.
+- Ajustes de **Tolerancia**, **Suavizar** (el borde) y **Reflejo** (quita el tinte del fondo que queda en los bordes).
+
+### Cambiado
+- Al exportar en 1080p, las capas con filtro o chroma key se procesan a mayor resolución y se ven más nítidas.
+
 ## [1.3.0-alpha.3] - 2026-12-24
 
 ### Agregado

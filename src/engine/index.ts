@@ -96,6 +96,7 @@ export {
   type FilterPresetId,
   type FilterSettings,
 } from './render/filters';
+export { DEFAULT_CHROMA, detectKeyColor, hasChroma, sampleColor, type ChromaKey } from './render/chroma';
 export { clipLength, toSourceTime } from './playback/TimelinePlayer';
 export {
   TRANSITIONS,

@@ -823,6 +823,46 @@ a { color: var(--accent); }
   background: conic-gradient(red, yellow, lime, cyan, blue, magenta, red);
 }
 .swatch--custom input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.chroma-pick { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 14px; border-radius: 12px; }
+.chroma-pick svg { flex-shrink: 0; color: var(--accent); }
+.chroma-pick span:not(.color-dot) { flex: 1; text-align: left; }
+.chroma-pick .color-dot { width: 22px; height: 22px; margin: 0; }
+/* Cuentagotas: el cuadro original de la capa sobre la vista previa */
+.dropper { position: fixed; z-index: 85; background: #000; user-select: none; -webkit-user-select: none; }
+.dropper__stage { position: absolute; inset: 0; cursor: crosshair; touch-action: none; }
+.dropper__image { position: absolute; }
+.dropper__hint {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 6px 14px;
+  border-radius: 16px;
+  background: rgba(0, 0, 0, 0.75);
+  font-size: 14px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.dropper__loupe {
+  position: absolute;
+  box-sizing: content-box;
+  border: 6px solid #fff;
+  border-radius: 50%;
+  overflow: hidden;
+  outline: 2px solid #fff;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+}
+.dropper__loupe canvas { display: block; }
+.dropper__loupe::after {
+  content: '';
+  position: absolute;
+  inset: calc(50% - 5px);
+  border: 1.5px solid #fff;
+  outline: 1px solid #000;
+}
+.dropper__close { position: absolute; top: 6px; right: 6px; }
 .overlay-form__slider { display: grid; grid-template-columns: 76px 1fr 48px; align-items: center; gap: 10px; min-height: 40px; font-size: 13px; }
 .overlay-form__slider input { accent-color: var(--accent); }
 .overlay-form__value { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }

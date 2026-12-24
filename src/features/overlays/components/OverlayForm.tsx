@@ -9,6 +9,7 @@ import {
   Gauge,
   Maximize2,
   Palette,
+  Pipette,
   SlidersHorizontal,
   Sparkles,
   Zap,
@@ -25,6 +26,7 @@ import { EffectPicker, FilterEditor, SpeedPicker } from '@/features/effects';
 import { formatTime } from '@/shared/lib/time';
 import { useProjectStore, type EffectOverlay, type Overlay, type TextOverlay } from '@/features/project';
 import { Dot } from './controls';
+import { ChromaSection } from './ChromaSection';
 import { FontPicker } from './FontPicker';
 import {
   AnimationSection,
@@ -50,6 +52,7 @@ interface OverlayFormProps {
 
 export type OverlaySectionId =
   | 'filter'
+  | 'chroma'
   | 'font'
   | 'style'
   | 'color'
@@ -130,6 +133,13 @@ export function overlayItems(o: Overlay): Item[] {
       label: 'Filtros',
       icon: <SlidersHorizontal size={18} />,
       summary: o.kind !== 'text' && filterLabel(o.filter),
+      mediaOnly: true,
+    },
+    {
+      id: 'chroma',
+      label: 'Chroma key',
+      icon: <Pipette size={18} />,
+      summary: onOff(!!o.chroma?.enabled, o.chroma?.color),
       mediaOnly: true,
     },
     { id: 'size', label: 'Tamaño', icon: <Maximize2 size={18} />, summary: pct(o.scale) },
@@ -237,6 +247,8 @@ export function SectionBody({ id, overlay }: { id: OverlaySectionId; overlay: Ov
       return <AnimationSection overlay={overlay} />;
     case 'filter':
       return overlay.kind === 'text' ? null : <LayerFilterSection overlay={overlay} />;
+    case 'chroma':
+      return overlay.kind === 'text' ? null : <ChromaSection key={overlay.id} overlay={overlay} />;
   }
   if (overlay.kind === 'video') {
     if (id === 'volume') return <VolumeSection overlay={overlay} />;

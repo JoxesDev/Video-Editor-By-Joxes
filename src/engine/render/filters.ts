@@ -4,6 +4,7 @@
  * Canvas 2D en JavaScript sería demasiado lento para un teléfono, y Safari no soporta
  * `ctx.filter`. Si WebGL no está disponible, el video se ve sin filtro.
  */
+import { chromaUniforms, hasChroma, type ChromaKey } from './chroma';
 import { uploadTexture, type TextureSize } from './glUpload';
 
 export interface FilterSettings {
@@ -239,7 +240,21 @@ uniform float u_bright, u_contrast, u_sat, u_temp, u_fade, u_sepia, u_vignette, 
 uniform vec3 u_tint, u_shadows, u_highlights;
 uniform float u_tintGM, u_shLevel, u_hiLevel, u_sharpen, u_grain, u_seed;
 uniform vec2 u_texel;
+// Chroma key: color (Y, Cb, Cr), su dirección, y (peso del brillo, escala, reflejo, activo)
+uniform vec3 u_key;
+uniform vec2 u_keyDir, u_keyEdge;
+uniform vec4 u_keyOpts;
 varying vec2 v_uv;
+vec3 toYcc(vec3 c) {
+  return vec3(dot(c, vec3(0.299, 0.587, 0.114)),
+              dot(c, vec3(-0.168736, -0.331264, 0.5)),
+              dot(c, vec3(0.5, -0.418688, -0.081312)));
+}
+float keyDistance(vec2 uv) {
+  vec3 d = toYcc(texture2D(u_tex, uv).rgb) - u_key;
+  d.x *= u_keyOpts.x;
+  return length(d) / u_keyOpts.y;
+}
 void main() {
   vec2 uv = u_rect.xy + v_uv * u_rect.zw;
   vec4 src = texture2D(u_tex, uv);
@@ -249,6 +264,20 @@ void main() {
     vec3 n = texture2D(u_tex, uv + vec2(0.0, u_texel.y)).rgb + texture2D(u_tex, uv - vec2(0.0, u_texel.y)).rgb
            + texture2D(u_tex, uv + vec2(u_texel.x, 0.0)).rgb + texture2D(u_tex, uv - vec2(u_texel.x, 0.0)).rgb;
     col += (col * 4.0 - n) * u_sharpen * 0.6;
+  }
+  float alpha = src.a; // conserva la transparencia (PNG en capas)
+  if (u_keyOpts.w > 0.5) {
+    // Promedio con los vecinos: el color del video viene a media resolución y con ruido
+    float d = (keyDistance(uv) * 2.0
+            + keyDistance(uv + vec2(u_texel.x, 0.0)) + keyDistance(uv - vec2(u_texel.x, 0.0))
+            + keyDistance(uv + vec2(0.0, u_texel.y)) + keyDistance(uv - vec2(0.0, u_texel.y))) / 6.0;
+    alpha *= smoothstep(u_keyEdge.x, u_keyEdge.y, d);
+    // Reflejo: se resta el tono quitado solo a los colores que se le parecen
+    vec2 c = toYcc(col).yz;
+    float along = dot(c, u_keyDir);
+    float across = abs(c.x * u_keyDir.y - c.y * u_keyDir.x);
+    vec2 less = u_keyDir * max(0.0, along - across) * u_keyOpts.z;
+    col -= vec3(1.402 * less.y, -0.344136 * less.x - 0.714136 * less.y, 1.772 * less.x);
   }
   col += u_bright * 0.35;
   col = (col - 0.5) * (1.0 + u_contrast) + 0.5;
@@ -276,7 +305,7 @@ void main() {
     float g = fract(sin(dot(floor(v_uv / u_texel) + u_seed, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
     col += g * u_grain * 0.18;
   }
-  gl_FragColor = vec4(clamp(col, 0.0, 1.0), src.a); // conserva la transparencia (PNG en capas)
+  gl_FragColor = vec4(clamp(col, 0.0, 1.0), alpha);
 }`;
 
 /** Aplica un filtro a una zona de un lienzo 2D, en el mismo lienzo. */
@@ -290,7 +319,8 @@ export class FilterPass {
 
   /**
    * Filtra el rectángulo (x, y, w, h) de `ctx`. Devuelve false si no se pudo (sin WebGL):
-   * en ese caso el cuadro queda sin filtro.
+   * en ese caso el cuadro queda sin filtro. Con `chroma`, además vuelve transparente ese color
+   * (antes de aplicar el filtro, para que el color elegido sea el del original).
    */
   apply(
     ctx: CanvasRenderingContext2D,
@@ -299,6 +329,7 @@ export class FilterPass {
     y: number,
     w: number,
     h: number,
+    chroma?: ChromaKey | null,
   ): boolean {
     if (this.broken || w < 2 || h < 2) return false;
     try {
@@ -338,6 +369,15 @@ export class FilterPass {
       gl.uniform1f(u.grain, p.grain);
       gl.uniform1f(u.seed, p.grain > 0 ? Math.floor(Math.random() * 1000) : 0);
       gl.uniform2f(u.texel, 1 / W, 1 / H);
+      if (hasChroma(chroma)) {
+        const k = chromaUniforms(chroma);
+        gl.uniform3f(u.key, ...k.key);
+        gl.uniform2f(u.keyDir, ...k.dir);
+        gl.uniform2f(u.keyEdge, k.from, k.to);
+        gl.uniform4f(u.keyOpts, k.lumaWeight, k.scale, k.spill, 1);
+      } else {
+        gl.uniform4f(u.keyOpts, 0, 1, 0, 0);
+      }
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
       // Reemplaza la zona (con transparencia, dibujar encima duplicaría los bordes)
@@ -389,7 +429,7 @@ export class FilterPass {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 
-    for (const name of ['tex', 'rect', 'bright', 'contrast', 'sat', 'temp', 'fade', 'sepia', 'vignette', 'hue', 'tint', 'shadows', 'highlights', 'tintGM', 'shLevel', 'hiLevel', 'sharpen', 'grain', 'seed', 'texel']) {
+    for (const name of ['tex', 'rect', 'bright', 'contrast', 'sat', 'temp', 'fade', 'sepia', 'vignette', 'hue', 'tint', 'shadows', 'highlights', 'tintGM', 'shLevel', 'hiLevel', 'sharpen', 'grain', 'seed', 'texel', 'key', 'keyDir', 'keyEdge', 'keyOpts']) {
       this.uniforms[name] = gl.getUniformLocation(program, `u_${name}`);
     }
     gl.uniform1i(this.uniforms.tex, 0);

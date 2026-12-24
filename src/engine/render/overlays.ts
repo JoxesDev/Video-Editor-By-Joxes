@@ -13,7 +13,8 @@ import {
   type GlyphState,
   type OverlayAnimations,
 } from './animations';
-import { sharedFilterPass, isNeutralFilter, type FilterSettings } from './filters';
+import { hasChroma, type ChromaKey } from './chroma';
+import { NEUTRAL_FILTER, sharedFilterPass, isNeutralFilter, type FilterSettings } from './filters';
 import { effectDef, effectPass, type EffectId } from './effects';
 import { fontCss, fontWeight, isFontReady, loadFont, type FontId } from './fonts';
 
@@ -51,6 +52,8 @@ interface OverlayBase {
   anim?: OverlayAnimations;
   /** Filtro de color (solo imágenes y videos). */
   filter?: FilterSettings | null;
+  /** Color que se vuelve transparente (solo imágenes y videos). */
+  chroma?: ChromaKey | null;
 }
 
 /** Borde de las letras. width: fracción del tamaño de letra. */
@@ -282,13 +285,13 @@ export function drawOverlay(
       const img = getImage?.(o.imageId);
       if (img && img.width > 0) {
         const box = measureOverlay(ctx, o, W, H, getImage);
-        drawLayer(ctx, o.filter, box, (c, x, y, w, h) => c.drawImage(img, x, y, w, h));
+        drawLayer(ctx, o, box, (c, x, y, w, h) => c.drawImage(img, x, y, w, h));
       }
     } else if (o.kind === 'video') {
       const frame = getVideoFrame?.(o.id);
       if (frame) {
         const box = measureOverlay(ctx, o, W, H);
-        drawLayer(ctx, o.filter, box, (c, x, y, w, h) => {
+        drawLayer(ctx, o, box, (c, x, y, w, h) => {
           if (isSample(frame)) frame.draw(c, x, y, w, h); // respeta la rotación
           else if (frame.width > 0) c.drawImage(frame, x, y, w, h);
         });
@@ -306,23 +309,28 @@ export function drawOverlay(
 
 type DrawFn = (ctx: Ctx2D, x: number, y: number, w: number, h: number) => void;
 
-/** Lado mayor del lienzo auxiliar de los filtros de capa (cuida la memoria del iPhone). */
-const LAYER_FILTER_MAX = 960;
+/**
+ * Lado mayor del lienzo auxiliar de los filtros de capa (cuida la memoria del iPhone): 960 en la
+ * vista previa; al exportar en grande sigue al video, para que la capa no pierda nitidez.
+ */
+const LAYER_FILTER_MIN = 960;
+const LAYER_FILTER_MAX = 1920;
 let layerCanvas: HTMLCanvasElement | null = null;
 
 /**
- * Dibuja una imagen o un cuadro de video de una capa. Con filtro, se dibuja primero en un lienzo
+ * Dibuja una imagen o un cuadro de video de una capa. Con filtro o chroma key, se dibuja primero en un lienzo
  * auxiliar chico (uno solo, reutilizado), se filtra con WebGL y se pega con la transformación,
  * opacidad y modo de combinación de la capa.
  */
-function drawLayer(ctx: Ctx2D, filter: FilterSettings | null | undefined, box: OverlayBox, draw: DrawFn): void {
+function drawLayer(ctx: Ctx2D, { filter, chroma }: OverlayBase, box: OverlayBox, draw: DrawFn): void {
   const x = box.cx - box.width / 2;
   const y = box.cy - box.height / 2;
-  if (!filter || isNeutralFilter(filter) || typeof document === 'undefined') {
+  if ((isNeutralFilter(filter) && !hasChroma(chroma)) || typeof document === 'undefined') {
     draw(ctx, x, y, box.width, box.height);
     return;
   }
-  const k = Math.min(1, LAYER_FILTER_MAX / Math.max(box.width, box.height));
+  const max = Math.min(LAYER_FILTER_MAX, Math.max(LAYER_FILTER_MIN, ctx.canvas.width, ctx.canvas.height));
+  const k = Math.min(1, max / Math.max(box.width, box.height));
   const w = Math.max(2, Math.round(box.width * k));
   const h = Math.max(2, Math.round(box.height * k));
   layerCanvas ??= document.createElement('canvas');
@@ -333,7 +341,7 @@ function drawLayer(ctx: Ctx2D, filter: FilterSettings | null | undefined, box: O
   const c = layerCanvas.getContext('2d')!;
   c.clearRect(0, 0, w, h);
   draw(c, 0, 0, w, h);
-  sharedFilterPass('layer').apply(c, filter, 0, 0, w, h); // sin WebGL queda sin filtro
+  sharedFilterPass('layer').apply(c, filter ?? NEUTRAL_FILTER, 0, 0, w, h, chroma); // sin WebGL queda sin filtro
   ctx.drawImage(layerCanvas, x, y, box.width, box.height);
 }
 

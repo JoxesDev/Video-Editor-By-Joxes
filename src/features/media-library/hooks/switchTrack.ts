@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Pasar un video o una imagen de capa a video principal y al revés.
+import { hasChroma } from '@/engine';
 import { toast } from '@/shared/lib/toast';
 import { layoutClips, useProjectStore, type Overlay } from '@/features/project';
 import { usePlaybackStore } from '@/features/preview';
@@ -23,6 +24,7 @@ export function layerToMain(overlayId: string): void {
   // Lo que solo existe en las capas se pierde: se avisa (se recupera con Deshacer).
   const lost = [
     (before.anim?.in || before.anim?.loop || before.anim?.out) && 'animación',
+    hasChroma(before.chroma) && 'chroma key',
     before.opacity < 1 && 'opacidad',
     before.blend && before.blend !== 'normal' && 'combinación',
   ].filter(Boolean);
